@@ -103,6 +103,43 @@ def schodek():
     S = 1024; r = np.random.default_rng(71); c, n, ro = graded('concrete_floor_worn_001', L(100, 92, 86), S, .85, 1.1); f = fbm(S, S, 6, 5, 71); q = fbm(S, S, 5, 70, 72); c = mix(c * (.7 + .6 * f)[..., None], L(176, 178, 170), kl((q + .7 * f - 1.0) * 5) * .7); c, w = _okruchy(c, S, S, r, 1500, .8); save('schodek', kafluj(c), normal_from_height(kafluj(c.mean(2) * 2.4 + w * .6 + f), 1.3), kafluj(np.full((S, S), .9, np.float32)))
 
 
+MIETA = L(132, 160, 146)
+
+
+def _lin(tid, n='kolor', S=2048): return s2l(load(tid, n, S)[..., ::-1].astype(np.float32) / 255)
+
+
+def _platy(S=2048):
+    """Maska gołego drewna ze zdjęcia łuszczącej się farby (Poly Haven wood_peeling_paint_weathered) i jasność detalu obu warstw."""
+    c = _lin('wood_peeling_paint_weathered', S=S); t = c[..., 0] / (c[..., 2] + 1e-3); return kl((t - 2.0) / 1.6), np.clip(c.mean(2) / cv2.GaussianBlur(c.mean(2), (0, 0), 24), .3, 2.2)
+
+
+def sien():
+    """Ściana sieni (kadry t0018–t0021, t0040–t0043): miętowa farba na starszej błękitnej, zdarta do szarego drewna; kafel 1,15 m."""
+    S = 2048; o, det = _platy(); d = _lin('weathered_planks').mean(2).T; d = d / d.mean(); f = fbm(S, S, 6, 4, 207); q = fbm(S, S, 6, 30, 208); pas = szum(S, S, 14, 3, np.random.default_rng(209)); ile = kl(.25 + 2.4 * (.55 * f + .45 * pas - .42)); z = szum(S, S, 170, 11, np.random.default_rng(213)) * .55 + szum(S, S, 420, 38, np.random.default_rng(214)) * .45; o = np.maximum(kl((o - 1.05 + .85 * ile) * 1.9), kl((z + .42 * ile - .86) * 9))
+    o2 = np.roll(cv2.GaussianBlur(np.roll(o, (377, 911), (0, 1)), (0, 0), 1.4), 0); o2 = kl((o2 + .5 * q - .72) * 4) * (1 - o)
+    fa = np.broadcast_to(MIETA, (S, S, 3)) * (.80 + .20 * det + .34 * (f - .5))[..., None]; fa = mix(fa, L(178, 190, 182), kl((q + .5 * f - .78) * 5) * .6); fa = fa * (1 - .75 * kl((fbm(S, S, 5, 7, 210) - .47) * 3)[..., None] * np.array([.40, .33, .40], np.float32))
+    im = mix(fa, L(150, 164, 162) * (.75 + .25 * det)[..., None], o2 * .8); im = mix(im, L(104, 98, 88) * np.clip(.55 * d + .45 * det, .2, 2)[..., None], o); br = kl(cv2.GaussianBlur(o, (0, 0), 3) * 1.6 - o * 1.6); im = im * (1 - .35 * br)[..., None]
+    h = .35 * det - 1.0 * o - .35 * o2 + .35 * br + .3 * d * o; save('sien', kafluj(im, 140), normal_from_height(kafluj(h, 140), 1.5), kafluj(kl(.60 + .28 * o + .12 * (q - .5)), 140)); print('sien')
+
+
+def sien_ciemne():
+    """Sufit sieni: ciemniejsza zieleń na deskach, od spodu przydymiona."""
+    S = 2048; c = _lin('green_rough_planks'); l = c.mean(2); bi = kl((l / (cv2.GaussianBlur(l, (0, 0), 30) + 1e-3) - 1.9) * 1.4); det = np.clip(l / l.mean(), .1, 1.6); f = fbm(S, S, 6, 4, 217); im = np.broadcast_to(L(88, 114, 105), (S, S, 3)) * (det * (.7 + .6 * f))[..., None]; im = mix(im, L(120, 112, 100), bi * .8); im = im * (1 - .5 * kl((fbm(S, S, 5, 6, 218) - .48) * 3))[..., None]; save('sien_ciemne', im, load('green_rough_planks', 'normal', S), kl(.7 + .2 * bi)); print('sien_ciemne')
+
+
+def sien_tynk():
+    """Zielona farba klejowa na tynku i betonie (dół ściany zachodniej, bok schodka): łuszczy się do szarobrązu, przy ziemi zmyta."""
+    S = 1024; f = fbm(S, S, 7, 5, 222); q = fbm(S, S, 6, 40, 223); w = fbm(S, S, 5, 90, 224); m = .55 * f + .28 * q + .17 * w; m = (m - m.mean()) / m.std(); o = kl((m - .1) * 2.6); ost = kl((m - .1) * 9); br = kl(cv2.GaussianBlur(ost, (0, 0), 1.6) * 1.6 - ost * 1.6); c, n, ro = graded('concrete_floor_worn_001', L(124, 114, 100), S, .8, 1.2)
+    fa = np.broadcast_to(MIETA * 1.05, (S, S, 3)) * (.72 + .5 * q)[..., None]; fa = mix(fa, L(190, 196, 184), kl((w + .6 * f - .84) * 7) * .7); im = mix(fa, c * (.55 + .8 * q)[..., None], .55 * ost + .45 * o) * (1 - .35 * br)[..., None]; im = im * (1 - .45 * kl((fbm(S, S, 5, 4, 226) - .5) * 3))[..., None]; save('sien_tynk', kafluj(im), normal_from_height(kafluj(1.6 * q + 1.0 * w + 1.2 * f - .7 * ost + .3 * br), 1.6), kafluj(kl(.86 + .1 * ost))); print('sien_tynk')
+
+
+def plaszcz_ciemny(): _splot('plaszcz_ciemny', 512, 72, L(52, 54, 62), .4, None, 231)
+def kurtka_ziel(): _splot('kurtka_ziel', 512, 96, L(58, 122, 108), .22, None, 233)
+def plaszcz_braz(): _splot('plaszcz_braz', 512, 64, L(92, 80, 76), .35, None, 235)
+def dzins(): _splot('dzins', 512, 110, L(66, 84, 104), .35, None, 237)
+
+
 def glosnik(): _splot('glosnik', 512, 48, L(168, 158, 132), .25, L(120, 104, 78), 81)
 
 
@@ -116,7 +153,7 @@ def skala():
     cv2.line(im, (642, 40), (642, H - 40), (190, 40, 24), 7, cv2.LINE_AA); save('skala', s2l(im.astype(np.float32) / 255) * (.8 + .4 * f)[..., None], None, np.full((H, W), .15) + .2 * f)
 
 
-FN = (drzwi_biale, drzwi_biale_kr, krem, krem_kr, plast_krem, emalia, plotno, koc, mata_nieb, klepisko, schodek, glosnik, skala)
+FN = (drzwi_biale, drzwi_biale_kr, krem, krem_kr, plast_krem, emalia, plotno, koc, mata_nieb, klepisko, schodek, sien, sien_ciemne, sien_tynk, plaszcz_ciemny, kurtka_ziel, plaszcz_braz, dzins, glosnik, skala)
 if __name__ == '__main__':
     for f in FN:
         if not ARG or f.__name__ in ARG: f()

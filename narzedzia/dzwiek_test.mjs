@@ -3,10 +3,11 @@
 // Użycie: node narzedzia/dzwiek_test.mjs ["bake=../build/bake/paczka"]. Kod wyjścia 1, gdy coś nie działa.
 import { openViewer } from './shot.mjs';
 
-const { browser, page } = await openViewer(`hud=0&${process.argv[2] ?? ''}`, { width: 480, height: 270 });
+const { browser, page } = await openViewer(`${process.argv[2] ?? ''}`, { width: 480, height: 270 });
 const przed = await page.evaluate(() => !!window.__view.dzwiek.ctx);
-await page.mouse.click(240, 135);
+await page.mouse.click(470, 135);
 await page.waitForFunction('window.__view.dzwiek.ctx?.state === "running"', { timeout: 5000 });
+const menuZnika = await page.evaluate(() => document.getElementById('menu').hidden);
 const poziom = (gdzie) => page.evaluate(async (gdzie) => {
   const { dzwiek: d, camera } = window.__view;
   if (!d.miernik) d.wyjscie.connect(d.miernik = new AnalyserNode(d.ctx, { fftSize: 32768 }));
@@ -51,13 +52,28 @@ const plan = await page.evaluate(() => { // przyspieszony zegar: każde zdarzeni
   d.update(camera.position, walker);
   return { zagrane: d.dziennik.slice(przed), za_s: Object.fromEntries(['pies', 'kot', 'pociag'].map((n) => [n, Math.round(d.plan[n] - t)])) };
 });
+// Okna: skrzypnięcie przy ruchu i na wietrze razem z wychyleniem skrzydła, w sumie bez przesterowania
+const okna = await page.evaluate(async () => {
+  const v = window.__view, { dzwiek: d, skrzydla: k, walker, camera } = v, s = k.poz('okno_W3_l'), czekaj = (ms) => new Promise((r) => setTimeout(r, ms));
+  v.setCamera([1.6, 1.6, -1.7], [0, 1.3, -1.7]);
+  const lista = async (f) => { const n = d.dziennik.length; await f(); return d.dziennik.slice(n).filter((x) => /zawias|drzwi|drewno/.test(x)); };
+  const otwiera = await lista(() => v.przelaczSkrzydlo(s));
+  let szczyt = 0; const b = new Float32Array(32768);
+  for (let i = 0; i < 4; i++) { await czekaj(500); d.miernik.getFloatTimeDomainData(b); for (const x of b) szczyt = Math.max(szczyt, Math.abs(x)); }
+  const kat = () => Math.acos(Math.min(1, (s.obrot.elements[0]))) * 180 / Math.PI, przed = kat(); let ruch = 0;
+  const wiatr = await lista(async () => { d.plan.powiew = 0; for (let i = 0; i < 14; i++) { await czekaj(200); ruch = Math.max(ruch, Math.abs(kat() - przed)); } });
+  const zamyka = await lista(() => v.przelaczSkrzydlo(s));
+  return { otwiera, wiatr, zamyka, wychylenie_st: +ruch.toFixed(1), szczyt: +szczyt.toFixed(3) };
+});
+const oknaOk = okna.otwiera.join() === 'zawias' && okna.wiatr.includes('zawias') && okna.zamyka.join() === 'zawias,drewno' && okna.wychylenie_st > 2 && okna.wychylenie_st < 14 && okna.szczyt < 1;
+console.log(okna, oknaOk);
 console.table(kroki);
 console.log(plan);
 await page.keyboard.press('m');
 const cisza = await poziom();
 await browser.close();
-console.log({ przed, dwor, kuchnia, cisza });
-const ok = !przed && dwor.dB > -60 && dwor.szczyt < 1 && kuchnia.dB < dwor.dB - 3 && cisza.dB < -70
+console.log({ menuZnika, przed, dwor, kuchnia, cisza });
+const ok = menuZnika && oknaOk && !przed && dwor.dB > -60 && dwor.szczyt < 1 && kuchnia.dB < dwor.dB - 3 && cisza.dB < -70
   && kroki.every((k) => k.ok && k.pion_mm > 3 && k.pion_mm < 30) && ['pies', 'kot', 'pociag'].every((n) => plan.zagrane.includes(n)) && plan.za_s.pociag >= 899;
 console.log(ok ? 'OK' : 'ŹLE');
 process.exit(ok ? 0 : 1);

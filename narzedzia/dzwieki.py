@@ -1,7 +1,7 @@
 """Dźwięki spaceru z BigSoundBank (Joseph Sardin, CC0): pobiera oryginały do build/dzwieki_src i tnie je do build/dzwieki.
 
 petla.ogg       wiejski świt z ptakami, zapętlony bez szwu (kwiecień)      deszcz.ogg   deszcz, pętla
-kroki.ogg       pojedyncze kroki i skrzypnięcia jeden za drugim              zdarzenia.ogg pies, koty, pociąg, drzwi
+kroki.ogg       pojedyncze kroki i skrzypnięcia jeden za drugim              zdarzenia.ogg pies, koty, pociąg, drzwi, zawiasy okien
 indeks.json     {plik: {nazwa: [[początek, długość], ...]}}
 .venv/bin/python narzedzia/dzwieki.py"""
 import json, os, subprocess, urllib.request
@@ -54,7 +54,8 @@ gleba = [brzegi(szczyt(a, .6) + szczyt(zwir[i % len(zwir)], .10)) for i, a in en
 skrzyp = [brzegi(szczyt(czytaj(n, 'highpass=f=120'), .4), .01, .08) for n in ('3051', '3054')]
 idx = {'kroki': sklej('kroki', dict(drewno=drewno, beton=beton, trawa=trawa, klepisko=gleba, skrzyp=skrzyp))}
 p = czytaj('2954', 'highpass=f=150'); d = [brzegi(szczyt(p[int(a * SR):int(b * SR)], .8), .01, .5) for a, b in ((.0, 2.4), (2.45, 5.0), (8.1, 10.9), (11.8, 14.6))]
-poc = brzegi(szczyt(czytaj('3341', 'highpass=f=50,lowpass=f=1500'), .8), 5, 7); koty = [brzegi(szczyt(czytaj(n, 'highpass=f=200'), .6), .02, .08) for n in ('0494', '1472', '1898')]; drzwi = [brzegi(szczyt(czytaj(n, 'highpass=f=100'), .6), .02, .15) for n in ('3205', '0302', '0305')]
-idx['zdarzenia'] = sklej('zdarzenia', dict(pies=d, kot=koty, pociag=[poc], drzwi=drzwi))
+poc = brzegi(szczyt(czytaj('3341', 'highpass=f=50,lowpass=f=1500'), .8), 5, 7); koty = [brzegi(szczyt(czytaj(n, 'highpass=f=200'), .6), .02, .08) for n in ('0494', '1472', '1898')]; wytnij = lambda n, a, b, hp=100: brzegi(szczyt(czytaj(n, f'highpass=f={hp}')[int(a * SR):int(b * SR)], .6), .03, .25)
+drzwi = [wytnij(*x) for x in (('3205', 0, 3.2), ('3206', 2.0, 4.6), ('3207', 2.9, 5.7), ('3208', .8, 3.4), ('3209', .2, 2.9), ('3210', .8, 3.5))]; zawias = [wytnij(*x, 220) for x in (('1159', .3, 2.75), ('1159', 3.9, 6.45), ('1160', .15, 2.6), ('1160', 4.0, 6.7), ('0305', 0, 1.6))]      # drzwi i lżejsze zawiasy okien
+idx['zdarzenia'] = sklej('zdarzenia', dict(pies=d, kot=koty, pociag=[poc], drzwi=drzwi, zawias=zawias))
 pisz('petla', glosno(petla(czytaj('0999', 'highpass=f=320,highpass=f=320', 2), 8, 98), -27)); pisz('deszcz', glosno(petla(czytaj('1019', 'highpass=f=120', 2), 95, 135), -25))
 json.dump(idx, open(os.path.join(OUT, 'indeks.json'), 'w'), indent=1); print({k: {n: len(v) for n, v in g.items()} for k, g in idx.items()}); os.system(f'ls -la {OUT}')

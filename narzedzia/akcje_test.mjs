@@ -1,4 +1,5 @@
-// Test akcji klawiaturą: E na drzwiach, oknach i włącznikach (przez celownik), kolizja zamkniętych drzwi, L, T, P.
+// Test akcji: E na drzwiach, oknach i włącznikach (przez celownik), kolizja zamkniętych drzwi, L, T, P, kucanie i pad
+// (podstawione navigator.getGamepads, bez prawdziwego urządzenia).
 // Użycie: node narzedzia/akcje_test.mjs ["bake=../build/bake/test"]. Kod wyjścia 1, gdy któraś próba zawiedzie.
 import { openViewer } from './shot.mjs';
 
@@ -71,6 +72,50 @@ for (const [k, pole] of [['t', 'pora'], ['p', 'pogoda']]) {
   const po = (await stan())[pole];
   proba(`${k.toUpperCase()} zmienia: ${pole}`, po !== przed, `${przed} -> ${po}`);
 }
+// Kucanie: wysokość oczu, wolniejszy chód, wstawanie pod niskim stropem
+const kucanie = await page.evaluate(() => {
+  const { walker: w, camera, setCamera, colliders, THREE } = window.__view, krok = (n) => { for (let i = 0; i < n; i++) w.update(1 / 60, true); };
+  const start = () => { setCamera([1.9, 1.7, -5.2], [1.9, 1.7, -7]); w.place(); };
+  const droga = () => { start(); const z = camera.position.z; w.held = new Set(['f']); krok(30); w.held.clear(); return z - camera.position.z; };
+  start(); krok(60);
+  const stoi = camera.position.y - w.feet, d1 = droga();
+  w.crouching = true; krok(60);
+  const kuca = camera.position.y - w.feet, d2 = droga();
+  // deska 1,2 m nad podłogą: spod niej nie da się wstać
+  const deska = new THREE.Mesh(new THREE.BoxGeometry(3, 0.05, 3), new THREE.MeshBasicMaterial({ side: THREE.DoubleSide }));
+  deska.position.set(camera.position.x, w.feet + 1.2, camera.position.z); deska.updateMatrixWorld(true); colliders.push(deska);
+  w.crouching = false; krok(60);
+  const pod = camera.position.y - w.feet;
+  colliders.pop(); krok(60);
+  return Object.fromEntries(Object.entries({ stoi, kuca, pod, wstal: camera.position.y - w.feet, d1, d2 }).map(([k, v]) => [k, +v.toFixed(3)]));
+});
+proba('kucanie: oczy niżej i z powrotem', Math.abs(kucanie.stoi - 1.65) < 0.02 && Math.abs(kucanie.kuca - 0.95) < 0.02 && Math.abs(kucanie.wstal - 1.65) < 0.02, kucanie);
+proba('kucanie: wolniejszy chód', kucanie.d2 > 0.1 && kucanie.d2 < 0.65 * kucanie.d1, kucanie);
+proba('kucanie: pod deską nie wstaje', kucanie.pod < 1.2, kucanie);
+// Pad: Menu wchodzi bez blokady wskaźnika, gałki ruszają i obracają, B kuca, A używa, Menu wychodzi
+const pad = await page.evaluate(async () => {
+  const v = window.__view, { walker: w, camera } = v, g = { connected: true, mapping: 'standard', axes: [0, 0, 0, 0], buttons: Array.from({ length: 17 }, () => ({ pressed: false, value: 0 })) };
+  navigator.getGamepads = () => [g];
+  const czekaj = (ms) => new Promise((r) => setTimeout(r, ms));
+  const wcisnij = async (i) => { g.buttons[i] = { pressed: true, value: 1 }; await czekaj(120); g.buttons[i] = { pressed: false, value: 0 }; await czekaj(120); };
+  const kier = () => { const e = new v.THREE.Euler().setFromQuaternion(camera.quaternion, 'YXZ'); return e.y; };
+  v.setCamera([1.9, 1.7, -5.2], [1.9, 1.7, -7]);
+  await wcisnij(9);
+  const wy = { wszedl: w.active, bezBlokady: !document.pointerLockElement };
+  const z = camera.position.z; g.axes[1] = -1; await czekaj(500); g.axes[1] = 0; wy.przeszedl = +(z - camera.position.z).toFixed(2);
+  const z2 = camera.position.z; g.axes[0] = 0.09; g.axes[1] = 0.09; await czekaj(300); g.axes[0] = g.axes[1] = 0; wy.dryf = +Math.abs(camera.position.z - z2).toFixed(3);
+  const k = kier(); g.axes[2] = 1; await czekaj(400); g.axes[2] = 0; wy.obrot = +(k - kier()).toFixed(2);
+  await wcisnij(1); await czekaj(700); wy.oczy = +(camera.position.y - w.feet).toFixed(2); await wcisnij(1);
+  v.setCamera([1.5, 1.6, -5.9], v.skrzydla.poz('okno_W1_l').srodek); w.place();
+  const okno = v.skrzydla.poz('okno_W1_l'), byl = okno.cel; camera.lookAt(okno.miejsce.value.x, okno.miejsce.value.y, okno.miejsce.value.z);
+  await wcisnij(0); wy.akcja = okno.cel !== byl || v.dzwiek.dziennik.includes('zawias');
+  await wcisnij(9); wy.wyszedl = !w.active;
+  return wy;
+});
+proba('pad: Menu wchodzi bez blokady wskaźnika', pad.wszedl && pad.bezBlokady, pad);
+proba('pad: lewa gałka chodzi, martwa strefa trzyma', pad.przeszedl > 0.3 && pad.dryf < 0.02, pad);
+proba('pad: prawa gałka obraca w prawo', pad.obrot > 0.4, pad);
+proba('pad: B kuca, A używa, Menu wychodzi', pad.oczy < 1.1 && pad.akcja && pad.wyszedl, pad);
 await browser.close();
 console.table(wyniki);
 const ok = wyniki.every((w) => w.ok);

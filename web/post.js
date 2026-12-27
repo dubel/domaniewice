@@ -9,6 +9,8 @@ const LUM_SIZE = 256; // luminance target; its last mip (level 8) is the average
 const MARCH_STEPS = 32;
 // Udział średniej logarytmicznej w pomiarze: jasne okno w ciemnej izbie ma się przepalić jak w nagraniu.
 const METER_LOG = '0.75';
+// Zieleń i błękit kolejnych, coraz szerszych stopni poświaty: im dalej od okna, tym cieplej (halacja)
+const POSWIATA = [[1, 1], [0.98, 0.94], [0.94, 0.85], [0.90, 0.77], [0.87, 0.71]];
 const quadVertex = /* glsl */ `varying vec2 vUv; void main() { vUv = uv; gl_Position = vec4(position.xy, 0.0, 1.0); }`;
 
 function halfFloatTarget(w, h, options = {}) {
@@ -33,6 +35,7 @@ export class HdrPipeline {
     this.adapt = adapt;
     this.reference = reference;
     this.noc = 0;
+    this.film = 0; // 0..1: ziarno, winieta, rozszczepienie barw, cieplejsza poświata
     this.wnetrze = 0; // 0 dwór, 1 izba: ile przygasić przepalone okna
     this.mgla = { color: new THREE.Color(), density: 0 };
 
@@ -158,10 +161,10 @@ export class HdrPipeline {
         }`,
     }));
     this.adaptQuad = new FullScreenQuad(new THREE.ShaderMaterial({
-      uniforms: { lum: { value: null }, previous: { value: null }, blend: { value: 1 } },
+      uniforms: { lum: { value: null }, previous: { value: null }, blend: { value: 1 }, blendJasno: { value: 1 } },
       vertexShader: quadVertex,
       fragmentShader: /* glsl */ `
-        uniform sampler2D lum, previous; uniform float blend;
+        uniform sampler2D lum, previous; uniform float blend, blendJasno;
         void main() {
           // Metering: a pure log-average lets large dark areas push the exposure up by orders of
           // magnitude (Sponza's arcades); weighting it towards the arithmetic mean meters like a
@@ -169,7 +172,7 @@ export class HdrPipeline {
           vec2 m = textureLod(lum, vec2(0.5), ${Math.log2(LUM_SIZE).toFixed(1)}).rg;
           float current = exp(${METER_LOG} * m.r + (1.0 - ${METER_LOG}) * log(max(m.g, 1e-4)));
           float before = texture2D(previous, vec2(0.5)).r;
-          gl_FragColor = vec4(mix(before, current, blend), 0.0, 0.0, 1.0);
+          gl_FragColor = vec4(mix(before, current, current > before ? blendJasno : blend), 0.0, 0.0, 1.0); // do jasnego wzrok przywyka szybciej
         }`,
     }));
     this.exposeQuad = new FullScreenQuad(new THREE.ShaderMaterial({
@@ -199,19 +202,37 @@ export class HdrPipeline {
         }`,
     }));
     this.outputQuad = new FullScreenQuad(new THREE.ShaderMaterial({
-      uniforms: { image: { value: null } },
+      uniforms: { image: { value: null }, film: { value: 0 }, noc: { value: 0 }, klatka: { value: 0 }, rozmiar: { value: new THREE.Vector2(1, 1) } },
       vertexShader: quadVertex,
       fragmentShader: /* glsl */ `
-        uniform sampler2D image; varying vec2 vUv;
+        uniform sampler2D image; uniform float film, noc, klatka; uniform vec2 rozmiar; varying vec2 vUv;
+        vec3 los3(vec2 p) { vec3 q = fract(p.xyx * vec3(0.1031, 0.1030, 0.0973)); q += dot(q, q.yxz + 33.33); return fract((q.xxy + q.yzz) * q.zyx); }
         void main() {
-          gl_FragColor = vec4(texture2D(image, vUv).rgb + 0.004, 1.0); // czernie kamery nie schodzą do zera
+          vec2 d = vUv - 0.5, f = d * vec2(rozmiar.x / rozmiar.y, 1.0);
+          float r2 = dot(f, f) / dot(0.5 * rozmiar / rozmiar.y, 0.5 * rozmiar / rozmiar.y); // 1 w rogu kadru
+          vec3 c = texture2D(image, vUv).rgb;
+          if (film > 0.0) {
+            vec2 o = d * r2 * 0.0022 * film; // rozszczepienie barw rośnie ku brzegom, w środku go nie ma
+            c.r = texture2D(image, vUv - o).r;
+            c.b = texture2D(image, vUv + o).b;
+            float w = 1.0 + 0.17 * film * r2; // spadek jasności jak cos^4 obiektywu
+            c /= w * w;
+          }
+          gl_FragColor = vec4(c + 0.004, 1.0); // czernie kamery nie schodzą do zera
           #include <tonemapping_fragment>
           #include <colorspace_fragment>
+          // Ziarno matrycy: najmocniejsze w półcieniach, trochę barwne, komórka ok. 1/900 wysokości; przy okazji usuwa pasy na niebie
+          vec2 k = floor(gl_FragCoord.xy / max(1.0, floor(rozmiar.y / 900.0)));
+          vec3 n = los3(k + klatka * vec2(37.0, 17.0)) + los3(k + klatka * vec2(23.0, 41.0) + 311.0) - 1.0;
+          float l = dot(gl_FragColor.rgb, vec3(0.2126, 0.7152, 0.0722));
+          float sila = mix(0.002, (0.020 + 0.022 * noc) * smoothstep(-0.05, 0.18, l) * (1.0 - 0.75 * l), film);
+          gl_FragColor.rgb += (0.65 * n.g + 0.35 * n) * sila;
         }`,
       toneMapped: true,
     }));
     // Bloom works on the exposed image, so its threshold means "brighter than display white".
     this.bloom = new UnrealBloomPass(new THREE.Vector2(1, 1), bloom, 0.2, 2.5);
+    this.poswiata = bloom;
   }
 
   // Debug readback of the adapted average luminance (stalls the GPU; not for every frame).
@@ -230,6 +251,7 @@ export class HdrPipeline {
     this.composed.setSize(w, h);
     this.exposed.setSize(w, h);
     this.bloom.setSize(w, h);
+    this.outputQuad.material.uniforms.rozmiar.value.set(w, h);
   }
 
   render(scene, camera, dt) {
@@ -285,6 +307,7 @@ export class HdrPipeline {
     u.lum.value = this.lum.texture;
     u.previous.value = prev.texture;
     u.blend.value = this.reset ? 1 : 1 - Math.exp(-dt * this.adaptRate);
+    u.blendJasno.value = this.reset ? 1 : 1 - Math.exp(-dt * this.adaptRate * 2);
     this.reset = false;
     this.frame++;
     this.previousViewProjection.multiplyMatrices(camera.projectionMatrix, camera.matrixWorldInverse);
@@ -304,9 +327,16 @@ export class HdrPipeline {
     r.setRenderTarget(this.exposed);
     this.exposeQuad.render(r);
 
+    const { film } = this, poswiata = this.bloom.compositeMaterial.uniforms.bloomTintColors.value;
+    POSWIATA.forEach(([g, b], i) => poswiata[i].set(1, 1 + (g - 1) * film, 1 + (b - 1) * film));
+    this.bloom.strength = this.poswiata * (1 + 0.6 * film);
     this.bloom.render(r, null, this.exposed, dt, false);
 
-    this.outputQuad.material.uniforms.image.value = this.exposed.texture;
+    const w = this.outputQuad.material.uniforms;
+    w.image.value = this.exposed.texture;
+    w.film.value = film;
+    w.noc.value = this.noc;
+    w.klatka.value = this.frame % 61;
     r.setRenderTarget(null);
     this.outputQuad.render(r);
   }

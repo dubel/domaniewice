@@ -18,9 +18,12 @@
 //   dir=0                           lightmapa bez kierunku
 //   pora=rano|dzień|wieczór|noc     pogoda=pochmurno|słońce|deszcz|mgła     lampy=kuchnia,pokoj
 //   ruch=okno_W3_l,drzwi_dwor       skrzydła przestawione na starcie (nazwy z ruch.json)
-//   kolysanie=0..2                  siła kołysania kamery przy chodzeniu (domyślnie 1)
-// Sterowanie: klik = chodzenie (pointer lock), WASD / strzałki, Shift bieg, Esc koniec; E drzwi, okna i włączniki,
-// L żarówka w izbie, T pora dnia, P pogoda, M dźwięk, H panel, [ ] ekspozycja.
+//   kolysanie=0..2                  siła kołysania kamery przy chodzeniu i oddechu w miejscu (domyślnie 1)
+//   film=0..1                       ziarno, winieta, rozszczepienie barw i poświata obiektywu (domyślnie 1, klawisz F)
+// Sterowanie: klik = chodzenie (pointer lock), WASD / strzałki, Shift bieg, C kucanie, Esc koniec; E drzwi, okna i włączniki,
+// L żarówka w izbie, T pora dnia, P pogoda, M dźwięk, F obraz filmowy/surowy, H panel, [ ] ekspozycja.
+// Pad Xbox: gałki chodzenie i rozglądanie, LT lub L3 bieg, A drzwi/okna/włączniki, B kucanie, X żarówka, Y pora dnia,
+// RB pogoda, LB dźwięk, krzyżak w górę obraz filmowy, View panel, Menu wejście i wyjście.
 // window.__view: kamera, walker, pipeline, setCamera(pos, target, fovDeg), resetExposure() (zrzuty, testy).
 // window.__ready = true po wczytaniu i kilku klatkach.
 import * as THREE from 'three';
@@ -32,7 +35,9 @@ import { GpuTimer } from './gputimer.js';
 import { Dzwiek } from './dzwiek.js';
 import { Swiatlo, PORY, POGODY, LAMPY } from './swiatlo.js';
 import { Niebo } from './niebo.js';
-import { Celownik, Skrzydla } from './akcje.js';
+import { Celownik, CZAS_RUCHU, Skrzydla } from './akcje.js';
+import { Kurz } from './kurz.js';
+import { Pad } from './pad.js';
 import { wczytajDetale } from './materialy.js';
 import { directionalAmount, droGamma, droOdbarwienie, mokrosc, probeIntensity, useBakedIndirect, zamknietaSien } from './probes.js';
 
@@ -59,6 +64,7 @@ renderer.toneMapping = params.has('agx') ? THREE.AgXToneMapping : THREE.NeutralT
 renderer.info.autoReset = false; // licznik draw calli z całej klatki (reset w pętli)
 const pipeline = new HdrPipeline(renderer, { ev: Number(params.get('ev') ?? -0.15) });
 pipeline.density = 0; // bez smug
+pipeline.film = Number(params.get('film') ?? 1);
 const resizePipeline = () => {
   const s = renderer.getDrawingBufferSize(new THREE.Vector2());
   pipeline.setSize(s.x, s.y);
@@ -174,7 +180,7 @@ if (params.has('ukryj')) { // profilowanie: ile kosztuje dany materiał
 }
 const walker = new Walker(camera, renderer.domElement, colliders, { eye: 1.65, step: 0.25, radius: 0.3, sway: Number(params.get('kolysanie') ?? 1) });
 renderer.domElement.addEventListener('click', () => {
-  if (!walker.active) walker.controls.lock();
+  if (!walker.controls.isLocked) walker.controls.lock();
 });
 // Pod dachem: dom i przybudówka (osie three: północ = −Z)
 const wewnatrz = (p) => p.z < 0 && p.z > -7.45 && p.x > 0 && p.x < (p.z > -2.75 ? 7.3 : 4.6);
@@ -188,11 +194,35 @@ const dzwiek = new Dzwiek(wewnatrz, otwarcie);
 const celownik = new Celownik(camera, skrzydla, colliders, swiatlo);
 for (const s of skrzydla.lista) for (const o of s.siatki) o.geometry.boundsTree ??= (o.geometry.computeBoundsTree(), o.geometry.boundsTree);
 
+// Wiatr szarpie najbliższym otwartym oknem; w deszczu mocniej
+const kierunekPan = (p) => {
+  const d = p.clone().sub(camera.position), prawo = new THREE.Vector3(1, 0, 0).applyQuaternion(camera.quaternion);
+  return THREE.MathUtils.clamp(0.8 * d.normalize().dot(prawo), -0.8, 0.8);
+};
+dzwiek.powiew = () => {
+  const dal = (s) => s.miejsce.value.distanceTo(camera.position);
+  const s = skrzydla.lista.filter((x) => x.typ === 'okno' && x.t === 1 && x.podmuch === 1).sort((a, b) => dal(a) - dal(b))[0];
+  if (!s || dal(s) > 9) return null;
+  const sila = (swiatlo.pogoda === 'deszcz' ? 1.3 : 0.85) * (0.7 + 0.5 * Math.random());
+  skrzydla.powiew(s, sila);
+  return { sila, blisko: 1 / (1 + (dal(s) / 2.5) ** 2), pan: kierunekPan(s.miejsce.value) };
+};
+
+// Otwory, przez które słońce wpada do środka: światło okien z siatek skrzydeł i drzwi wejściowe
+const otwory = ['okno_W1', 'okno_W2', 'okno_W3'].map((para) => {
+  const b = new THREE.Box3();
+  for (const s of skrzydla.lista) if (s.para === para) for (const o of s.siatki) b.union(o.geometry.boundingBox ?? (o.geometry.computeBoundingBox(), o.geometry.boundingBox));
+  b.min.x = b.max.x = 0;
+  return b;
+});
+const kurz = new Kurz(scene, [...otwory, new THREE.Box3(new THREE.Vector3(4.93, -0.2, 0), new THREE.Vector3(5.72, 1.5, 0))]);
+
 // Stan światła: suma wariantów, ekspozycja, niebo, mokre powierzchnie, żarówki, ptaki
 const bazaEkspozycji = { adapt: Number(params.get('adapt') ?? 1.08) };
 swiatlo.poZmianie = () => {
   const noc = swiatlo.pora === 'noc', pal = swiatlo.lampy.size > 0;
   niebo.ustaw(swiatlo);
+  kurz.ustaw(pipeline.film > 0 ? swiatlo.niebo.slonce : null);
   scene.background = null;
   // Punkt odniesienia częściowej adaptacji: średnia jasność kadru na dworze (~połowa luminancji horyzontu) w pochmurny dzień
   pipeline.reference = 0.35;
@@ -220,11 +250,11 @@ const przelaczLampe = (n) => {
 };
 const przelaczSkrzydlo = (s) => {
   skrzydla.przelacz(s);
-  dzwiek.graj('drzwi', { glosnosc: s.typ === 'okno' ? 0.10 : 0.22, wysokosc: s.typ === 'okno' ? 1.5 : 0.95 + Math.random() * 0.1 });
+  dzwiek.skrzydlo(s.typ, !skrzydla.otwarte(s), CZAS_RUCHU[s.typ], kierunekPan(s.miejsce.value));
 };
 const nastepny = (lista, x) => lista[(lista.indexOf(x) + 1) % lista.length];
-walker.controls.addEventListener('lock', () => { dzwiek.start(); applyMode(); });
-walker.controls.addEventListener('unlock', applyMode);
+walker.onchange = () => { if (walker.active) dzwiek.start(); applyMode(); };
+for (const n of ['pointerdown', 'keydown']) addEventListener(n, () => { if (dzwiek.ctx) dzwiek.start(); }); // wznowienie po starcie padem
 
 const hud = document.getElementById('hud');
 const podpowiedz = document.getElementById('podpowiedz'), menu = document.getElementById('menu');
@@ -254,8 +284,9 @@ function applyMode() {
     if (!m) return;
     o.material = mode === 'irradiance' ? m.white : mode === 'mask' ? maskMaterial : m.lit;
   });
-  const opis = walker.active ? 'WASD chodzenie · Shift bieg · E drzwi, okna, światło · T pora · P pogoda · M dźwięk · H panel · Esc koniec'
-    : 'kliknij, aby wejść\nWASD i mysz, Shift bieg · E drzwi, okna, włączniki · L żarówka\nT pora dnia · P pogoda · M dźwięk · H panel · Esc koniec';
+  const opis = walker.active ? 'WASD chodzenie · Shift bieg · C kucanie · E drzwi, okna, światło · T pora · P pogoda · M dźwięk · F obraz · H panel · Esc koniec'
+    : 'kliknij, aby wejść (na padzie: Menu)\nWASD i mysz, Shift bieg, C kucanie · E drzwi, okna, włączniki · L żarówka\nT pora dnia · P pogoda · M dźwięk · F obraz filmowy · H panel · Esc koniec\n' +
+      'Pad: gałki, LT bieg, B kucanie · A drzwi, okna, włączniki · X żarówka\nY pora dnia · RB pogoda · LB dźwięk · View panel · Menu koniec';
   menu.hidden = walker.active || params.get('hud') === '0';
   for (const b of menu.querySelectorAll('button')) b.setAttribute('aria-pressed', b.dataset.pole === 'lampy' ? swiatlo.lampy.has(b.dataset.o) : swiatlo[b.dataset.pole] === b.dataset.o);
   hud.textContent = !panel ? opis : `${MODE_LABEL[mode]}\n` +
@@ -264,6 +295,26 @@ function applyMode() {
   perf.style.display = panel ? '' : 'none';
   hud.style.display = params.get('hud') === '0' || (walker.active && !panel) ? 'none' : '';
 }
+
+// Akcje wspólne dla klawiatury i pada
+const zmien = (pole, lista) => zmienSwiatlo({ [pole]: nastepny(lista, swiatlo[pole]) }).then(() => komunikat(`${swiatlo.pora}, ${swiatlo.pogoda}`));
+const akcje = {
+  KeyE: () => {
+    const c = celownik.sprawdz();
+    if (c?.izba) przelaczLampe(c.izba);
+    else if (c) przelaczSkrzydlo(c.skrzydlo);
+  },
+  KeyT: () => zmien('pora', PORY),
+  KeyP: () => zmien('pogoda', POGODY),
+  KeyL: () => { if (izba(camera.position)) przelaczLampe(izba(camera.position)); },
+  KeyM: () => { dzwiek.ustaw(!dzwiek.wlaczony); komunikat(dzwiek.wlaczony ? 'dźwięk włączony' : 'dźwięk wyłączony'); },
+  KeyF: () => { pipeline.film = pipeline.film > 0 ? 0 : 1; kurz.ustaw(pipeline.film > 0 ? swiatlo.niebo.slonce : null); komunikat(pipeline.film > 0 ? 'obraz filmowy' : 'obraz surowy'); },
+  KeyH: () => { panel = !panel; applyMode(); },
+};
+const pad = new Pad(walker, {
+  0: () => (walker.active ? akcje.KeyE() : walker.start()), 1: () => { if (walker.active) walker.crouching = !walker.crouching; }, 2: akcje.KeyL, 3: akcje.KeyT,
+  4: akcje.KeyM, 5: akcje.KeyP, 8: akcje.KeyH, 9: () => (walker.active ? walker.stop() : walker.start()), 12: akcje.KeyF,
+});
 
 addEventListener('keydown', (e) => {
   const i = '123'.indexOf(e.key);
@@ -276,24 +327,13 @@ addEventListener('keydown', (e) => {
     renderer.setSize(innerWidth, innerHeight);
     resizePipeline();
   }
-  if (e.key === 'm') dzwiek.ustaw(!dzwiek.wlaczony);
-  if (!e.repeat && !e.ctrlKey && !e.metaKey) {
-    if (e.code === 'KeyT') zmienSwiatlo({ pora: nastepny(PORY, swiatlo.pora) }).then(() => komunikat(`${swiatlo.pora}, ${swiatlo.pogoda}`));
-    if (e.code === 'KeyP') zmienSwiatlo({ pogoda: nastepny(POGODY, swiatlo.pogoda) }).then(() => komunikat(`${swiatlo.pora}, ${swiatlo.pogoda}`));
-    if (e.code === 'KeyL' && izba(camera.position)) przelaczLampe(izba(camera.position));
-    if (e.code === 'KeyE') {
-      const c = celownik.sprawdz();
-      if (c?.izba) przelaczLampe(c.izba);
-      else if (c) przelaczSkrzydlo(c.skrzydlo);
-    }
-  }
-  if (e.key === 'h') panel = !panel;
-  if (i >= 0 || '[]h'.includes(e.key)) applyMode();
+  if (!e.repeat && !e.ctrlKey && !e.metaKey) { pad.wUzyciu = false; akcje[e.code]?.(); }
+  if (i >= 0 || '[]'.includes(e.key)) applyMode();
 });
 
 function setCamera(pos, target, fovDeg, up = [0, 1, 0]) {
   walker.offset.set(0, 0, 0);
-  walker.roll = 0;
+  walker.roll = walker.pitch = 0;
   camera.position.set(...pos);
   camera.up.set(...up);
   if (fovDeg) camera.fov = fovDeg;
@@ -320,7 +360,7 @@ addEventListener('resize', () => {
 const timer = new THREE.Timer();
 const gpuTimer = new GpuTimer(renderer.getContext());
 window.__view = {
-  THREE, renderer, scene, camera, walker, pipeline, colliders, gpuTimer, meta, dzwiek, swiatlo, skrzydla, celownik, przelaczLampe, przelaczSkrzydlo, setCamera,
+  THREE, renderer, scene, camera, walker, pipeline, colliders, gpuTimer, meta, dzwiek, swiatlo, skrzydla, celownik, pad, kurz, przelaczLampe, przelaczSkrzydlo, setCamera,
   resetExposure: () => { pipeline.reset = true; },
   zrzut: () => renderer.domElement.toDataURL('image/jpeg', 0.93),
 };
@@ -328,11 +368,13 @@ let frameSum = 0, frameCount = 0, perfAt = 0, frames = 0, celAt = 0;
 renderer.setAnimationLoop(() => {
   timer.update();
   const dt = Math.min(timer.getDelta(), 0.1);
+  pad.update();
   if (walker.active) walker.update(dt);
   skrzydla.update(dt);
   const dwor = skrzydla.poz('drzwi_dwor');
   zamknietaSien.value = dwor ? dwor.t : 0;
   niebo.update(dt);
+  kurz.update(dt, renderer.domElement.height);
   dzwiek.update(camera.position, walker);
   pipeline.wnetrze += ((wewnatrz(camera.position) ? 1 : 0) - pipeline.wnetrze) * (pipeline.reset ? 1 : 1 - Math.exp(-dt * 3));
   const jasnaIzba = swiatlo.lampy.has(izba(camera.position)), noc = swiatlo.pora === 'noc' && !jasnaIzba ? 1 : 0; // przy żarówce oko widzi barwy
@@ -340,7 +382,7 @@ renderer.setAnimationLoop(() => {
   if (walker.active && performance.now() - celAt > 90) {
     celAt = performance.now();
     const c = celownik.sprawdz();
-    if (performance.now() > komunikatDo) { podpowiedz.hidden = !c; if (c) podpowiedz.textContent = `E  ${c.opis}`; }
+    if (performance.now() > komunikatDo) { podpowiedz.hidden = !c; if (c) podpowiedz.textContent = `${pad.wUzyciu ? 'A' : 'E'}  ${c.opis}`; }
   } else if (!walker.active && performance.now() > komunikatDo) podpowiedz.hidden = true;
   renderer.info.reset();
   gpuTimer.begin();

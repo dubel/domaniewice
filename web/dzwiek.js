@@ -33,7 +33,7 @@ export class Dzwiek {
   }
 
   async start() {
-    if (this.ctx) return;
+    if (this.ctx) { if (this.ctx.state === 'suspended') this.ctx.resume(); return; } // pad nie zawsze liczy się jako gest
     const ctx = this.ctx = new AudioContext();
     this.wyjscie = new GainNode(ctx, { gain: 0 });
     this.wyjscie.connect(new DynamicsCompressorNode(ctx, { threshold: -9, ratio: 6 })).connect(ctx.destination);
@@ -54,7 +54,7 @@ export class Dzwiek {
       return [n, g];
     }));
     const t = ctx.currentTime; // pies po chwili, pociąg najwcześniej po paru minutach
-    this.plan = { pies: t + los(40, 120), kot: t + los(90, 240), pociag: t + los(180, 600), skrzyp: 0 };
+    this.plan = { pies: t + los(40, 120), kot: t + los(90, 240), pociag: t + los(180, 600), skrzyp: 0, powiew: t + los(8, 20) };
     this.nastroj();
   }
 
@@ -97,7 +97,8 @@ export class Dzwiek {
   }
 
   // Jedna próbka; pasmo = dolnoprzepust [Hz], dwor = przez tłumienie ścian
-  graj(nazwa, { glosnosc = 1, wysokosc = 1, pasmo = 0, pan = 0, dwor = false } = {}) {
+  // za = opóźnienie [s], dlugosc = po ilu sekundach wyciszyć
+  graj(nazwa, { glosnosc = 1, wysokosc = 1, pasmo = 0, pan = 0, dwor = false, za = 0, dlugosc = 0 } = {}) {
     if (!this.probki) return null;
     const lista = this.probki[nazwa];
     let i = Math.floor(Math.random() * lista.length);
@@ -107,10 +108,18 @@ export class Dzwiek {
     let wezel = z;
     if (pasmo) wezel = wezel.connect(new BiquadFilterNode(ctx, { type: 'lowpass', frequency: pasmo, Q: 0.4 }));
     wezel.connect(g).connect(p).connect(dwor ? this.dwor : this.wyjscie);
-    z.start(0, od, ile);
+    z.start(ctx.currentTime + za, od, ile);
+    if (dlugosc) g.gain.setTargetAtTime(0, ctx.currentTime + za + dlugosc, 0.09);
     z.onended = () => p.disconnect();
     this.dziennik.push(nazwa);
     return ile / wysokosc;
+  }
+
+  // Skrzypienie zawiasów przez cały ruch skrzydła, na koniec zamykania stuk o futrynę
+  skrzydlo(typ, zamyka, czas, pan = 0) {
+    const okno = typ === 'okno';
+    this.graj(okno ? 'zawias' : 'drzwi', { glosnosc: okno ? los(0.26, 0.34) : los(0.34, 0.44), wysokosc: okno ? los(1.12, 1.35) : los(0.9, 1.08), pan, dlugosc: czas + 0.1 });
+    if (zamyka) this.graj('drewno', { glosnosc: okno ? 0.22 : 0.5, wysokosc: okno ? 1.9 : 0.75, pan, za: czas * 0.93 });
   }
 
   // walker: faza chodu i trafiona podłoga (web/walk.js)
@@ -128,11 +137,17 @@ export class Dzwiek {
       this.krokow = kroki;
       const pod = podloze(walker.ground), [glosnosc, pasmo, rozrzut] = KROK[pod], dywan = walker.ground?.object.material.name === 'chodnik';
       this.podloze = pod;
-      this.graj(pod, { glosnosc: glosnosc * los(0.75, 1) * (dywan ? 0.55 : 1) * (walker.running ? 1.3 : 1), wysokosc: los(1 - rozrzut, 1 + rozrzut), pasmo: dywan ? 1100 : pasmo, pan: kroki & 1 ? 0.07 : -0.07 });
+      this.graj(pod, { glosnosc: glosnosc * los(0.75, 1) * (dywan ? 0.55 : 1) * ({ run: 1.3, crouch: 0.45 }[walker.gait] ?? 1), wysokosc: los(1 - rozrzut, 1 + rozrzut), pasmo: dywan ? 1100 : pasmo, pan: kroki & 1 ? 0.07 : -0.07 });
       if (pod === 'drewno' && t > this.plan.skrzyp && Math.random() < 0.12) {
         this.graj('skrzyp', { glosnosc: los(0.05, 0.14), wysokosc: los(0.8, 1.15), pan: los(-0.2, 0.2) });
         this.plan.skrzyp = t + 4;
       }
+    }
+    // Wiatr porusza otwartym oknem: skrzypnięcie i lekki ruch skrzydła
+    if (t > this.plan.powiew) {
+      this.plan.powiew = t + 9 + wykladniczo(16);
+      const o = this.powiew?.();
+      if (o) this.graj('zawias', { glosnosc: 0.16 * o.sila * o.blisko, wysokosc: los(0.95, 1.3), pan: o.pan, pasmo: 3500 + 5000 * o.blisko, dlugosc: 2.2 });
     }
     // Rzadkie odgłosy okolicy, z losowego kierunku i z daleka
     if (t > this.plan.pies) {

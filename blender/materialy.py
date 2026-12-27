@@ -12,7 +12,7 @@ M = {
     'deski': ('deski', 1.7, None, .9, 0, ''), 'cegla': ('cegla_pojed', .5, None, .92, 0, ''), 'cegla_komin': ('cegla_komin', .5, None, .95, 0, ''), 'zaprawa': (None, 1, (.10, .095, .09), .95, 0, ''),
     'wapno': ('wapno', 1.7, None, .92, 0, ''), 'farba_biala': ('farba_biala', .7, None, .65, 0, ''), 'turkus': ('turkus', 1.0, None, .7, 0, ''), 'drabina': ('drabina', 1.2, None, .85, 0, ''), 'drabina_bok': ('drabina_bok', 1.2, None, .85, 0, ''),
     'szyba': (None, 1, (.75, .82, .80), .06, 0, 'szyba'), 'firanka_W1': ('firanka_W1', 1, None, .9, 0, 'alfa'), 'firanka_W2': ('firanka_W2', 1, None, .9, 0, 'alfa'), 'firanka': ('firanka', 1, None, .9, 0, 'alfa'), 'zaslona': (None, 1, (.70, .72, .70), .9, 0, 'dwie'),
-    'folia': (None, 1, (.55, .57, .58), .25, 0, 'dwie'), 'rdza': (None, 1, (.10, .045, .025), .8, .3, ''), 'guma': (None, 1, (.022, .022, .023), .85, 0, ''),
+    'folia': (None, 1, (.55, .57, .58), .25, 0, 'dwie'), 'rdza': (None, 1, (.075, .038, .026), .8, .3, ''), 'guma': (None, 1, (.022, .022, .023), .85, 0, ''),
     'beton': ('beton', 2.2, None, .9, 0, ''), 'ziemia': ('ziemia', 2.4, None, .95, 0, ''), 'trawa': ('trawa', 2.4, None, .95, 0, ''),
     'pnacza': ('pnacza', .5, None, .85, 0, ''), 'pnacza_karta': ('pnacza_karta', 1, None, .9, 0, 'alfa'),
 }

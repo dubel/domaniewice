@@ -9,9 +9,9 @@ W = B.WN; P0, PS, SU = B.PODLOGA, B.PODLOGA_SIEN, B.SUFIT; X0, X1, YK0, YK1, YP0
 XS1, YS0, YS1 = B.XA - .13, .12, B.Y_SIEN - .06          # sień w świetle
 MATERIALY = {
     'tap_kuchnia': ('tapeta_kuchnia', 1.38, None, .85, 0, ''), 'tap_pokoj': ('tapeta_pokoj', 1.06, None, .85, 0, ''), 'podl_kuchnia': ('podloga', 1.8, None, .8, 0, ''), 'podl_pokoj': ('podloga_pokoj', 1.7, None, .55, 0, ''),
-    'sufit': ('sufit', 1.6, None, .92, 0, ''), 'sien_ciemne': ('sien_ciemne', 1.15, None, .8, 0, ''), 'sien_deski': ('sien', 1.15, None, .75, 0, ''), 'drzwi_biale': ('drzwi_biale', 1.4, None, .5, 0, ''), 'chodnik': ('chodnik', 1, None, .95, 0, ''), 'narzuta': ('narzuta', 1, None, .92, 0, ''),
+    'sufit': ('sufit', 1.6, None, .92, 0, ''), 'sien_ciemne': ('sien_ciemne', .95, None, .8, 0, ''), 'sien_deski': ('sien', 1.15, None, .75, 0, ''), 'drzwi_biale': ('drzwi_biale', 1.4, None, .5, 0, ''), 'chodnik': ('chodnik', 1, None, .95, 0, ''), 'narzuta': ('narzuta', 1, None, .92, 0, ''),
     'pasy_zielone': ('pasy_zielone', .22, None, .93, 0, ''), 'mata': ('mata', 1, None, .95, 0, ''), 'orzech': ('orzech', 1.6, None, .38, 0, ''), 'meblowe': ('meblowe', 1.6, None, .33, 0, ''), 'jodelka': ('jodelka', .5, None, .32, 0, ''),
-    'cerata': ('cerata', .8, None, .35, 0, ''), 'kafel_bialy': ('kafel_bialy', .6, None, .16, 0, ''), 'kafel_braz': ('kafel_braz', .7, None, .14, 0, ''), 'szklo_fakt': ('szklo_fakt', .4, None, .15, 0, ''), 'panterka': ('panterka', .55, None, .95, 0, ''),
+    'cerata': ('cerata', 1.4, None, .4, 0, ''), 'kafel_bialy': ('kafel_bialy', .6, None, .16, 0, ''), 'kafel_braz': ('kafel_braz', .7, None, .14, 0, ''), 'szklo_fakt': ('szklo_fakt', .4, None, .15, 0, ''), 'panterka': ('panterka', .55, None, .95, 0, ''),
     'plamy': ('plamy', 1, None, .9, 0, 'dwie alfa'), 'kilim': ('kilim', 1, None, .95, 0, ''), 'obraz_lodz': ('obraz_lodz', 1, None, .35, 0, ''), 'obraz_mb': ('obraz_mb', 1, None, .3, 0, ''),
     'krem': ('krem', 1.2, None, .4, 0, ''), 'krem_kr': ('krem_kr', .5, None, .5, 0, ''), 'drzwi_biale_kr': ('drzwi_biale_kr', .5, None, .5, 0, ''), 'plast_krem': ('plast_krem', .5, None, .4, 0, ''), 'plast_zolty': (None, 1, (.55, .42, .08), .4, 0, ''),
     'klepisko': ('klepisko', 1.6, None, .95, 0, ''), 'schodek': ('schodek', 1.1, None, .9, 0, ''), 'glosnik': ('glosnik', .12, None, .95, 0, ''), 'skala': ('skala', 1, None, .15, 0, ''), 'zarowka_kuchnia': (None, 1, (.55, .55, .52), .1, 0, ''), 'zarowka_pokoj': (None, 1, (.55, .55, .52), .1, 0, ''),
@@ -19,6 +19,8 @@ MATERIALY = {
     'zeliwo': (None, 1, (.028, .025, .023), .55, .4, ''), 'chrom': (None, 1, (.48, .48, .47), .25, .25, ''), 'plast_czarny': (None, 1, (.014, .014, .015), .4, 0, ''), 'kineskop': (None, 1, (.12, .20, .165), .10, 0, ''), 'lustro': (None, 1, (.30, .28, .19), .12, 0, ''),
     'posciel': ('plotno', .25, None, .95, 0, 'dwie'), 'posciel_szara': ('koc', .4, None, .95, 0, 'dwie'), 'sukno_ciemne': (None, 1, (.022, .025, .035), .95, 0, 'dwie'), 'sukno_nieb': (None, 1, (.40, .50, .60), .95, 0, 'dwie'), 'sukno_turk': (None, 1, (.10, .42, .42), .95, 0, 'dwie'),
     'sukno_roz': (None, 1, (.52, .27, .26), .95, 0, 'dwie'), 'zaslona_nieb': (None, 1, (.030, .055, .15), .92, 0, 'dwie'), 'recznik': (None, 1, (.58, .42, .36), .95, 0, 'dwie'), 'mata_nieb': ('mata_nieb', .5, None, .95, 0, ''),
+    'sien_tynk': ('sien_tynk', 1.0, None, .9, 0, ''), 'koszula': ('koszula', .12, None, .93, 0, 'dwie'), 'koszula_jasna': ('koszula_jasna', .12, None, .93, 0, 'dwie'), 'dzins': ('dzins', .10, None, .95, 0, 'dwie'), 'zelazo': (None, 1, (.050, .034, .026), .7, .3, ''), 'plaszcz_ciemny': ('plaszcz_ciemny', .16, None, .95, 0, 'dwie'), 'kurtka_ziel': ('kurtka_ziel', .14, None, .9, 0, 'dwie'), 'plaszcz_braz': ('plaszcz_braz', .16, None, .95, 0, 'dwie'),
+    'platki': ('sien', .5, None, .7, 0, 'dwie'), 'platki_wapno': (None, 1, (.60, .61, .56), .9, 0, 'dwie'), 'lisc_suchy': (None, 1, (.17, .085, .045), .85, 0, 'dwie'), 'plast_ziel': (None, 1, (.03, .30, .16), .35, 0, ''),
     'kwiat_bialy': (None, 1, (.68, .60, .60), .8, 0, 'dwie'), 'kwiat_czerw': (None, 1, (.35, .02, .03), .8, 0, 'dwie'), 'lisc_szt': (None, 1, (.03, .09, .035), .7, 0, 'dwie'), 'szklo_waz': (None, 1, (.62, .66, .62), .08, 0, ''), 'papier': (None, 1, (.66, .62, .52), .9, 0, 'dwie'), 'skaj': (None, 1, (.20, .23, .15), .5, 0, ''),
 }
 rng = np.random.default_rng(77); lin = np.linspace
@@ -60,6 +62,39 @@ def zawin(Z, mat, x, y, z, h, wyst=.0, zao=.012, uvs=None, n=40, fala=.008, seed
     k = 6; a = np.concatenate([-lin(h, .001, k), lin(0, x[1] - x[0], n), x[1] - x[0] + lin(.001, h, k)]); b = np.concatenate([-lin(h, .001, k), lin(0, y[1] - y[0], n), y[1] - y[0] + lin(.001, h, k)]); A, C = np.meshgrid(a, b); X = np.clip(A, 0, x[1] - x[0]); Y = np.clip(C, 0, y[1] - y[0]); dx, dy = A - X, C - Y; o = np.maximum(np.abs(dx), np.abs(dy))
     f = fala * np.sin((X + Y) * 34 + seed) * np.clip(o / h, 0, 1); PX = x[0] + X + np.sign(dx) * (zao + f + .1 * wyst * o); PY = y[0] + Y + np.sign(dy) * (zao + f); PZ = z + .5 * fala * szum2(X * 6, Y * 6, seed, 1, 3) * (o < 1e-3) - np.where((np.abs(dx) > 1e-4) & (np.abs(dy) > 1e-4), np.maximum(np.abs(dx), np.abs(dy)), o)
     U = np.stack([(A + h) / (x[1] - x[0] + 2 * h), (C + h) / (y[1] - y[0] + 2 * h)], -1) if uvs == 'pelne' else np.stack([A, C], -1) / Z.kafel.get(mat, 1); Z.siatka(mat, np.stack([PX, PY, PZ], -1), uvs=U, na=(0, 0, 1))
+
+
+def materac(Z, mat, c, w, d, h, R=None, r=.055, wyp=.014, n=72):
+    """Tapicerowany blok w×d×h o zaokrąglonych krawędziach; wzór (u) biegnie po obwodzie przekroju, więc prążki są równoległe do osi x."""
+    R = np.eye(3) if R is None else np.asarray(R); T_ = Z.kafel[mat]; c = np.array(c, float); k = lin(0, np.pi / 2, 7); L_ = 2 * (d + h)
+    def pierscien(i):      # przekrój cofnięty o i; początek obwodu na środku wierzchu
+        a, b, q = d / 2 - i, h / 2 - i, max(r - i, 1e-4); W = [(0., b)]
+        for (sx, sz), f in zip(((1, 1), (1, -1), (-1, -1), (-1, 1)), (90, 0, -90, -180)): W += [(sx * (a - q) + q * np.cos(np.radians(f - g)), sz * (b - q) + q * np.sin(np.radians(f - g))) for g in lin(0, 90, 7)]
+        W = np.array(W + [(0., b)]); l = np.r_[0, np.cumsum(np.hypot(*np.diff(W, axis=0).T))]; t = lin(0, l[-1], n); return np.stack([np.interp(t, l, W[:, 0]), np.interp(t, l, W[:, 1])], -1)
+    xs = np.r_[-w / 2 + r * (1 - np.sin(k)), lin(-w / 2 + r, w / 2 - r, 14)[1:-1], w / 2 - r * (1 - np.sin(k[::-1]))][:]; ins = np.r_[r * (1 - np.sin(k)), np.zeros(12), r * (1 - np.sin(k[::-1]))]; xs[:7] = -w / 2 + r * (1 - np.cos(k)); xs[-7:] = w / 2 - r * (1 - np.cos(k[::-1]))
+    P = np.array([np.column_stack([np.full(n, x), pierscien(i)]) for x, i in zip(xs, ins)]); e = np.clip(1 - (2 * P[..., 0] / w) ** 4, 0, 1); P[..., 2] += np.sign(P[..., 2]) * wyp * e * np.clip(1 - (2 * P[..., 1] / d) ** 4, 0, 1) * (np.abs(P[..., 2]) > h / 2 - 1e-3); P[..., 1] += np.sign(P[..., 1]) * wyp * e * np.clip(1 - (2 * P[..., 2] / h) ** 4, 0, 1) * (np.abs(P[..., 1]) > d / 2 - 1e-3) * (h > d)
+    P += (.0035 * szum2(P[..., 0] * 5, (P[..., 1] + P[..., 2]) * 5, 3, 1, 3))[..., None] * np.array([0, 0, 1]); U = np.stack(np.broadcast_arrays(lin(0, L_, n)[None] / T_, xs[:, None] / T_), -1); m = n // 2
+    for a, b, na in ((0, m + 1, (0, 1, 0)), (m, n, (0, -1, 0))): Z.siatka(mat, P[:, a:b] @ R.T + c, uvs=U[:, a:b], na=R @ na)
+    for s_, j in ((-1, 0), (1, -1)):
+        y, z = np.meshgrid(lin(-d / 2 + r, d / 2 - r, 6), lin(-h / 2 + r, h / 2 - r, 4)); Z.siatka(mat, np.stack([np.full_like(y, s_ * w / 2), y, z], -1) @ R.T + c, uvs=np.stack([(y if h < d else z) / T_, z / T_ if h < d else y / T_], -1), na=R @ (s_, 0, 0))
+
+
+def ubranie(Z, mat, c, h, w0, w1, gl, fald=5, seed=0, sciana=None, n=(96, 44), skos=.0, pochyl=.0):
+    """Ubranie na haku: zamknięty płat, wąski u góry, rozchodzący się w fałdy; c = punkt zawieszenia, szerokość wzdłuż y."""
+    q, t = np.meshgrid(lin(0, 2 * np.pi, n[0]), lin(0, 1, n[1])); ra = np.sqrt(np.clip(t / .26, 0, 1)); w = w0 + (w1 - w0) * (.70 * ra + .30 * t); g_ = gl * (.35 + .65 * ra)
+    f = 1 + (.10 + .16 * t) * np.sin(fald * q + 2.2 * np.sin(2 * t + seed) + seed) + (.06 + .20 * t) * szum2(np.cos(q) * 1.6 + 5, np.sin(q) * 1.6 + t * 1.3, seed + 3, 1.4, 3) * 2; zm = .012 * szum2(q * 2.2 + t * 3, t * 5, seed + 9, 1, 4) * 2 + .010 * np.sin(9 * q + 7 * t + seed) * np.exp(-t * 4)
+    y = c[1] + .5 * w * np.cos(q) * f + skos * t + .02 * np.sin(3 * t + seed); x = c[0] + .5 * g_ * np.sin(q) * f + zm; z = c[2] - h * t * (1 + pochyl * np.cos(q) + .10 * szum2(np.cos(q) * 1.3 + 2, np.sin(q) * 1.3, seed, 1, 2) * t) - .05 * np.abs(np.cos(q)) ** 2 * ra * (1 - t)
+    if sciana is not None: x = np.minimum(x, sciana - .004 - .01 * (1 - np.abs(np.sin(q))))
+    m = n[0] // 2; T_ = Z.kafel.get(mat, 1); U = np.stack([q / (2 * np.pi) * 2 * w1 / T_, t * h / T_], -1)
+    for a, b, na in ((0, m + 1, (1, 0, 0)), (m, n[0], (-1, 0, 0))): Z.siatka(mat, np.stack([x, y, z], -1)[:, a:b], uvs=U[:, a:b], na=na)
+
+
+def rekaw(Z, mat, P, ra, seed=0, n=26, boki=16):
+    """Rękaw: rura po łamanej P o promieniach ra, ze zmarszczkami w poprzek."""
+    P = np.array(P, float); t = lin(0, 1, n); s_ = lin(0, 1, len(P)); C = np.stack([np.interp(t, s_, P[:, i]) for i in range(3)], -1); C[1:-1] = (C[:-2] + 2 * C[1:-1] + C[2:]) / 4; rr = np.interp(t, lin(0, 1, len(ra)), ra); an = lin(0, 2 * np.pi, boki + 1)
+    q, tt = np.meshgrid(an, t); f = rr[:, None] * (1 + .06 * np.sin(tt * 26 + 2.4 * np.sin(q + seed)) * np.sin(np.pi * tt) + .5 * szum2(np.cos(q) + 3, np.sin(q) + tt * 4, seed, 1.3, 3)); V = np.stack([C[:, None, 0] + .62 * f * np.sin(q), C[:, None, 1] + f * np.cos(q), np.repeat(C[:, None, 2], boki + 1, 1)], -1)
+    l = np.linalg.norm(P[-1] - P[0]); U = np.stack([q / (2 * np.pi) * 2 * np.pi * max(ra) / Z.kafel.get(mat, 1), tt * l / Z.kafel.get(mat, 1)], -1); m = boki // 2
+    for a, b, na in ((0, m + 1, (1, 0, 0)), (m, boki + 1, (-1, 0, 0))): Z.siatka(mat, V[:, a:b], uvs=U[:, a:b], na=na)
 
 
 def deski(Z, mat, r, q, z, wzdl, szer=.15, gr=.02, odw=False):
@@ -160,9 +195,10 @@ def pokoj(Z):
         q, r = g.uniform(0, 6.28), g.uniform(.03, .19); t = v + (r * np.cos(q), r * np.sin(q), .42 + g.uniform(-.06, .24) - r * .4); Z.rurka('lisc_szt', [v + (0, 0, .15), v + ((t - v)[0] * .3, (t - v)[1] * .3, .36), t], .0022, 5); d = nrm(np.array([np.cos(q), np.sin(q), .9]) + g.normal(0, .3, 3)); u = nrm(np.cross(d, (.3, .2, 1))); w_ = np.cross(d, u); mm = ('kwiat_bialy', 'kwiat_bialy', 'kwiat_czerw', 'lisc_szt', 'lisc_szt')[i % 5]; n = 6 if 'kwiat' in mm else 5; L_ = .052 if 'kwiat' in mm else .075
         for k in range(n):
             al = k * 2 * np.pi / n; e = np.cos(al) * u + np.sin(al) * w_; f = np.cross(d, e); s = lin(0, 1, 5); P = np.array([[t + e * L_ * s_ + d * (.022 * np.sin(s_ * 2.4) - .012 * s_) + f * z_ * .017 * np.sin(np.pi * min(1, s_ * .9 + .08)) for z_ in (-1, 0, 1)] for s_ in s]); Z.siatka(mm, P, na=d)
-    # zielony tapczanik pod oknem W2
-    Z.box('orzech', (X0 + .10, 3.18, P0), (1.16, 4.32, P0 + .12), uv='drewno'); zawin(Z, 'pasy_zielone', (X0 + .08, 1.18), (3.15, 4.35), P0 + .40, .27, zao=.018, fala=.003)
-    for a, r, k in (((.62, 3.9), 20, .008), ((.70, 3.86), 40, .012), ((.66, 3.95), -15, .02)): Z.box('papier', (a[0] - .07, a[1] - .05, P0 + .41), (a[0] + .07, a[1] + .05, P0 + .41 + k), R=rot((0, 0, 1), r))
+    # zielona wersalka pod oknem W2, złożona w L: oparcie przy ścianie działowej (kadry t0227–t0229), prążki w poprzek siedziska
+    Z.box('orzech', (X0 + .09, 3.22, P0 + .03), (1.165, 4.33, P0 + .19), uv='drewno', faza=.005); [Z.box('orzech', (a, b, P0), (a + .05, b + .05, P0 + .04)) for a in (X0 + .11, 1.09) for b in (3.26, 4.25)]
+    materac(Z, 'pasy_zielone', (.5 * (X0 + 1.26), 3.80, P0 + .305), 1.18 - X0 - .08, 1.12, .23); materac(Z, 'pasy_zielone', (.5 * (X0 + 1.26), YP0 + .165, P0 + .615), 1.18 - X0 - .10, .17, .50, rot((1, 0, 0), 7), wyp=.010)
+    for a, r, k in (((.62, 3.9), 20, .008), ((.70, 3.86), 40, .012), ((.66, 3.95), -15, .02)): Z.box('papier', (a[0] - .07, a[1] - .05, P0 + .435), (a[0] + .07, a[1] + .05, P0 + .435 + k), R=rot((0, 0, 1), r))
     # chodnik
     R = rot((0, 0, 1), 8.5); a, b = np.meshgrid(lin(0, 1.35, 30), lin(0, 2.7, 60)); P = np.stack([a, -b, P0 + .009 + .004 * szum2(a * 2.5, b * 2.5, 8, 1, 3) + .006 * np.exp(-((b - .9 - .2 * a) / .03) ** 2)], -1); Q = P @ R.T; Z.siatka('chodnik', Q + (.80, 6.36, 0) - (0, 0, 0), uvs=np.stack([a / 1.35, 1 - b / 2.7], -1), na=(0, 0, 1))
     # krzesła (pościel, torba i folia z nagrań pominięte: leżały tam tylko do wyprowadzki)
@@ -183,9 +219,8 @@ def pokoj(Z):
     bx('orzech', (d1[1], .03, 1.52), (d2[0], G - .02, 1.54)); Z.rurka('chrom', f([(d1[1], .22, 1.47), (d2[0], .22, 1.47)]), .010, 8); m = (d1[1], d2[0]); L_ = m[1] - m[0]
     for i, (mm, h) in enumerate((('sukno_turk', .62), ('posciel_szara', 1.0), ('sukno_roz', .30), ('sukno_nieb', .55), ('sukno_ciemne', .95), ('posciel_szara', .9), ('sukno_ciemne', .8))): q = m[0] + L_ * (i + .7) / 7.6; zwis(Z, mm, f((q - .012, .06, 1.42)), f((q + .014, .38, 1.42)), h, 2, .016, .05, (24, 12), seed=i, norm=Rs @ (-1, 0, 0) if i < 3 else Rs @ (-1, 0, 0))
     poducha(Z, 'posciel_szara', f((m[0] + L_ * .4, .2, 1.60)), .30, .28, .13, Rs, 14, .06); poducha(Z, 'sukno_ciemne', f((m[0] + L_ * .7, .2, 1.61)), .24, .28, .14, Rs, 14, .06, 5); poducha(Z, 'sukno_roz', f((m[0] + L_ * .5, .22, .18)), .34, .3, .16, Rs, 14, .06, 7)
-    # pufa i obręcz koła
+    # pufa
     n = 36; q, zz = np.meshgrid(lin(0, 2 * np.pi, n + 1), lin(0, 1, 14)); rr = .235 * (1 - .10 * zz) * np.where(zz > .86, np.sqrt(np.clip(1 - ((np.maximum(zz, .86) - .86) / .14) ** 2, 0, 1)) * .25 + .75 * (zz < .995), 1) * (1 + .02 * np.sin(q * 7)); Z.siatka('panterka', np.stack([4.15 + rr * np.cos(q), 5.13 + rr * np.sin(q), P0 + .80 * zz], -1), uvs=np.stack([q * .235 / .55, zz * .8 / .55], -1)); Z.toczony('panterka', (4.15, 5.13, P0 + .795), [(.18, 0), (.12, .015), (0, .02)], 24)
-    q = lin(0, 2 * np.pi, 49); Rk = rot((0, 0, 1), 62) @ rot((1, 0, 0), 14); P = np.stack([.27 * np.cos(q), 0 * q, .27 * np.sin(q)], -1) @ Rk.T + (3.98, 4.93, P0 + .72); Z.rurka('emalia', P, .012, 8)
     # łóżko przy ścianie wsch., mata, obraz
     Z.box('orzech', (3.52, 3.12, P0 + .14), (4.40, 4.86, P0 + .32), uv='drewno', faza=.006); [Z.box('orzech', (3.50, a, P0), (4.41, a + .035, P0 + h), uv='drewno', faza=.008) for a, h in ((3.09, .82), (4.86, .62))]; poducha(Z, 'sukno_ciemne', (3.96, 3.98, P0 + .40), .88, 1.74, .22, zg=.02, p=.18)
     poducha(Z, 'posciel', (3.95, 4.58, P0 + .58), .58, .46, .17, rot((1, 0, 0), -18), seed=11, zg=.05); a, b = np.meshgrid(lin(0, 1, 60), lin(0, 1, 60)); hh = .09 + .16 * np.clip(szum2(a * 3.2, b * 3.6, 21, 1, 4) + .35, 0, 1) * np.maximum(np.sin(np.pi * np.clip(a, 0, 1)), 0) ** .4 * np.maximum(np.sin(np.pi * b), 0) ** .4; X = 3.46 + .9 * a; Zz = P0 + .46 + hh - np.clip((.12 - a) / .12, 0, 1) ** 1.2 * .42; Z.siatka('posciel_szara', np.stack([X, 3.2 + 1.08 * b, Zz], -1), na=(0, 0, 1))
@@ -290,35 +325,68 @@ def dach_sieni(x, y):
 
 
 def sien(Z):
-    xw = B.D + .012; m = 'sien_deski'; T_ = Z.kafel[m]; g = np.random.default_rng(14)
+    """Sień wg kadrów t0018–t0021 i t0040–t0043: malowane bale, ścianka z desek z drzwiami do komórki, dwa betonowe stopnie z wykładziną, ubrania na haku."""
+    xw = B.D + .012; m = 'sien_deski'; T_ = Z.kafel[m]; g = np.random.default_rng(14); D0, D1 = DRZWI_SK
     x_, y_ = np.meshgrid(lin(B.D - .02, XS1 + .02, 60), lin(YS0 - .03, YS1 + .03, 56)); Z.siatka('klepisko', np.stack([x_, y_, PS + .018 * szum2(x_ * 1.5, y_ * 1.5, 31, 1, 3) + .004 * szum2(x_ * 9, y_ * 9, 8, 1, 2) - .012 * np.exp(-((x_ - 5.35) / .35) ** 2 - ((y_ - .5) / .7) ** 2)], -1), na=(0, 0, 1)); Z.box('ciemne', (B.D, YS0 - .1, PS - .1), (XS1, YS1, PS - .012)); Z.box('beton', (4.95, .0, PS - .02), (5.70, YS0 + .02, PS + .012), uv='drewno', faza=.006)
-    def pas(os, p, r, z0, zf, na, otw=()):     # poziome deski na ścianie
-        z = z0
-        while z < 2.4:
-            h = g.uniform(.15, .19); R = sorted({r[0], r[1], *[q for o in otw if o[2] < z + h / 2 < o[3] for q in o[:2]]})
+    def bale(os, p, r, zf, na, otw=(), wyb=.020, wys=(.17, .23), seed=0):     # poziome bale: wybrzuszone, nierówne, z rowkami; zf(s) = górna krawędź
+        gr = lambda k, s: H[k] + (.014 * (szum2(s * .8, 0 * s + k * 3.1, 7 + seed, 1, 2) - .1) if 0 < k < len(H) - 1 else 0 * s); H = [PS - .02]
+        while H[-1] < 2.2: H.append(H[-1] + g.uniform(*wys))
+        for k in range(len(H) - 1):
+            sr = .5 * (H[k] + H[k + 1]); pr_ = wyb * g.uniform(.6, 1.25); R = sorted({r[0], r[1], *[q for o in otw if o[2] < sr < o[3] for q in o[:2]]}); uo = g.uniform(0, 1, 2)
             for a, b in zip(R, R[1:]):
-                if any(o[0] <= a + 1e-6 and o[1] >= b - 1e-6 and o[2] < z + h / 2 < o[3] for o in otw): continue
-                n = max(2, int((b - a) / .12)); s = lin(a, b, n); t = np.minimum(z + h - .005, zf(s)); d = p + na[os] * (.012 + g.uniform(-.004, .006)); lo = np.minimum(z, t)
-                if (t - lo).max() < .01: continue
-                P = np.array([[[d - na[os] * e, s_, q] if os == 0 else [s_, d - na[os] * e, q] for s_, q in zip(s, qq)] for e, qq in ((.012, lo - .002), (.0, lo + .003), (0, t - .003), (.012, t + .002))]); off = np.floor(g.uniform(0, 6)) / 6; hh = np.stack([lo - lo, lo - lo + .003, t - lo - .003, t - lo]); U = np.stack([np.broadcast_to(s, hh.shape) / T_ + g.uniform(0, 3), hh / T_ + off + .006], -1); Z.siatka(m, P, uvs=U, na=na)
-            z += h
-    pas(0, xw, (YS0, YS1), PS, lambda s: dach_sieni(np.full_like(s, xw), s), (1, 0, 0), [(DRZWI_SK[0] - .085, DRZWI_SK[1] + .085, P0 - .05, P0 + 1.885)]); pas(0, XS1, (YS0, YS1), PS, lambda s: dach_sieni(np.full_like(s, XS1), s), (-1, 0, 0)); pas(1, YS1, (B.D, XS1), PS, lambda s: dach_sieni(s, np.full_like(s, YS1)), (0, -1, 0)); pas(1, YS0, (B.D, XS1), PS, lambda s: dach_sieni(s, np.full_like(s, YS0)), (0, 1, 0), [(4.93, 5.72, PS - 1, 1.50)]); Z.box('rdzen', (B.D, YS1 + .001, -.45), (XS1, YS1 + .05, 2.2))
-    a = YS0
-    while a < YS1 - .01:   # deski sufitu w spadku dachu
-        b = min(a + g.uniform(.15, .21), YS1); xs = lin(B.D, XS1, 26); P = np.array([[(x, y, float(dach_sieni(x, .5 * (a + b))) + g_) for x in xs] for y, g_ in ((a + .001, .01), (a + .004, 0), (b - .004, 0), (b - .001, .01))]); Z.siatka('sien_ciemne', P, uvs=np.stack(np.broadcast_arrays(xs[None] / T_ + g.uniform(0, 3), np.array([[0], [.004], [b - a - .004], [b - a]]) / T_ + np.floor(g.uniform(0, 6)) / 6 + .006), -1), na=(0, 0, -1)); a = b
-    for y in (.95, 2.0): xs = np.array([B.D, 5.2, XS1]); z = dach_sieni(xs, y); Z.siatka('sien_ciemne', np.array([[(x, y + d, zz + e) for x, zz in zip(xs, z)] for d, e in ((-.04, .02), (-.04, -.07), (.04, -.07), (.04, .02))]), uvs=np.stack(np.broadcast_arrays(xs[None] / T_, np.array([[.01], [.05], [.10], [.13]])), -1), na=None)
-    # schodki z matą, próg
-    Z.box('schodek', (B.D, DRZWI_SK[0] - .10, PS - .03), (4.98, DRZWI_SK[1] + .12, PS + .18), faza=.022); Z.box('drzwi_biale', (B.D - .01, DRZWI_SK[0] - .02, P0 - .06), (B.D + .05, DRZWI_SK[1] + .02, P0 + .012), uv='drewno', faza=.008); poducha(Z, 'mata_nieb', (4.80, 1.56, PS + .19), .32, .66, .03, zg=.02, seed=3, p=.2); poducha(Z, 'mata_nieb', (5.22, 1.5, PS + .012), .40, .70, .025, zg=.015, seed=6, p=.2)
-    k_ = np.radians(14); o = (B.D + .035, DRZWI_SK[1] - .01, P0 + .012)
-    with Z.ruchome('drzwi_kuchnia', o, -104, typ='drzwi', srodek=[o[0] + .42 * np.cos(k_), 1.05, -(o[1] + .42 * np.sin(k_))]): drzwi(Z, o, 14, DRZWI_SK[1] - DRZWI_SK[0] - .01, 1.77)
-    # wiadra
-    naczynie(Z, 'emalia', (6.35, 1.88, PS + .004), .10, .135, .27, ucho=.5); naczynie(Z, 'emalia_jasnonieb', (6.30, 1.42, PS + .004), .15, .19, .20); poducha(Z, 'papier', (6.30, 1.42, PS + .20), .30, .28, .12, seed=9, zg=.10, n=18); naczynie(Z, 'emalia', (5.98, 1.02, PS + .004), .11, .15, .28, ucho=-.6); q = lin(0, 2 * np.pi, 33); Z.rurka('plast_zolty', np.stack([5.98 + .153 * np.cos(q), 1.02 + .153 * np.sin(q), np.full(33, PS + .288)], -1), .006, 6); naczynie(Z, 'emalia_czerw', (6.72, 1.02, PS + .004), .10, .14, .22); naczynie(Z, 'zeliwo', (6.85, 2.2, PS + .004), .15, .16, .22)
-    # wieszak z ubraniami na ścianie wsch., półka z garnkiem, miotła
-    x = XS1 - .03; Z.box('meblowe', (x - .015, .62, 1.20), (x + .01, 1.62, 1.27), uv='drewno', faza=.004); [Z.rurka('rdza', [(x - .01, a, 1.23), (x - .06, a, 1.21), (x - .065, a, 1.245)], .004, 6) for a in (.72, .92, 1.12, 1.32, 1.52)]
-    for i, (a, w, h, mm) in enumerate(((1.10, .40, .74, 'sukno_nieb'), (1.34, .26, .66, 'posciel_szara'), (.84, .24, 1.0, 'sukno_turk'), (1.16, .30, 1.10, 'sukno_ciemne'), (.68, .20, .95, 'posciel_szara'))): zwis(Z, mm, (x - .16 + .030 * i, a - w / 2, 1.235 - .01 * i), (x - .16 + .030 * i, a + w / 2, 1.235 - .01 * i), h, 1.5, .050, .05, (60, 30), (-1, 0, 0), -.45, i)
-    Z.box('deski', (XS1 - .20, 1.72, .78), (XS1 - .01, 2.50, .81), uv='drewno', faza=.005); [Z.box('deski', (XS1 - .16, a, .62), (XS1 - .01, a + .03, .78), uv='drewno') for a in (1.85, 2.35)]; naczynie(Z, 'zeliwo', (XS1 - .11, 2.02, .81), .075, .085, .13); naczynie(Z, 'emalia', (XS1 - .11, 2.28, .81), .06, .065, .10)
-    Z.rurka('drewno_jasne2', [(6.98, 2.52, PS + .22), (7.10, 2.60, 1.02)], .012, 8, True)
-    for i in range(70): a = g.normal(0, 1, 2); Z.rurka('pnacza', [(6.98, 2.52, PS + .26), (6.96 + .02 * a[0], 2.50 + .03 * a[1], PS + .12), (6.93 + .05 * a[0], 2.47 + .06 * a[1], PS + .005)], [.003, .002, .001], 3)
+                if any(o[0] <= a + 1e-6 and o[1] >= b - 1e-6 and o[2] < sr < o[3] for o in otw): continue
+                s = lin(a, b, max(3, int((b - a) / .06))); lo, hi = gr(k, s) + .003, gr(k + 1, s) - .003; top = zf(s); q = np.array([0, .05, .14, .3, .5, .7, .86, .95, 1])[:, None]; z = lo + (hi - lo) * q
+                if (top - lo).max() < .01: continue
+                z = np.minimum(z, top); e = pr_ * (1 - (2 * q - 1) ** 6) + .016 * (szum2(s * 2.2 + k, z * 7, 3 + seed + k, 1, 4) - .1) * (1 - (2 * q - 1) ** 8); d = p + na[os] * (e - .004); Z.siatka(m, np.stack([d, np.broadcast_to(s, z.shape), z] if os == 0 else [np.broadcast_to(s, z.shape), d, z], -1), uvs=np.stack([np.broadcast_to(s, z.shape) / T_ + uo[0], (z - lo) / T_ + uo[1]], -1), na=na)
+    fs = lambda x: lambda s: dach_sieni(np.full_like(s, x), s); fx = lambda y: lambda s: dach_sieni(s, np.full_like(s, y))
+    bale(0, xw, (YS0, YS1), fs(xw), (1, 0, 0), [(D0 - .085, D1 + .085, P0 - .05, P0 + 1.885)], .016, (.19, .26), 1); bale(0, XS1, (YS0, YS1), fs(XS1), (-1, 0, 0), seed=2); bale(1, YS0, (B.D, XS1), fx(YS0), (0, 1, 0), [(4.93, 5.72, PS - 1, 1.50)], seed=3)
+    for x0, x1, y0, y1 in ((B.D, XS1, YS1 + .02, YS1 + .06),): Z.box('rdzen', (x0, y0, -.45), (x1, y1, 2.2))
+    # ścianka do komórki: pionowe deski, w niej drzwi na zawiasach z żelaza
+    def pion(x0, x1, y, zd, zg, mm=m, sz=(.13, .19)):
+        a = x0
+        while a < x1 - .02:
+            b = min(a + g.uniform(*sz), x1); z = lin(zd, 1, 18); d = y - g.uniform(0, .008); w = np.array([a + .002, a + .006, .5 * (a + b), b - .006, b - .002]); wg = np.array([.014, 0, g.uniform(-.004, .003), 0, .014]); top = zg(w); Zz = zd + (top[:, None] - zd) * lin(0, 1, 18)[None]
+            P = np.stack([w[:, None] + .003 * np.sin(Zz * 2 + a * 9), d + wg[:, None] + .004 * szum2(w[:, None] * 5, Zz * 2, 5, 1, 2), Zz], -1); Z.siatka(mm, P, uvs=np.stack([Zz / T_ + g.uniform(0, 1), (w[:, None] - a) / T_ + g.uniform(0, 1) + 0 * Zz], -1), na=(0, -1, 0)); a = b
+    dk = (5.56, 6.34); zdk = 1.44; pion(B.D, dk[0], YS1, PS - .02, fx(YS1)); pion(dk[1], XS1, YS1, PS - .02, fx(YS1)); pion(dk[0] + .01, dk[1] - .01, YS1 + .004, PS + .02, lambda x: 0 * x + min(zdk, float(dach_sieni(dk[1], 0)) - .02)); hd = min(zdk, float(dach_sieni(dk[1], 0)) - .02)
+    pion(dk[0], dk[1], YS1, hd + .03, fx(YS1))
+    for a, b in ((dk[0] - .075, dk[0]), (dk[1], dk[1] + .075)): Z.box(m, (a, YS1 - .030, PS - .01), (b, YS1, hd + .05), uv='drewno', faza=.005)
+    Z.box(m, (dk[0] - .075, YS1 - .032, hd - .005), (dk[1] + .075, YS1, hd + .06), uv='drewno', faza=.005); y = YS1 - .004
+    for zz in (.12, 1.05): Z.box('zelazo', (dk[1] - .34, y - .008, zz), (dk[1] + .02, y, zz + .035), faza=.002); Z.toczony('zelazo', (dk[1] + .012, y - .012, zz - .01), [(0, 0), (.009, 0), (.009, .055), (0, .055)], 8)
+    Z.rurka('zelazo', [(dk[0] + .07, y, .72), (dk[0] + .07, y - .035, .735), (dk[0] + .068, y - .042, .80), (dk[0] + .07, y - .042, .88), (dk[0] + .07, y - .035, .945), (dk[0] + .07, y, .96)], .006, 8); Z.rurka('zelazo', [(dk[0] + .11, y, .90), (dk[0] + .11, y - .03, .90), (dk[0] + .15, y - .045, .902), (dk[0] + .175, y - .042, .875), (dk[0] + .17, y - .040, .845)], .007, 8, True)
+    Z.box('deski', (dk[0] - .08, y - .055, 1.20), (dk[0] + .12, y - .03, 1.238), R=rot((0, 1, 0), -16), uv='drewno', faza=.006); Z.rurka('zelazo', [(dk[0] + .05, y, .48), (dk[0] + .05, y - .03, .47), (dk[0] + .055, y - .035, .40), (dk[0] + .05, y - .015, .385)], .004, 6)
+    # sufit z jednej strony dachu i żerdź pod nim
+    x_, y_ = np.meshgrid(lin(B.D, XS1, 30), lin(YS0 - .02, YS1 + .02, 40)); Z.siatka('sien_ciemne', np.stack([x_, y_, dach_sieni(x_, y_) + .010 * (szum2(x_ * 1.4, y_ * 5, 4, 1, 3) - .1)], -1), uvs=np.stack([y_, x_], -1) / Z.kafel['sien_ciemne'], na=(0, 0, -1)); xs = lin(B.D, XS1, 9); zb = dach_sieni(xs, 0); [Z.siatka(m, np.stack([np.stack([xs, 1.36 + a + .006 * np.sin(xs * 3), zb + b], -1) for a, b in kr]), uvs=np.stack([np.stack([xs / T_, np.full(9, q)], -1) for q in (.31, .36)]), na=na) for kr, na in ((((-.034, 0), (-.030, -.062)), (0, -1, 0)), (((-.030, -.062), (.030, -.058)), (0, 0, -1)), (((.030, -.058), (.034, 0)), (0, 1, 0)))]; Z.rurka(m, [(XS1 - .05, YS0, 1.36), (XS1 - .045, 1.4, 1.35), (XS1 - .05, YS1, 1.36)], .042, 10)
+    # wyoblony tynk u dołu ściany zach. i stopnie przed kuchnią
+    ys = lin(YS0 + .01, D0 - .10, 30); q = np.array([(.030, .42), (.036, .33), (.050, .22), (.082, .12), (.14, .05), (.22, .004), (.27, -.02)]); P = np.stack([xw + q[:, :1] + .020 * (szum2(ys[None] * 3, q[:, 1:] * 8, 6, 1, 4) - .1), np.broadcast_to(ys, (len(q), 30)), PS + q[:, 1:] * (1 + .5 * (szum2(ys * 2.1, 0 * ys, 9, 1, 3) - .15)[None])], -1); Z.siatka('sien_tynk', P, uvs=np.stack([P[..., 1], P[..., 2] + P[..., 0]], -1), na=(1, 0, 1))
+    s0, s1, sx1, sx2 = D0 - .10, 2.24, 4.95, 5.29
+    for x1, y1, z0, z1 in ((sx2, s1, PS - .03, PS + .12), (sx1, D1 + .10, PS + .10, PS + .24)):       # beton: obłe, wykruszone krawędzie
+        a, b = np.meshgrid(lin(0, 1, 34), lin(0, 1, 40)); X = B.D + (x1 - B.D) * a; Y = s0 + (y1 - s0) * b; kr = np.minimum(np.minimum((1 - a) * (x1 - B.D), b * (y1 - s0)), (1 - b) * (y1 - s0)); wk = .010 + .022 * np.clip(szum2(X * 5, Y * 5, 12, 1, 3) - .02, 0, 1); Zz = z1 - wk * np.clip(1 - kr / .035, 0, 1) ** 2 + .005 * szum2(X * 3, Y * 3, 2, 1, 3); Z.siatka('schodek', np.stack([X, Y, Zz], -1), na=(0, 0, 1))
+        for mm, A, N in (('schodek', np.stack([X[:, -1], Y[:, -1], Zz[:, -1]], -1), (1, 0, 0)), ('sien_tynk', np.stack([X[0], Y[0], Zz[0]], -1), (0, -1, 0)), ('schodek', np.stack([X[-1], Y[-1], Zz[-1]], -1), (0, 1, 0))):
+            t = lin(0, 1, 6)[:, None]; P = np.stack([np.broadcast_to(A[:, 0], (6, len(A))), np.broadcast_to(A[:, 1], (6, len(A))), A[:, 2] * (1 - t) + z0 * t], -1) + np.array(N) * (.006 * t + .010 * (szum2(A[:, 0] * 6 + A[:, 1] * 6, t * 2, 5, 1, 3) - .1))[..., None] * (t > 0)[..., None]; Z.siatka(mm, P, na=N)
+    Z.box('drzwi_biale', (B.D - .01, D0 - .02, P0 - .11), (B.D + .05, D1 + .02, P0 + .012), uv='drewno', faza=.008)
+    prof = np.array([(4.655, .252), (4.80, .250), (4.925, .249), (4.957, .236), (4.972, .19), (4.985, .145), (5.02, .131), (5.12, .128), (5.25, .128)]); l = np.r_[0, np.cumsum(np.hypot(*np.diff(prof, axis=0).T))]; t = lin(0, l[-1], 60); a, b = np.meshgrid(t, lin(0, 1, 44)); X, Zz = np.interp(a, l, prof[:, 0]), np.interp(a, l, prof[:, 1]); sk = np.clip(a / l[-1], 0, 1)
+    br = np.minimum(np.minimum(b, 1 - b) * .56, np.minimum(a, l[-1] - a)); Z.siatka('mata_nieb', np.stack([X + .006 * szum2(a * 9, b * 3, 3, 1, 2) + .014 * (szum2(b * 7, 0 * b, 8, 1, 3) - .1) * sk ** 6 + .012 * np.exp(-((a - .36) / .05) ** 2), 1.30 + .56 * b + .035 * sk ** 2 * (b - .3) + .010 * szum2(a * 12, 0 * a, 5, 1, 2), PS + Zz + .005 + .012 * np.clip(szum2(a * 5, b * 4, 21, 1, 3), 0, 1) + .012 * np.exp(-br / .015) * np.clip(szum2(a * 6 + 9, b * 6, 23, 1, 2) * 3, 0, 1)], -1), uvs=np.stack([a, b * .56], -1) / Z.kafel['mata_nieb'], na=(.3, 0, 1))
+    k_ = np.radians(14); o = (B.D + .035, D1 - .01, P0 + .012)
+    with Z.ruchome('drzwi_kuchnia', o, -104, typ='drzwi', srodek=[o[0] + .42 * np.cos(k_), 1.05, -(o[1] + .42 * np.sin(k_))]): drzwi(Z, o, 14, D1 - D0 - .01, 1.77)
+    # wiadra i kocioł z papierami
+    naczynie(Z, 'emalia', (6.35, 1.88, PS + .004), .10, .135, .27, ucho=.5); naczynie(Z, 'emalia_jasnonieb', (6.30, 1.42, PS + .004), .15, .19, .20); [Z.rurka('emalia_jasnonieb', [(6.30 + s * .185, 1.36, PS + .16), (6.30 + s * .225, 1.38, PS + .165), (6.30 + s * .225, 1.46, PS + .165), (6.30 + s * .185, 1.48, PS + .16)], .006, 6) for s in (-1, 1)]
+    for k, (dx, dy, dz, w) in enumerate(((0, 0, .20, .30), (-.05, .06, .255, .22), (.06, -.05, .25, .20))): poducha(Z, 'papier', (6.30 + dx, 1.42 + dy, PS + dz), w, w * .9, .10, rot((.3, .6, 1), 40 * k), seed=9 + k, zg=.05, n=30)
+    naczynie(Z, 'emalia', (5.98, 1.02, PS + .004), .11, .15, .28, ucho=-.6); q = lin(0, 2 * np.pi, 33); Z.rurka('plast_zolty', np.stack([5.98 + .153 * np.cos(q), 1.02 + .153 * np.sin(q), np.full(33, PS + .288)], -1), .006, 6); naczynie(Z, 'emalia_czerw', (6.76, 1.98, PS + .004), .11, .15, .22); naczynie(Z, 'emalia_czerw', (6.96, .72, PS + .004), .11, .15, .24); naczynie(Z, 'zeliwo', (6.98, 1.62, PS + .004), .13, .14, .20)
+    # ubrania: na haku pod żerdzią dwie koszule i kurtki, obok płaszcze na wieszaku
+    xs = XS1 - .025; Z.rurka('zelazo', [(xs + .02, 1.30, 1.27), (xs - .07, 1.30, 1.26), (xs - .085, 1.30, 1.30)], .006, 6); Z.rurka('zelazo', [(xs + .02, .84, 1.16), (xs - .06, .84, 1.15), (xs - .07, .84, 1.18)], .005, 6)
+    ubranie(Z, 'plaszcz_ciemny', (xs - .075, 1.42, 1.20), .98, .08, .32, .13, 4, 2, xs, pochyl=.05); ubranie(Z, 'kurtka_ziel', (xs - .13, 1.20, 1.20), .84, .07, .34, .13, 5, 6, xs); ubranie(Z, 'koszula', (xs - .13, 1.43, 1.25), .60, .09, .30, .12, 5, 1, xs, skos=.10, pochyl=.10); ubranie(Z, 'koszula_jasna', (xs - .20, 1.27, 1.28), .68, .08, .50, .15, 4, 4, xs, skos=-.05, pochyl=.12)
+    rekaw(Z, 'koszula', [(xs - .15, 1.50, 1.14), (xs - .18, 1.60, .94), (xs - .17, 1.62, .74), (xs - .16, 1.60, .54)], (.060, .056, .046, .038, .046), 2); rekaw(Z, 'koszula_jasna', [(xs - .23, 1.10, 1.14), (xs - .27, 1.00, .92), (xs - .25, 1.01, .70), (xs - .24, 1.05, .56)], (.064, .058, .048, .040, .050), 5); rekaw(Z, 'kurtka_ziel', [(xs - .14, 1.06, 1.02), (xs - .16, 1.01, .72), (xs - .15, 1.03, .40)], (.055, .055, .05), 7)
+    ubranie(Z, 'plaszcz_braz', (xs - .08, .90, 1.10), 1.06, .12, .34, .13, 4, 8, xs, pochyl=-.03); ubranie(Z, 'dzins', (xs - .13, .70, 1.06), .86, .12, .32, .14, 5, 9, xs); ubranie(Z, 'plaszcz_ciemny', (xs - .06, .50, 1.10), .85, .10, .26, .11, 5, 11, xs); Z.rurka('plast_ziel', [(xs - .20, .88, .92), (xs - .19, .84, 1.00), (xs - .17, .80, 1.08), (xs - .16, .75, 1.05), (xs - .16, .72, 1.00)], .007, 8)
+    # półka z puszką, szufla w narożniku
+    Z.box('deski', (XS1 - .19, 1.74, .80), (XS1 - .01, 2.56, .828), uv='drewno', faza=.006, R=rot((1, 0, 0), 1.2)); [Z.box('deski', (XS1 - .15, a, .66), (XS1 - .01, a + .03, .80), uv='drewno', faza=.004) for a in (1.88, 2.38)]; Z.toczony('rdza', (XS1 - .11, 2.36, .828), [(0, 0), (.055, 0), (.056, .008), (.053, .012), (.053, .125), (.056, .13), (.050, .132), (.049, .02), (0, .02)], 24); poducha(Z, 'papier', (XS1 - .11, 2.02, .845), .16, .13, .07, seed=17, zg=.03, n=22); naczynie(Z, 'emalia', (XS1 - .10, 1.86, .83), .035, .045, .08)
+    Z.rurka('deski', [(6.90, 2.50, PS + .34), (6.99, 2.57, .30), (7.07, 2.63, .66)], [.017, .016, .015], 10, True); Z.rurka('deski', [(7.03, 2.60, .665), (7.12, 2.655, .665)], .014, 10, True); a, b = np.meshgrid(lin(-1, 1, 14), lin(0, 1, 12)); Z.siatka('deski', np.stack([6.88 + .16 * a * .8 - .03 * b, 2.46 - .14 * (1 - b) ** 2 + .05 * a * a + .16 * a * .25, PS + .01 + .38 * b], -1), na=(0, -1, .3)); Z.box('deski', (6.78, 2.44, PS + .34), (7.00, 2.475, PS + .385), uv='drewno', faza=.005, R=rot((0, 0, 1), 14))
+    # płatki farby i wapna pod ścianą, na stopniach i przy progu, kilka zeschłych liści
+    for i in range(460):
+        k = i % 4; x, y = (B.D + .20 + abs(g.normal(0, .22)), g.uniform(YS0 + .05, D0 - .1)) if k < 2 else (g.uniform(B.D + .3, 6.9), g.uniform(YS0 + .05, 2.6)) if k == 2 else (g.uniform(B.D + .06, sx2 - .03), g.choice([g.uniform(s0 + .02, 1.29), g.uniform(1.88, s1 - .04)]))
+        zz = PS + .018 * float(szum2(x * 1.5, y * 1.5, 31, 1, 3)) + .010; st = s0 < y < s1 and x < sx2 - .01
+        if st: zz = PS + (.248 if x < sx1 - .02 and y < D1 + .08 else .128)
+        elif x < B.D + .30: zz += .02
+        s_ = min(.022, .0035 + .004 * g.pareto(1.9)); an = np.sort(g.uniform(0, 6.28, 4)) if i % 3 else np.arange(4) * 1.57 + g.uniform(0, 1); lisc = i % 29 == 0; s_ = g.uniform(.016, .028) if lisc else s_; V = np.stack([x + s_ * np.cos(an), y + s_ * np.sin(an) * (.55 if lisc else 1), zz + s_ * g.uniform(0, .45, 4)], -1); mm = 'lisc_suchy' if lisc else 'platki' if g.random() < .6 else 'platki_wapno'; V = V if np.cross(V[1] - V[0], V[2] - V[0])[2] > 0 else V[::-1]; Z.faces(mm, [V])
 
 
 def buduj(Z):

@@ -2,6 +2,7 @@
 import * as THREE from 'three';
 
 const NAZWA = { okno: ['otwórz okno', 'zamknij okno'], drzwi: ['otwórz drzwi', 'zamknij drzwi'] };
+export const CZAS_RUCHU = { okno: 1.6, drzwi: 1.9 }, CZAS_PODMUCHU = 2.6; // sekundy, dopasowane do skrzypnięć
 const PION = new THREE.Vector3(0, 1, 0);
 // Włączniki na ścianach (wnetrze.py): izba, której żarówkę zapala, i miejsce w osiach three
 export const WLACZNIKI = [['kuchnia', new THREE.Vector3(4.42, 1.53, -2.17)], ['pokoj', new THREE.Vector3(1.46, 1.53, -3.02)]];
@@ -13,7 +14,7 @@ export class Skrzydla {
       const grupa = new THREE.Group();
       grupa.matrixAutoUpdate = false;
       root.add(grupa);
-      return { ...r, grupa, os: new THREE.Vector3(...r.os), t: 0, cel: 0, obrot: new THREE.Matrix3(), poza: { value: 0 }, miejsce: { value: new THREE.Vector3(...r.srodek) }, siatki: [] };
+      return { ...r, grupa, os: new THREE.Vector3(...r.os), t: 0, cel: 0, obrot: new THREE.Matrix3(), poza: { value: 0 }, podmuch: 1, sila: 0, miejsce: { value: new THREE.Vector3(...r.srodek) }, siatki: [] };
     });
     const siatki = [];
     root.traverse((o) => { if (o.isMesh && o.geometry.userData.nazwa?.startsWith('ruch_')) siatki.push(o); });
@@ -38,10 +39,12 @@ export class Skrzydla {
   update(dt, wymus = false) {
     let ruch = false;
     for (const s of this.lista) {
-      if (s.t === s.cel && !wymus) continue;
-      s.t = THREE.MathUtils.clamp(s.t + Math.sign(s.cel - s.t) * dt / (s.typ === 'okno' ? 1.1 : 1.5), 0, 1);
+      if (s.t === s.cel && s.podmuch === 1 && !wymus) continue;
+      s.t = THREE.MathUtils.clamp(s.t + Math.sign(s.cel - s.t) * dt / CZAS_RUCHU[s.typ], 0, 1);
+      s.podmuch = Math.min(1, s.podmuch + dt / CZAS_PODMUCHU);
       if (Math.abs(s.t - s.cel) < 1e-3) s.t = s.cel;
-      const m = s.grupa.matrix.makeRotationAxis(PION, THREE.MathUtils.degToRad(s.kat) * THREE.MathUtils.smootherstep(s.t, 0, 1));
+      const wychylenie = 0.09 * s.sila * Math.sin(Math.PI * s.podmuch) ** 2; // wiatr przymyka skrzydło i puszcza
+      const m = s.grupa.matrix.makeRotationAxis(PION, THREE.MathUtils.degToRad(s.kat) * (THREE.MathUtils.smootherstep(s.t, 0, 1) - wychylenie));
       s.obrot.setFromMatrix4(m);
       const c = s.os.clone().applyMatrix3(s.obrot);
       m.setPosition(s.os.x - c.x, 0, s.os.z - c.z);
@@ -52,6 +55,9 @@ export class Skrzydla {
     }
     return ruch;
   }
+
+  // Wiatr rusza otwartym oknem (kąt liczony od pozy z bake'u, więc drzwi zostają w spokoju)
+  powiew(s, sila = 1) { if (s.podmuch === 1 && s.t === 1) Object.assign(s, { podmuch: 0, sila }); }
 
   poz(nazwa) { return this.lista.find((s) => s.nazwa === nazwa); }
 }

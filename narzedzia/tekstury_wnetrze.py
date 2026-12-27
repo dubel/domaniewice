@@ -51,9 +51,12 @@ def narzuta():
 
 
 def pasy_zielone():
-    S = 1024; x = np.arange(S) / S; im = np.zeros((S, S, 3), np.float32); kol = [L(150, 150, 92), L(98, 122, 62), L(176, 168, 118), L(120, 132, 72), L(160, 158, 104), L(86, 108, 58)]; e = np.cumsum([0, .10, .035, .05, .02, .09, .04, .12, .03, .06, .05, .11, .025, .07, .04, .16])
-    for i, (p, q) in enumerate(zip(e, e[1:])): im[:, (x >= p) & (x < q)] = kol[i * 7 % 6]
-    n = g.random((S, S)).astype(np.float32); spl = np.sin(np.arange(S) * np.pi / 2.5)[:, None] * .5 + .5; im = cv2.GaussianBlur(im, (0, 0), 1.2) * (.78 + .16 * n + .12 * spl + .2 * (fbm(S, S, 4, 4, 8) - .5))[..., None]; save('pasy_zielone', im, normal_from_height(cv2.GaussianBlur(n, (0, 0), 1) + spl * .4, 1.2), np.full((S, S), .93))
+    """Obicie wersalki (kadry t0067.4, t0097): oliwkowa żółć z cienkimi zielonymi prążkami co ok. 2,7 cm, tkany splot; kafel 0,22 m."""
+    S = 1024; x = np.arange(S) / S; im = np.broadcast_to(L(152, 149, 102), (S, S, 3)).copy(); linia = np.zeros(S, np.float32)
+    for k in range(8): c = (k + .5) / 8; linia = np.maximum(linia, np.clip(1.6 - np.abs(x - c) / (.008 if k % 2 else .012), 0, 1) * (.8 if k % 2 else .5))
+    im = mix(im, L(84, 142, 92), np.broadcast_to(linia, (S, S))); im = mix(im, L(178, 170, 118), np.broadcast_to(np.clip(1 - np.abs((x * 8) % 1 - .02) / .06, 0, 1), (S, S)) * .5)
+    n = g.random((S, S)).astype(np.float32); zeb = np.sin(np.arange(S) * 2 * np.pi * 64 / S)[None, :] * .5 + .5; spl = np.sin(np.arange(S) * 2 * np.pi * 128 / S)[:, None] * .5 + .5; f = fbm(S, S, 4, 4, 8)
+    im = im * (.76 + .12 * n + .10 * spl + .10 * zeb + .16 * (f - .5))[..., None]; save('pasy_zielone', im, normal_from_height(cv2.GaussianBlur(n, (0, 0), 1) * .5 + spl * .4 + zeb * .5, 1.2), np.full((S, S), .93))
 
 
 def mata():
@@ -96,7 +99,38 @@ def pustak():
 
 
 def cerata():
-    S = 1024; f = fbm(S, S, 6, 10, 4); q = fbm(S, S, 5, 24, 8); im = mix(L(206, 204, 192), L(140, 140, 126), np.clip((q - .5) * 3, 0, 1) * .5) * (.8 + .35 * f)[..., None]; save('cerata', im, normal_from_height(f * 3, 1), np.full((S, S), .35))
+    """Cerata na stole pod oknem (kadry t0072–t0088): kremowoszara, rozgałęzione załamania, kilka przetarć do brązowego podkładu,
+    okruchy i brud w zagłębieniach, drobny tłoczony splot. Kafel 1,4 m, żeby na stole nic się nie powtarzało."""
+    S = 2048; r = np.random.default_rng(171); yy, xx = np.mgrid[0:S, 0:S].astype(np.float32); f = fbm(S, S, 6, 4, 4); q = fbm(S, S, 6, 26, 8); dr = fbm(S, S, 4, 150, 12)
+    def grzbiety(baza, seed, wsp, ostr):      # linie załamań: poziomica zera szumu na zdeformowanych współrzędnych
+        wx, wy = (fbm(S, S, 4, 5, seed + 1) - .5) * 420, (fbm(S, S, 4, 5, seed + 2) - .5) * 420; n = fbm(S, S, 3, baza, seed); n = cv2.remap(n, (xx * wsp + wx) % (S - 1), (yy + wy) % (S - 1), cv2.INTER_LINEAR, borderMode=cv2.BORDER_REFLECT)
+        gy, gx = np.gradient(cv2.GaussianBlur(n, (0, 0), 3)); return np.exp(-np.abs(n - .5) / (np.hypot(gx, gy) * ostr + 1e-5))
+    maska = np.clip((fbm(S, S, 3, 4, 31) - .42) * 5, 0, 1); z1 = grzbiety(6, 21, 1.0, 7) * maska; z2 = grzbiety(13, 41, 1.0, 4) * np.clip((fbm(S, S, 3, 6, 33) - .47) * 6, 0, 1); z3 = grzbiety(24, 61, .6, 3) * np.clip((fbm(S, S, 3, 7, 35) - .52) * 6, 0, 1); z = np.clip(z1 + .6 * z2 + .4 * z3, 0, 1.4)
+    splot = (np.sin(xx * 2 * np.pi * 512 / S) * np.sin(yy * 2 * np.pi * 512 / S)) * .5 + .5; bok = np.clip(z - cv2.GaussianBlur(z, (0, 0), 9), -1, 1)
+    im = np.broadcast_to(L(196, 194, 182), (S, S, 3)) * (.86 + .30 * f + .05 * (dr - .5) + .03 * splot)[..., None]; im = im * (1 - np.clip((q - .5) * 2.4, 0, 1)[..., None] * np.array([.10, .12, .16], np.float32))
+    im = im * (1 + .22 * bok)[..., None]; im = mix(im, L(128, 118, 98), np.clip(cv2.GaussianBlur(z, (0, 0), 6) - .7 * z, 0, 1) * .9 * np.clip(q * 1.8, 0, 1))          # brud przy załamaniach
+    # sprane plamy po naczyniach
+    for _ in range(9):
+        cx, cy, ro = r.uniform(.1, .9) * S, r.uniform(.1, .9) * S, r.uniform(45, 95); d = np.hypot(xx - cx, yy - cy) + (q - .5) * 9; im = mix(im, L(150, 138, 110), np.exp(-((d - ro) / 3.2) ** 2) * r.uniform(.12, .4) * np.clip(dr * 1.8 - .4, 0, 1))
+    # przetarcia: wydłużone, z podwiniętym brzegiem
+    dz = np.zeros((S, S), np.float32); wy = np.zeros_like(dz)
+    for _ in range(11):
+        cx, cy, a, ob = r.uniform(.08, .92) * S, r.uniform(.08, .92) * S, r.uniform(12, 46), r.uniform(0, np.pi); b = a * r.uniform(.14, .4); u = (xx - cx) * np.cos(ob) + (yy - cy) * np.sin(ob); v = -(xx - cx) * np.sin(ob) + (yy - cy) * np.cos(ob); d = np.hypot(u / a, v / b) + (dr - .5) * .9 + (q - .5) * .7
+        dz = np.maximum(dz, np.clip((1 - d) * 5, 0, 1)); wy = np.maximum(wy, np.exp(-((d - 1.12) / .16) ** 2))
+    im = mix(im, L(226, 222, 208), wy * .45); im = mix(im, L(98, 66, 44) * (.7 + .6 * dr[..., None]), dz)
+    kr = np.zeros((S, S), np.float32)          # okruchy i muszy brud
+    for _ in range(900): cv2.circle(kr, (int(r.uniform(0, S)), int(r.uniform(0, S))), int(r.choice((1, 1, 1, 2, 2, 3))), float(r.uniform(.3, 1)), -1, cv2.LINE_AA)
+    im = mix(im, L(70, 54, 40), kr * np.clip(f * 2.2 - .6, .1, 1) * .8); ry = np.clip((fbm(S, S, 5, 60, 77) - .60) * 8, 0, 1)
+    h = 4.5 * cv2.GaussianBlur(z, (0, 0), 1.8) + 5 * cv2.GaussianBlur(f, (0, 0), 8) + .10 * splot + .9 * wy - 1.6 * dz + .5 * kr; save('cerata', im, normal_from_height(h, 1.15), np.clip(.36 + .22 * np.clip((q - .45) * 3, 0, 1) + .12 * ry + .45 * dz + .4 * kr, 0, 1))
+
+
+def koszula(nazwa='koszula', tlo=(158, 172, 192), pas=(92, 114, 150), ile=.75):
+    """Koszula z wieszaka w sieni (kadr t0040.6): bawełna w cienkie prążki; kafel 0,12 m."""
+    S = 768; x = np.arange(S) / S; p = np.clip(1.5 - np.abs((x * 22) % 1 - .5) / .11, 0, 1); im = mix(np.broadcast_to(L(*tlo), (S, S, 3)).copy(), L(*pas), np.broadcast_to(p, (S, S)).astype(np.float32) * ile); n = g.random((S, S)).astype(np.float32); w = np.sin(np.arange(S) * 2 * np.pi * 96 / S)[:, None] * np.sin(np.arange(S) * 2 * np.pi * 96 / S)[None, :]
+    save(nazwa, im * (.86 + .1 * n + .08 * w)[..., None], normal_from_height(cv2.GaussianBlur(n, (0, 0), 1.2) + .3 * w, 1), np.full((S, S), .93))
+
+
+def koszula_jasna(): koszula('koszula_jasna', (184, 190, 200), (140, 152, 176), .6)
 
 
 def kafle():
@@ -116,5 +150,5 @@ def panterka():
     m = np.clip((e - d) / 9 - .8, 0, 1); m = cv2.resize(m, (S, S)); im = mix(L(172, 162, 140), L(66, 54, 46), m) * (.75 + .3 * g.random((S, S)).astype(np.float32))[..., None]; save('panterka', im, normal_from_height(g.random((S, S)).astype(np.float32), 1), np.full((S, S), .95))
 
 
-for f in (pustak, chodnik, narzuta, pasy_zielone, mata, orzech, jodelka, plamy, cerata, kafle, szklo_fakt, panterka):
+for f in (pustak, chodnik, narzuta, pasy_zielone, mata, orzech, jodelka, plamy, cerata, koszula, koszula_jasna, kafle, szklo_fakt, panterka):
     if not ARG or f.__name__ in ARG: f()

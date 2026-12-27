@@ -92,8 +92,6 @@ def zdjeciowe():
         'papa': ('bitumen', L(37, 37, 39), 0.9, 1.3, 1.0, 0.0, 1024),
         'przyb': ('moss_wood', L(90, 108, 58), 0.15, 1.0, 1.0, 0.1, 1024),
         'deski_obora': ('weathered_planks', L(150, 146, 136), 0.85, 0.8, 1.0, 0.05, 1024),
-        'sien': ('blue_painted_planks', L(122, 146, 134), 0.85, 0.9, 1.0, 0.0, 1024),
-        'sien_ciemne': ('blue_painted_planks', L(56, 90, 80), 0.7, 1.0, 1.0, 0.0, 1024),
         'cegla': ('brick_4', L(112, 52, 42), 0.25, 1.05, 1.0, 0.0, 1024),
         'kamien': ('stone_wall', L(140, 136, 128), 0.6, 1.1, 1.0, 0.0, 1024),
         'trawa': ('sparse_grass', L(70, 125, 40), 0.0, 1.0, 1.0, 0.0, 1024),
@@ -254,7 +252,7 @@ def pojedyncze():
     """Jednorodne powierzchnie wycięte z pojedynczych desek/cegieł (bez fug), kafelkowane lustrzanie."""
     L = lambda *s: s2l(np.array(s) / 255)
     zad = {  # nazwa: (źródło, wycinek r0,r1,c0,c1 @2048, kolor, desat, kontrast)
-        'turkus': ('blue_painted_planks', (250, 560, 0, 2048), L(76, 104, 102), .75, 1.25), 'drabina_bok': ('weathered_brown_planks', (250, 380, 0, 2048), L(66, 58, 53), .85, 1.0), 'drabina': ('weathered_brown_planks', (250, 380, 0, 2048), L(112, 101, 90), .8, .7),
+        'turkus': ('blue_painted_planks', (250, 560, 0, 2048), L(74, 116, 98), .9, 1.25), 'drabina_bok': ('weathered_brown_planks', (250, 380, 0, 2048), L(66, 58, 53), .85, 1.0), 'drabina': ('weathered_brown_planks', (250, 380, 0, 2048), L(112, 101, 90), .8, .7),
         'wapno': ('weathered_brown_planks', (250, 560, 0, 2048), L(176, 172, 160), .9, .9), 'cegla_pojed': ('brick_4', None, L(96, 60, 50), .45, 1.2), 'cegla_komin': ('brick_4', None, L(64, 48, 45), .55, 1.3), 'pnacza': ('weathered_brown_planks', (720, 850, 0, 2048), L(101, 92, 95), .9, 1.3), 'drewno_jasne': ('weathered_planks', None, L(150, 118, 84), .4, .7)}
     for n, (src, w, kol, ds, ct) in zad.items():
         if NAMES and n not in NAMES: continue
