@@ -58,13 +58,13 @@ Radeon 860M, 1600×900, profil zasilania „balanced”, mediana:
 | Widok | ms |
 | --- | --- |
 | Podjazd (start), pochmurno, obraz surowy | 12,2 |
-| Podjazd (start), pochmurno, obraz filmowy (domyślny) | 12,7 |
+| Podjazd (start), pochmurno, obraz filmowy (domyślny) | 12,2 |
 | Podjazd, deszcz | 12,6 |
-| Kuchnia | 11,9 |
-| Sień | 11,8 |
-| Kuchnia, słoneczny wieczór z kurzem w smugach | 12,6 |
+| Kuchnia | 12,0 |
+| Sień | 11,5 |
+| Kuchnia, słoneczny wieczór z kurzem w smugach | 12,5 |
 
-Efekty obrazu kosztują do 0,4 ms; klawisz `F` je wyłącza. W innych seriach różnica ginęła w rozrzucie pomiaru.
+Efekty obrazu kosztują od 0 do 0,4 ms zależnie od serii, czyli tyle co rozrzut pomiaru; klawisz `F` je wyłącza.
 
 To mieści się w 60 kl./s, ale z małym zapasem. W 2880×1920 będzie za wolno: klawisz `Q` obniża skalę renderowania. RTX 4060 nie sprawdzałem.
 
