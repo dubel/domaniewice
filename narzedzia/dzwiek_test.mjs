@@ -74,13 +74,14 @@ const lodowka = await page.evaluate(async () => { // otwarcie od razu, domknięc
   return { dzwieki: d.dziennik.slice(n).filter((x) => /lodowka/.test(x)).join(), szczyt: +szczyt.toFixed(3) };
 });
 const lodowkaOk = lodowka.dzwieki === 'lodowka_otw,lodowka_zam' && lodowka.szczyt < 1;
-// Ogień: przed piecem głośniej niż przy zimnym, po zgaszeniu znów cicho
+// Włącznik pstryka przy zapaleniu i zgaszeniu. Ogień: przed piecem głośniej niż przy zimnym, po zgaszeniu znów cicho
 const przyPiecu = [[3.0, 1.6, -1.6], [3.48, 0.57, -2.1]], rozpal = () => page.evaluate(() => { const v = window.__view; v.przelaczSkrzydlo(v.ogien.skrzydlo); return new Promise((r) => setTimeout(r, 4500)); });
 const ogien = { zimny: await poziom(przyPiecu) };
 await rozpal(); ogien.pali = await poziom(przyPiecu);
 await rozpal(); ogien.zgaszony = await poziom(przyPiecu);
-const ogienOk = ogien.pali.dB > ogien.zimny.dB + 3 && ogien.pali.szczyt < 1 && ogien.zgaszony.dB < ogien.pali.dB - 3;
-console.log(ogien, ogienOk);
+const pstryk = await page.evaluate(async () => { const v = window.__view, n = v.dzwiek.dziennik.length; await v.przelaczLampe('kuchnia'); await v.przelaczLampe('kuchnia'); return v.dzwiek.dziennik.slice(n).filter((x) => x === 'pstryk').length; });
+const ogienOk = pstryk === 2 && ogien.pali.dB > ogien.zimny.dB + 3 && ogien.pali.szczyt < 1 && ogien.zgaszony.dB < ogien.pali.dB - 3;
+console.log(ogien, { pstryk }, ogienOk);
 console.log(lodowka, lodowkaOk);
 console.log(okna, oknaOk);
 console.table(kroki);
