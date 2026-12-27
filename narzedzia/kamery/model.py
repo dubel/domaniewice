@@ -30,11 +30,12 @@ P0 = {
 def points(p):
     """Słownik nazwa → punkt 3D dla parametrów p (dict)."""
     L, D, He, Hr, xr, ox, oy = p['L'], p['D'], p['He'], p['Hr'], p['xr'], p['ox'], p['oy']
+    if p.get('SYM'): xr = D / 2
     q = {
         'CSW': (0, 0, 0), 'CNW': (0, L, 0),
         'CSWt': (0, 0, p['Hw']), 'CNWt': (0, L, p['Hw']),
         'ESW': (-ox, -oy, He), 'ENW': (-ox, L + oy, He),
-        'RS': (xr, -oy, Hr), 'RN': (xr, L + oy, Hr),
+        'RS': (xr, -oy, Hr), 'RN': (xr, L + oy, Hr),  # xr nadpisywane przez D/2 gdy SYM
         'CSE': (D, 0, 0),                        # narożnik szczytu płd. / przybudówki na podwalinie
         'GSE': (D + p['A'], 0, 0),               # zewn. narożnik przybudówki (sień) na gruncie
         'ESE': (D + p['A'] + ox, -oy, p['Hb']),  # okap przybudówki
