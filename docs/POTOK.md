@@ -16,6 +16,7 @@ Przeliczenie Blender → three: `(x, y, z) → (x, z, −y)`. Metry. Parametr `c
 ```bash
 npm install            # raz
 npm start              # serwer na 127.0.0.1:5191 i przeglądarka
+make run               # to samo, ale sam doinstaluje biblioteki, a w świeżym klonie pobierze paczkę z gałęzi gh-pages
 npm run wszystko       # dźwięki → pobrane modele → scena (12 s) → bake finalny, 7 wariantów światła (ok. 50 min) → paczka (ok. 75 s)
 narzedzia/iteruj.sh    # pętla porównań: scena, bake próbny, kadry obok renderów (ok. 75 s)
 ```
@@ -104,6 +105,16 @@ Parametry URL są opisane na początku `web/main.js`. Klawisze: WASD lub strzał
 | `node narzedzia/akcje_test.mjs` | drzwi, okna, włączniki i palenisko klawiaturą, kolizja zamkniętych drzwi |
 | `node narzedzia/stany.mjs <katalog> "<query>" narzedzia/stany.json` | zrzuty wielu pór, pogód i lamp w jednej sesji |
 | `sh narzedzia/koniec.sh` | paczka i wszystkie kontrole finału |
+
+## Trailer
+
+```bash
+CZAS=1800 narzedzia/lim.sh node narzedzia/trailer.mjs build/trailer   # ujęcia, ok. 15 min; po przecinku nazwy, żeby policzyć tylko wybrane
+.venv/bin/python narzedzia/trailer.py                                 # dźwięk, napisy i montaż → build/trailer/domaniewice-trailer.mp4
+PODGLAD=6 node narzedzia/trailer.mjs <katalog>                        # po 6 małych klatek z ujęcia, ok. 30 s
+```
+
+Ujęcia opisuje `narzedzia/trailer.json` (kamera, pora, pogoda, akcje). Skrypt podmienia zegar strony (`performance.now` i `requestAnimationFrame`), więc animacje idą krokiem 1/120 s niezależnie od szybkości komputera, a kilka kroków uśrednionych w klatkę (`probki`) daje rozmycie ruchu. Cięcia są ułożone pod frazy muzyki.
 
 ## Publikacja
 

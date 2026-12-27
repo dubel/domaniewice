@@ -47,6 +47,10 @@ Z [Poly Haven](https://polyhaven.com) na licencji CC0; pobiera je `narzedzia/pob
 | [Plastic thermos](https://polyhaven.com/a/plastic_thermos) | korpus przemalowany na brązowo |
 | [Rusted spade](https://polyhaven.com/a/rusted_spade_01), [Old tyre](https://polyhaven.com/a/old_tyre) | bez zmian |
 
+## Muzyka trailera
+
+Edvard Grieg, Suita „Z czasów Holberga” op. 40, II. Sarabanda, wykonanie United States Marine Chamber Orchestra (United States Marine Band): [Wikimedia Commons](https://commons.wikimedia.org/wiki/File:Grieg%27s_Suite_for_Strings,_Op._40,_%22From_Holberg%E2%80%99s_Time%22_-_II._Sarabande_-_Chamber_Orchestra_-_United_States_Marine_Band.mp3), domena publiczna. Pobiera ją `narzedzia/trailer.py`; w samym spacerze jej nie ma.
+
 ## Dźwięki
 
 Wszystkie nagrania: Joseph Sardin (grzmoty 3179, 3180 i 3182 razem z Axeline T.), [BigSoundBank](https://bigsoundbank.com), [CC0 1.0](https://bigsoundbank.com/licenses.html). Pobiera i tnie je `narzedzia/dzwieki.py` do `build/dzwieki/`. Numer jest końcówką adresu strony (`-s<numer>.html`).

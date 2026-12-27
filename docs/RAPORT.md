@@ -5,10 +5,10 @@ Stan na 27.12.2026, bake finalny z prostymi belkami, chlebakiem i lampą gotowy.
 ## 1. Uruchomienie
 
 ```bash
-npm start
+make run
 ```
 
-Otwiera http://127.0.0.1:5191/web/ (serwer tylko lokalny). Pierwszy raz po sklonowaniu: `npm ci`. Sprawdzone na czystym klonie repo z `npm ci` i skopiowanym `build/`: strona wczytuje się w ok. 1,3 s bez błędów. Repo nie zawiera `build/` (są tam obrazy z prywatnych nagrań), a odtworzenia wszystkiego od samych filmów nie powtarzałem.
+Otwiera http://127.0.0.1:5191/web/ (serwer tylko lokalny, inny port: `make run PORT=5200`, koniec: Ctrl+C). W świeżym klonie sam instaluje biblioteki i pobiera paczkę z gałęzi `gh-pages`. Sprawdzone na czystym klonie repo z `npm ci` i skopiowanym `build/`: strona wczytuje się w ok. 1,3 s bez błędów. Gałąź `master` nie zawiera `build/`, a odtworzenia wszystkiego od samych filmów nie powtarzałem.
 
 | Działanie | Klawiatura | Pad Xbox |
 | --- | --- | --- |

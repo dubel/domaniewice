@@ -15,6 +15,7 @@ Plik do wznowienia pracy po utracie kontekstu. Potok: docs/POTOK.md, założenia
 - [x] Piąta tura uwag: telewizor z gałkami, szczelny kredens, proste belki stropu, chlebak z lampą naftową na lodówce, szerszy zasięg interakcji, burza, odbicie w lustrze.
 - [x] Lokalne odbicia: osobna mapa otoczenia dla kuchni, pokoju i sieni, odblask żarówki.
 - [x] Publikacja: https://github.com/dubel/domaniewice i https://dubel.dev/domaniewice/ (`narzedzia/strona.sh wyslij`).
+- [x] `make run` i trailer: `narzedzia/trailer.mjs` (ujęcia), `narzedzia/trailer.py` (montaż), wynik w `build/trailer/`, poza repo.
 - [ ] Dalej: punkt 7 w docs/RAPORT.md (zdjęcia z bliska, nieregularności w izbach).
 
 ## Zasady
