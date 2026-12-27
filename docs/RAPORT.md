@@ -10,7 +10,18 @@ npm start
 
 Otwiera http://127.0.0.1:5191/web/ (serwer tylko lokalny). Pierwszy raz po sklonowaniu: `npm ci`. Sprawdzone na czystym klonie repo z `npm ci` i skopiowanym `build/`: strona wczytuje się w ok. 1,3 s bez błędów. Repo nie zawiera `build/` (są tam obrazy z prywatnych nagrań), a odtworzenia wszystkiego od samych filmów nie powtarzałem.
 
-WASD i mysz, Shift bieg, **E** drzwi, okna i włączniki, **L** żarówka w izbie, **T** pora dnia, **P** pogoda, **M** dźwięk, Esc koniec.
+| Działanie | Klawiatura | Pad Xbox |
+| --- | --- | --- |
+| Wejście / wyjście | klik / Esc | Menu |
+| Chodzenie, rozglądanie | WASD, mysz | lewa, prawa gałka |
+| Bieg | Shift | LT albo wciśnięta lewa gałka |
+| Kucanie (przełącznik) | C | B |
+| Drzwi, okna, włączniki | E | A |
+| Żarówka w izbie | L | X |
+| Pora dnia, pogoda | T, P | Y, RB |
+| Dźwięk | M | LB |
+| Obraz filmowy / surowy | F | krzyżak w górę |
+| Panel techniczny | H | View |
 
 ## 2. Pary kadr / render
 
@@ -25,7 +36,7 @@ Pliki `build/porownania/web/para_<nazwa>.jpg`, po lewej nagranie, po prawej rend
 | `drzewa` | pnie i słupki zgodne; kora i ściółka uproszczone |
 | `pokoj_obraz` | tapeta, obraz i belka zgodne; deski sufitu za wyraźne |
 | `kuchnia_piec` | te same rzeczy, przesunięte o ok. 34 px, piec za jasny |
-| `sien` | **najsłabsza**: deski za równe i za nowe, ubrania sztywne, drzwi inaczej ustawione |
+| `sien` | przebudowana: łuszcząca się farba, belka, półka, ubrania i drzwi do komórki zgodne; ubrania gładsze niż na nagraniu, półka dłuższa |
 
 Pory dnia i pogoda: `build/porownania/stany.jpg`. Z kadrami porównano tylko pochmurny dzień.
 
@@ -46,16 +57,20 @@ Radeon 860M, 1600×900, profil zasilania „balanced”, mediana:
 
 | Widok | ms |
 | --- | --- |
-| Podjazd (start), pochmurno | 12,2 |
-| Podjazd, deszcz | 12,5 |
-| Front, słoneczny wieczór | 12,0 (pojedyncze próbki do 15,7) |
-| Kuchnia | 12,4 |
+| Podjazd (start), pochmurno, obraz surowy | 12,2 |
+| Podjazd (start), pochmurno, obraz filmowy (domyślny) | 12,7 |
+| Podjazd, deszcz | 12,6 |
+| Kuchnia | 11,9 |
+| Sień | 11,8 |
+| Kuchnia, słoneczny wieczór z kurzem w smugach | 12,6 |
+
+Efekty obrazu kosztują do 0,4 ms; klawisz `F` je wyłącza. W innych seriach różnica ginęła w rozrzucie pomiaru.
 
 To mieści się w 60 kl./s, ale z małym zapasem. W 2880×1920 będzie za wolno: klawisz `Q` obniża skalę renderowania. RTX 4060 nie sprawdzałem.
 
 ## 5. Stan
 
-**Gotowe i sprawdzone testami:** cała trasa podjazd → sień → kuchnia → pokój, kolizje, trzy pary drzwi i trzy okna, włączniki, kroki na betonie, trawie, klepisku i deskach, start i wyciszanie dźwięku, kołysanie kamery (13 mm w pionie, 8 mm w bok).
+**Gotowe i sprawdzone testami:** kucanie (także pod niskim stropem), pad na podstawionym urządzeniu, skrzypienie okien i drzwi, ruch okna na wietrze, cała trasa podjazd → sień → kuchnia → pokój, kolizje, trzy pary drzwi i trzy okna, włączniki, kroki na betonie, trawie, klepisku i deskach, start i wyciszanie dźwięku, kołysanie kamery (13 mm w pionie, 8 mm w bok).
 
 **Prowizoryczne:**
 - Zamknięcie drzwi nie przyciemnia izby: ściany mają światło wypalone przy drzwiach otwartych i oknach zamkniętych.
@@ -63,7 +78,7 @@ To mieści się w 60 kl./s, ale z małym zapasem. W 2880×1920 będzie za wolno:
 - Budynki w tle i linia lasu są uproszczone.
 - W głębokim cieniu za szafą i piecem zostały drobne kolorowe plamki.
 
-**Niesprawdzone:** brzmienie i głośność nagrań (testy mierzą tylko poziom i dobór), RTX 4060, inne przeglądarki niż Chrome.
+**Niesprawdzone:** prawdziwy pad, brzmienie i głośność nagrań (testy mierzą tylko poziom i dobór), RTX 4060, inne przeglądarki niż Chrome.
 
 ## 6. Założenia i pytania do rodziny
 
@@ -77,6 +92,6 @@ Najważniejsze założenia: skala z rozstawu drzew w LiDAR (pamięć mówi 8 m, 
 
 ## 7. Co najbardziej podniesie realizm
 
-1. **Zdjęcia z bliska** (sień, kuchnia, drewno frontu): z 50 cm tekstury z nagrania 1080p są rozmyte, a sień jest w większości zgadnięta.
-2. **Sień od nowa**: krzywe, wytarte deski, miękkie ubrania, więcej drobiazgów. To dziś najsłabsze miejsce trasy.
-3. **Drobne nieregularności**: brud w narożnikach, sfalowana tapeta, zużyte krawędzie mebli, gęstsze pnącza przy szczycie. Wnętrza są teraz zbyt czyste i równe.
+1. **Zdjęcia z bliska** (sień, kuchnia, drewno frontu): z 50 cm tekstury z nagrania 1080p są rozmyte.
+2. **Drobne nieregularności w izbach**: brud w narożnikach, sfalowana tapeta, zużyte krawędzie mebli, gęstsze pnącza przy szczycie. Kuchnia i pokój są teraz czystsze i równiejsze niż sień.
+3. **Wygładzanie w czasie (TAA)**: cienkie pędy i trawa migoczą w ruchu; to największa pozostała różnica wobec nagrania, której nie da się usunąć samym ziarnem.

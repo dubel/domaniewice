@@ -28,7 +28,7 @@ Budowa bakera (raz): `cmake -S baker -B build/baker -G Ninja && cmake --build bu
 4. **Scena** (`blender/dom.py`): `bryla.py` (wymiary, funkcje dachu i gruntu), `zewnatrz.py`, `wnetrze.py`, `otoczenie.py`, `drzewa.py`, `pnacza.py`, `materialy.py`. `lib.py` zbiera geometrię w numpy: jedna siatka na parę strefa i materiał. Osobna strefa oznacza osobne odrzucanie poza kadrem (każde drzewo, każda strona pnączy).
 5. **Bake** (`narzedzia/warianty.sh`, pojedynczy: `bake.sh`): kopia gi-bakera w `baker/`, 8 odbić, sześć wariantów tej samej sceny: pochmurne niebo (baza), słońce rano, w dzień i wieczorem, żarówka w kuchni i w pokoju. Lightmapa kierunkowa dla ścian i mebli, irradiancja na wierzchołek dla roślin i tkanin (`WIERZCH`), sondy i mapa otoczenia dla połysku.
 6. **Paczka** (`narzedzia/spakuj.mjs`): jeden `scene.glb` (meshopt, WebP) i bezstratne WebP lightmap. Pozycje na wspólnym rastrze 1/16384 m; kwantyzacja na siatkę powodowała przenikanie kafli.
-7. **Spacer** (`web/`): `main.js`, `swiatlo.js` (suma wariantów), `probes.js` (światło z bake'u), `niebo.js` (kopuła, deszcz), `akcje.js` (skrzydła, włączniki), `materialy.js` (mikrodetal na ortofoto), `post.js` (ekspozycja, mgła), `walk.js` (chodzenie, kołysanie), `dzwiek.js`.
+7. **Spacer** (`web/`): `main.js`, `swiatlo.js` (suma wariantów), `probes.js` (światło z bake'u), `niebo.js` (kopuła, deszcz), `akcje.js` (skrzydła, włączniki), `materialy.js` (mikrodetal na ortofoto), `post.js` (ekspozycja, mgła), `walk.js` (chodzenie, kucanie, kołysanie), `pad.js` (pad Xbox), `kurz.js` (drobiny w smugach słońca), `dzwiek.js`.
 
 ## Światło addytywne
 
@@ -53,9 +53,13 @@ Drzwi i okna są osobnymi strefami `ruch_<nazwa>` (`lib.py: ruchome`, opis w `ru
 - Ścianki boczne desek i ram czytają ortofoto z przesunięciem o głębokość, inaczej powstają smugi.
 - Pędy, gałązki i źdźbła bez map normalnych.
 
+## Obraz „jak z kamery”
+
+Wszystko w ostatnim przejściu `web/post.js`, siła `film=0..1` (klawisz F): ziarno zależne od jasności, winieta cos⁴, rozszczepienie barw tylko przy brzegach, cieplejsza i mocniejsza poświata okien. Do tego kurz w smugach słońca (`kurz.js`), szybsza adaptacja do jasnego niż do ciemnego i oddech kamery w miejscu (`walk.js`). Porównania z kadrami robi się z `film=0`, bo winieta zmienia tony.
+
 ## Parametry i klawisze
 
-Parametry URL są opisane na początku `web/main.js`. Klawisze: WASD lub strzałki, Shift bieg, E drzwi, okna i włączniki, L światło w izbie, T pora dnia, P pogoda, M dźwięk, H panel techniczny, Q skala renderowania, `[` `]` ekspozycja, 1–3 tryby podglądu światła, Esc koniec.
+Parametry URL są opisane na początku `web/main.js`. Klawisze: WASD lub strzałki, Shift bieg, C kucanie, F obraz filmowy lub surowy, E drzwi, okna i włączniki, L światło w izbie, T pora dnia, P pogoda, M dźwięk, H panel techniczny, Q skala renderowania, `[` `]` ekspozycja, 1–3 tryby podglądu światła, Esc koniec.
 
 ## Narzędzia kontrolne
 
@@ -68,7 +72,7 @@ Parametry URL są opisane na początku `web/main.js`. Klawisze: WASD lub strzał
 | `.venv/bin/python narzedzia/co_to.py <kamera> u,v` | materiał i punkt pod pikselem |
 | `node narzedzia/shot.mjs --gpu "cam=…"` | czas GPU klatki w 1600×900; `ukryj=<regex>` pokazuje koszt materiału |
 | `npm run trasa` | przejście podjazd → sień → kuchnia → pokój i próby wejścia w ściany |
-| `node narzedzia/dzwiek_test.mjs` | start dźwięku, głośność, podłoża kroków, pies, kot i pociąg, amplituda kołysania |
+| `node narzedzia/dzwiek_test.mjs` | start dźwięku, głośność, podłoża kroków, skrzypienie okien, pies, kot i pociąg, amplituda kołysania |
 | `node narzedzia/akcje_test.mjs` | drzwi, okna i włączniki klawiaturą, kolizja zamkniętych drzwi |
 | `node narzedzia/stany.mjs <katalog> "<query>" narzedzia/stany.json` | zrzuty wielu pór, pogód i lamp w jednej sesji |
 | `sh narzedzia/koniec.sh` | paczka i wszystkie kontrole finału |

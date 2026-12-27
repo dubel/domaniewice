@@ -33,7 +33,8 @@ Wszystkie nagrania: Joseph Sardin, [BigSoundBank](https://bigsoundbank.com), [CC
 | Skrzypienie podłogi | 3051, 3054 |
 | Pies, koty | 2954; 0494, 1472, 1898 |
 | Pociąg w oddali | 3341 |
-| Drzwi i okna | 3205, 0302, 0305 |
+| Drzwi | 3205, 3206, 3207, 3208, 3209, 3210 |
+| Zawiasy okien | 1159, 1160, 0305 |
 
 Wiatr jest syntezowany w `web/dzwiek.js`.
 

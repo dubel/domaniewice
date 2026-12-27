@@ -28,7 +28,8 @@ Kształt pochodzi z rekonstrukcji SfM klatek nagrań (model frontu 108 klatek, t
 - Północny szczyt domu: deski jak na froncie, bez okien.
 - Płd.-zach. narożnik kuchni i lewa część kredensu: widać fragmentarycznie, meble są, szczegóły zgadnięte.
 - Wnętrze szafek i szuflad, tył telewizora, spód mebli: nie zrobione albo uproszczone.
-- Podłoga sieni przy ścianie wschodniej i róg za miotłą.
+- Podłoga sieni przy ścianie wschodniej, róg za łopatą i wschodnia część ścianki do komórki.
+- Wersalka w pokoju: zamek i spód oparcia; wysokość oparcia (ok. 0,85 m) oceniona z kadrów t0227–t0229.
 - Budynek z wrotami przy podjeździe, beczka i szopka: położenie z promieni kamery, wymiary przybliżone (N).
 - Drzewa: pnie i główne konary tam, gdzie w kadrach, drobne gałęzie losowe (Ś).
 - Pędy pnączy: gęstość, grubość i kolor z kadrów, przebieg pojedynczych pędów losowy (Ś).

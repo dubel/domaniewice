@@ -9,7 +9,8 @@ Plik do wznowienia pracy po utracie kontekstu. Potok: docs/POTOK.md, założenia
 - [x] Etap 4: elewacje, dach, pnącza, wnętrza, otoczenie; tony zgodne z kadrami.
 - [x] Etap 5: bake finalny (sześć wariantów, 4096), paczka 217 MB, GPU 12–12,5 ms, trasa i akcje na finale, raport, test z czystego klona.
 - [x] Uwagi zleceniodawcy: równe tekstury, bez pierzyn i torby, kroki, dźwięki otoczenia, kołysanie, żarówki, drzwi i okna, pora dnia i pogoda.
-- [ ] Dalej: punkt 7 w docs/RAPORT.md (sień, zdjęcia z bliska, nieregularności).
+- [x] Druga tura uwag: sień od nowa, wersalka w L, bez obręczy koła, cerata, kucanie, pad, skrzypienie zawiasów, efekty obrazu.
+- [ ] Dalej: punkt 7 w docs/RAPORT.md (zdjęcia z bliska, nieregularności w izbach, TAA).
 
 ## Zasady
 - Ciężkie polecenia tylko przez `narzedzia/lim.sh` (24 GB, 900 s; `CZAS=` dla długich). Nigdy dwa naraz.
@@ -18,6 +19,9 @@ Plik do wznowienia pracy po utracie kontekstu. Potok: docs/POTOK.md, założenia
 - Pełna jakość: `npm run bake` (w tle, ok. 37 min; same sondy: `SONDY=1 narzedzia/warianty.sh`, 5 s na wariant), potem `npm run paczka`. Spacer domyślnie czyta `build/bake/paczka`.
 
 ## Wnioski
+- `PointerLockControls` wysyła `lock` i `unlock` przed zmianą `isLocked`: stan czytać dopiero po zdarzeniu (`walk.js: onchange`).
+- Czas GPU mierzyć tylko na paczce: ten sam widok z surowego bake'u ma ok. 4 ms więcej.
+- Łuszcząca się farba z samego szumu wygląda jak kamuflaż; maska ze zdjęcia (`wood_peeling_paint_weathered`) od razu jest wiarygodna.
 - Paczka dzieli bufory indeksów między siatkami, a BVH domyślnie przestawia je w miejscu: ginęły kolizje. Dlatego `indirect: true` w `walk.js`. Test trasy robić na paczce, nie tylko na surowym bake'u.
 - Sondy we wnętrzach potrzebują tysięcy próbek (64 dawały sam szum); kosztują sekundy.
 - Plamy we wnętrzach w dzień to mała liczba próbek, nie błąd: przy 256 i więcej znikają.
