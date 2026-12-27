@@ -27,17 +27,21 @@ Budowa bakera (raz): `cmake -S baker -B build/baker -G Ninja && cmake --build bu
 1. **Kamery** (`narzedzia/sfm/`): klatki → pycolmap → układ domu (`uklad.py`, tam też skala) → `build/kamery.json`. Osobne modele frontu, tyłu, pokoju i kuchni.
 2. **Ortofoto** (`narzedzia/sfm/orto.py`, `orto_tekstury.py`): elewacje, dach tylny i grunt prostowane z wielu klatek; są kolorem drewna i ziemi. Ściana przy wejściu ma osobną, ostrzejszą teksturę: `wejscie.py` (uruchamiać po `orto_tekstury.py`) składa ją z kilku ostrych klatek z bliska, 800 px/m, a granice bali bierze z `bale_wejscia.json`.
 3. **Tekstury** (`tekstury.py`, `tekstury_wnetrze.py`, `tekstury_malowane.py` (farba, emalia, klepisko), `grunt.py`, `detal.py`): materiały CC0 przebarwione do kadrów i wzory odczytane z klatek (tapety, kilim, chodnik, firanki). Specyfikacja: źródło, docelowe albedo sRGB, desaturacja (mała = przesycone), kontrast.
-   Gotowe modele (Sketchfab: lodówka, czajnik, żarówka, kubek, krzesło, okrągły stół, misa, kanka, dwa wiadra – pliki `.glb` pobiera się ręcznie do `build/modele/`, adresy w CREDITS.md; Poly Haven: garnek, termos, łopata, opona, pobiera je `pobierz_modele.py`) przerabia `modele.py`: robi siatki `.npz` i tekstury, które wstawia `lib.py: model`.
+   Gotowe modele (Sketchfab: lodówka, czajnik, żarówka, kubek, krzesło, okrągły stół, misa, kanka, dwa wiadra, telewizor, lampa naftowa – pliki `.glb` pobiera się ręcznie do `build/modele/`, adresy w CREDITS.md; Poly Haven: garnek, termos, łopata, opona, pobiera je `pobierz_modele.py`) przerabia `modele.py`: robi siatki `.npz` i tekstury, które wstawia `lib.py: model`.
 4. **Scena** (`blender/dom.py`): `bryla.py` (wymiary, funkcje dachu i gruntu), `zewnatrz.py`, `wnetrze.py`, `otoczenie.py`, `drzewa.py`, `pnacza.py`, `materialy.py`. `lib.py` zbiera geometrię w numpy: jedna siatka na parę strefa i materiał. Osobna strefa oznacza osobne odrzucanie poza kadrem (każde drzewo, każda strona pnączy).
 5. **Bake** (`narzedzia/warianty.sh`, pojedynczy: `bake.sh`): kopia gi-bakera w `baker/`, 8 odbić, siedem wariantów tej samej sceny: pochmurne niebo (baza), słońce rano, w dzień, wieczorem i o złotej godzinie, żarówka w kuchni i w pokoju. Lightmapa kierunkowa dla ścian i mebli, irradiancja na wierzchołek dla roślin i tkanin (`WIERZCH`), sondy i mapa otoczenia dla połysku.
 6. **Paczka** (`narzedzia/spakuj.mjs`): jeden `scene.glb` (meshopt, WebP) i bezstratne WebP lightmap. Pozycje na wspólnym rastrze 1/16384 m; kwantyzacja na siatkę powodowała przenikanie kafli.
-7. **Spacer** (`web/`): `main.js`, `swiatlo.js` (suma wariantów), `probes.js` (światło z bake'u), `niebo.js` (kopuła, deszcz), `akcje.js` (skrzydła, włączniki), `materialy.js` (mikrodetal na ortofoto), `post.js` (TAA, ekspozycja, mgła), `walk.js` (chodzenie, kucanie, kołysanie), `pad.js` (pad Xbox), `kurz.js` (drobiny w smugach słońca), `firanki.js` (falowanie), `ogien.js` (palenisko), `dzwiek.js`.
+7. **Spacer** (`web/`): `main.js`, `swiatlo.js` (suma wariantów), `probes.js` (światło z bake'u), `niebo.js` (kopuła, deszcz), `akcje.js` (skrzydła, włączniki), `materialy.js` (mikrodetal na ortofoto), `post.js` (TAA, ekspozycja, mgła), `walk.js` (chodzenie, kucanie, kołysanie), `pad.js` (pad Xbox), `kurz.js` (drobiny w smugach słońca), `firanki.js` (falowanie), `ogien.js` (palenisko), `burza.js` (pioruny i błysk), `lustro.js` (odbicie w pokoju), `dzwiek.js`.
 
 ## Światło addytywne
 
 Światło jest liniowe, więc każdy stan to suma wariantów pomnożonych przez barwę i natężenie. Unwrap jest deterministyczny: warianty mają wspólne UV1 i kolejność wierzchołków, dlatego muszą powstać z tej samej sceny, rozdzielczości i wersji bakera. `swiatlo.js` sumuje je przy zmianie stanu do jednej lightmapy, kierunku, irradiancji wierzchołków i sond; koszt klatki się nie zmienia. Nowa pora dnia to nowy wariant w `warianty.sh` i wpis w `PORY`; zmiana barwy nie wymaga bake'u.
 
 Drzwi i okna są osobnymi strefami `ruch_<nazwa>` (`lib.py: ruchome`, opis w `ruch.json`). Przestawione skrzydło bierze światło z sond, ale ściany nadal mają światło z pozy wypalonej: zamknięcie drzwi nie przyciemnia sieni.
+
+Błysk pioruna nie jest wariantem światła: `burza.js` mnoży gotowy obraz po ekspozycji (`pipeline.blysk`), osobno rozjaśnia chmury w `niebo.js`, a zygzak to wstęga geometrii rysowana za wszystkim innym.
+
+Lustro (`lustro.js`) to druga kamera odbita za taflę, z ostrosłupem dociętym do jej brzegów. Rysuje tylko siatki z wnętrza domu, do bufora 448×1216 zmniejszanego razem z rozmiarem lustra na ekranie, i tylko gdy tafla jest w kadrze.
 
 ## Zmiany w bakerze względem gi-baker
 

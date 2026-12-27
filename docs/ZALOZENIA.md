@@ -39,6 +39,10 @@ Kształt pochodzi z rekonstrukcji SfM klatek nagrań (model frontu 108 klatek, t
 - Kierunek otwierania okien (na zewnątrz) i drzwi zamkniętych: domysł (Ś).
 - Ogień w piecu kuchennym: na nagraniu piec jest zimny. Wnętrze paleniska i węgiel są dorobione (N).
 - Okrągły stół w pokoju: na kadrach zakrywa go pierzyna, więc kształt nóg pochodzi z modelu (N).
+- Tylna połać nad pokojem: podniesiona o 10–21 cm w środku, żeby leżała na końcach prostych belek stropu. Tak musiało być, bo na nagraniu belki są proste; krzywizna między okapem a kalenicą jest domysłem (Ś).
+- Chlebak na lodówce (nie radio): kształt, białe blachy i drewniane listwy z kadrów t0026.40–t0026.84, wymiary oceniane względem lodówki (Ś). Kolor drewna trochę jaśniejszy niż na kadrach, zgodnie z pamięcią zleceniodawcy.
+- Lampa naftowa na chlebaku: model z sieci dobrany do sylwetki z kadru, bez okrągłego reflektora za kloszem (Ś).
+- Telewizor: obudowa z kadru t0103.24, układ skal na programatorze z modelu z sieci (Ś).
 - Celowo pominięte: osoby, samochód, zdjęcia rodzinne, dokumenty, WC.
 - Usunięte na prośbę zleceniodawcy, choć są na nagraniu: pierzyny (poza tą na okrągłym stole), zielona torba i rolka papieru; to rzeczy ze sprzątania przed rozbiórką.
 - Podłoga sieni jako klepisko: informacja od zleceniodawcy (W).

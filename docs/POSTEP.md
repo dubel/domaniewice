@@ -12,6 +12,7 @@ Plik do wznowienia pracy po utracie kontekstu. Potok: docs/POTOK.md, założenia
 - [x] Druga tura uwag: sień od nowa, wersalka w L, bez obręczy koła, cerata, kucanie, pad, skrzypienie zawiasów, efekty obrazu.
 - [x] Trzecia tura uwag: TAA, falujące firanki, złota godzina, model żarówki, lodówki (bez magnesów, otwierana, z dźwiękiem) i czerwonego czajnika.
 - [x] Czwarta tura uwag: kuchnia według kadrów (trzon z zamurowanym otworem, piec, szafki wiszące, kredens z linoleum), okrągły stół, ogień z żarem między fajerkami, nagrany dźwięk paleniska i włącznika.
+- [x] Piąta tura uwag: telewizor z gałkami, szczelny kredens, proste belki stropu, chlebak z lampą naftową na lodówce, szerszy zasięg interakcji, burza, odbicie w lustrze.
 - [ ] Dalej: punkt 7 w docs/RAPORT.md (zdjęcia z bliska, nieregularności w izbach).
 
 ## Zasady
@@ -21,6 +22,9 @@ Plik do wznowienia pracy po utracie kontekstu. Potok: docs/POTOK.md, założenia
 - Pełna jakość: `npm run bake` (w tle, ok. 53 min; same sondy: `SONDY=1 narzedzia/warianty.sh`, 5 s na wariant), potem `npm run paczka`. Spacer domyślnie czyta `build/bake/paczka`.
 
 ## Wnioski
+- `dom.py` przycina wszystko, co wystaje ponad połać. Gdy połać jest za nisko, nie widać dziury, tylko wygięte belki i strop: najpierw sprawdzić zapas `dach_z` nad stropem.
+- Rysowanie do celu z `samples` i osobną kamerą przed główną klatką nie psuje TAA, ale materiał lustra musi mieć alfę poniżej 1, bo odbicie rusza się inaczej niż tafla.
+- Szczyt dźwięku sprawdzać za limiterem (`dzwiek.limiter`): przed nim pojedyncze krople deszczu przekraczają 1, a do głośników to nie dochodzi.
 - Kolory ognia trzeba podawać w skali światła w izbie (`jasnosc` w `ogien.js`): ekspozycja wnętrza sięga 64, więc wartości rzędu 1 wychodzą białe, a czerwień żaru znika.
 - Materiał dwustronny spoza `WIERZCH` dostaje światło z sond, nie z lightmapy. Na poziomym blacie wychodzi za jasno (linoleum); dawać opcję `''`, jeśli wystarczy jedna strona.
 - Materiał z lightmapą jest w spacerze przeszkodą, materiał z `WIERZCH` nie.

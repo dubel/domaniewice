@@ -35,6 +35,8 @@ Pobrane ze Sketchfab na licencji [CC BY 4.0](https://creativecommons.org/license
 | [Bowl](https://sketchfab.com/3d-models/bowl-dd50cb0550ab4d64b83820009407fdec) | [Melon Polygons](https://sketchfab.com/Melonpolygons) | zielona emalia rozjaśniona do kremowej, skala |
 | [Old Metal Rusty Post-war Milk Can](https://sketchfab.com/3d-models/old-metal-rusty-post-war-milk-can-36b3b3d492bd420ba55d7575a1cd89db) | [milyubovaofficial](https://sketchfab.com/milyubovaofficial) | rozjaśniona, skala |
 | [Old Rusted Bucket v3](https://sketchfab.com/3d-models/old-rusted-bucket-v3-ca0755cc9e2d4dfd920e51b6ca9e1243) | [GameDev Nick](https://sketchfab.com/GameDevNick) | materiały złożone w jeden atlas, skala |
+| [Retro TV](https://sketchfab.com/3d-models/retro-tv-2c695048a18d4f6a82ae77179df6221d) | [Maxim Mavrichev](https://sketchfab.com/mvrc.art) | użyte tylko gałka i skale programatora, obudowa własna |
+| [Oil Lamp lowpoly](https://sketchfab.com/3d-models/oil-lamp-lowpoly-87aa46eb6d3242f699cb1b9fb3cfa4eb) | [Vyacheslav_SD](https://sketchfab.com/Vyacheslav_SD) | korpus przyciemniony do brązu z nagrania, skala |
 | [Bucket](https://sketchfab.com/3d-models/bucket-213625e02be24d16944aa4aa458bff5a) | [AJAY DHUNGANA](https://sketchfab.com/ajay896) | skala |
 
 Z [Poly Haven](https://polyhaven.com) na licencji CC0; pobiera je `narzedzia/pobierz_modele.py`.
@@ -47,7 +49,7 @@ Z [Poly Haven](https://polyhaven.com) na licencji CC0; pobiera je `narzedzia/pob
 
 ## Dźwięki
 
-Wszystkie nagrania: Joseph Sardin, [BigSoundBank](https://bigsoundbank.com), [CC0 1.0](https://bigsoundbank.com/licenses.html). Pobiera i tnie je `narzedzia/dzwieki.py` do `build/dzwieki/`. Numer jest końcówką adresu strony (`-s<numer>.html`).
+Wszystkie nagrania: Joseph Sardin (grzmoty 3179, 3180 i 3182 razem z Axeline T.), [BigSoundBank](https://bigsoundbank.com), [CC0 1.0](https://bigsoundbank.com/licenses.html). Pobiera i tnie je `narzedzia/dzwieki.py` do `build/dzwieki/`. Numer jest końcówką adresu strony (`-s<numer>.html`).
 
 | Do czego | Numery |
 | --- | --- |
@@ -63,6 +65,7 @@ Wszystkie nagrania: Joseph Sardin, [BigSoundBank](https://bigsoundbank.com), [CC
 | Lodówka | 1158 |
 | Palenisko: ciąg, trzaski | 1127, 0031 |
 | Włącznik światła | 0052 |
+| Grzmoty | 2718, 3179, 3180, 3182 |
 
 Wiatr jest syntezowany w `web/dzwiek.js`.
 
