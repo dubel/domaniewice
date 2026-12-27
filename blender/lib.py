@@ -33,15 +33,26 @@ def rot(axis, deg):
                      [z * x * (1 - c) - y * s, z * y * (1 - c) + x * s, c + z * z * (1 - c)]])
 
 
+class _Strefa:
+    def __init__(self, Z, n): self.Z, self.n = Z, n
+    def __enter__(self): self.s = self.Z.strefa; self.Z.strefa = self.n
+    def __exit__(self, *a): self.Z.strefa = self.s
+
+
 class Zbior:
     """Zbiór trójkątów/czworokątów po (strefa, materiał)."""
 
     def __init__(self, seed=1):
-        self.d = {}; self.strefa = 'dom'; self.g = np.random.default_rng(seed); self.kafel = {}
+        self.d = {}; self.strefa = 'dom'; self.g = np.random.default_rng(seed); self.kafel = {}; self.starte = set(); self.ruch = []
 
     def _put(self, mat, V, N, UV, F):
         b = self.d.setdefault((self.strefa, mat), dict(V=[], N=[], UV=[], F=[], n=0)); F = np.asarray(F)
         b['V'].append(np.asarray(V, float).reshape(-1, 3)); b['N'].append(np.asarray(N, float).reshape(-1, 3)); b['UV'].append(np.asarray(UV, float).reshape(-1, 2)); b['F'].append(F + b['n']); b['n'] += len(b['V'][-1])
+
+    def ruchome(self, nazwa, os, kat, **opis):
+        """Kontekst: geometria idzie do osobnej strefy, którą spacer obraca wokół pionowej osi. kat = obrót [°] od stanu z nagrania
+        do drugiego położenia (drzwi: zamknięte, okna: otwarte). Metadane trafiają do ruch.json w osiach three."""
+        x, y, z = map(float, os); self.ruch.append(dict(nazwa=nazwa, os=[x, z, -y], kat=float(kat), **opis)); return _Strefa(self, 'ruch_' + nazwa)
 
     def _uv(self, mode, mat, P, n, dims=None, L=None):
         """P: (4,3) wierzchołki ściany w świecie, n normalna; L: lokalne współrzędne (4,3) i dims dla 'drewno'."""
@@ -76,6 +87,7 @@ class Zbior:
                 for (a, b) in ((0, 0), (1, 0), (1, 1), (0, 1)):
                     p = np.zeros(3); p[ax] = hi[ax] if s else lo[ax]; p[u] = (hi[u] - c) if a else (lo[u] + c); p[v] = (hi[v] - c) if b else (lo[v] + c); q.append(p)
                 polys.append(q if s else q[::-1])
+        plaskie = len(polys)
         if c > 0:
             for ax in range(3):
                 u, v = (ax + 1) % 3, (ax + 2) % 3
@@ -90,9 +102,10 @@ class Zbior:
                 s = [(k >> i) & 1 for i in range(3)]; C = np.where(s, hi, lo); I = np.where(s, -c, c)
                 q = np.array([C + I * (1, 1, 0) * (1, 1, 1) if 0 else [C[0], C[1] + I[1], C[2] + I[2]], [C[0] + I[0], C[1], C[2] + I[2]], [C[0] + I[0], C[1] + I[1], C[2]]])
                 m = (lo + hi) / 2; n = np.cross(q[1] - q[0], q[2] - q[0]); polys.append(q if n @ (q.mean(0) - m) > 0 else q[::-1])
-        for q in polys:
+        for i, q in enumerate(polys):
+            m_ = mat + '_kr' if i >= plaskie and mat in self.starte else mat   # lakier ściera się na krawędziach
             q = np.array(q, float); P = tr(q); n = nrm(np.cross(P[1] - P[0], P[2] - P[0])); u = self._uv(uv, mat, P, n, d, q)
-            self._put(mat, P, np.repeat(n[None], len(P), 0), u, [[0, 1, 2, 3]] if len(P) == 4 else [[0, 1, 2, 2]])
+            self._put(m_, P, np.repeat(n[None], len(P), 0), u, [[0, 1, 2, 3]] if len(P) == 4 else [[0, 1, 2, 2]])
 
     def siatka(self, mat, P, uv='swiat', uvs=None, odwroc=False, na=None):
         """Gładka powierzchnia z siatki punktów P (h, w, 3); normalne z różnic. uvs (h,w,2) albo tryb. na = kierunek, w który ma patrzeć."""

@@ -78,10 +78,12 @@ def okno(Z, n):
     ram(x0, x1, r['y0'], gz['y0'], gz['z0'], r['z1']); ram(x0, x1, gz['y1'], r['y1'], gz['z0'], r['z1']); ram(x0, x1, gz['y0'], gz['y1'], gz['z1'], r['z1'])
     ram(-.048, x1, r['y0'], r['y1'], gl['z1'] + .045, gz['z0'])                                   # ślemię
     ms = (gl['y0'] + gp['y1']) / 2; zt = gl['z1'] + .045
-    for q, (a, b) in ((gl, (ms + .004, r['y1'])), (gp, (r['y0'], ms - .004))):                     # skrzydła
-        ram(x0 - .004, .03, a, q['y0'], r['z0'], zt); ram(x0 - .004, .03, q['y1'], b, r['z0'], zt); ram(x0 - .004, .03, q['y0'], q['y1'], q['z1'], zt); ram(x0 - .004, .03, q['y0'], q['y1'], r['z0'], q['z0'])
-    Z.box(m, (-.046, ms - .018, r['z0'] + .01), (-.03, ms + .018, zt), uv=u, faza=.004)            # listwa przymykowa
-    for q in (gz, gl, gp): Z.box('szyba', (-.004, q['y0'] - .004, q['z0'] - .004), (-.001, q['y1'] + .004, q['z1'] + .004), bez=('+y', '-y', '+z', '-z'))
+    Z.box('szyba', (-.004, gz['y0'] - .004, gz['z0'] - .004), (-.001, gz['y1'] + .004, gz['z1'] + .004), bez=('+y', '-y', '+z', '-z'))
+    for i, (q, a, b, kat) in enumerate(((gl, ms + .004, r['y1'], 100), (gp, r['y0'], ms - .004, -100))):                     # skrzydła, otwierane na zewnątrz
+        with Z.ruchome(f'okno_{n}_{"lp"[i]}', (x0 - .004, b if i == 0 else a, r['z0']), kat, typ='okno', srodek=[-.0, (r['z0'] + zt) / 2, -(a + b) / 2], para=f'okno_{n}'):
+            ram(x0 - .004, .03, a, q['y0'], r['z0'], zt); ram(x0 - .004, .03, q['y1'], b, r['z0'], zt); ram(x0 - .004, .03, q['y0'], q['y1'], q['z1'], zt); ram(x0 - .004, .03, q['y0'], q['y1'], r['z0'], q['z0'])
+            if i == 0: Z.box(m, (-.046, ms - .018, r['z0'] + .01), (-.034, ms + .018, zt), uv=u, faza=.004)            # listwa przymykowa
+            Z.box('szyba', (-.004, q['y0'] - .004, q['z0'] - .004), (-.001, q['y1'] + .004, q['z1'] + .004), bez=('+y', '-y', '+z', '-z'))
 
 
 def szczyt(Z):
@@ -203,9 +205,10 @@ def przybudowka(Z):
     for a, b, t1 in ((Sx(1505), xd0, 1.50), (xd1, Sx(1915), 1.62)): Z.box(ms, (a, -.055, zd0 - .05), (b, .0, t1), uv=us, faza=.006)
     Z.box(ms, (Sx(1505), -.05, zd1 - .02), (Sx(1915), 0, zd1 + .09), uv=us, faza=.006); Z.box('beton', (4.85, -.32, zd0 - .16), (5.85, .14, zd0), faza=.02); Z.box('beton', (4.95, -.82, zd0 - .28), (6.05, -.30, zd0 - .14), faza=.02)
     R = rot((0, 0, 1), -112); o = (xd1, -.03, 0); d = np.random.default_rng(8); x = xd0 + .02                      # skrzydło otwarte na zewnątrz (jak w kadrze t=18 s)
-    while x < xd1 - .02: b = min(x + d.uniform(.09, .14), xd1 - .01); Z.box('turkus', (x + .002, -.045, zd0 + .02), (b - .002, -.018, zd1 - .03 - d.uniform(0, .015)), uv='drewno', faza=.004, R=R, o=o); x = b
-    for zz in (.1, 1.1): Z.box('turkus', (xd0 + .03, -.018, zz), (xd1 - .02, .004, zz + .10), uv='drewno', faza=.004, R=R, o=o)
-    Z.box('rdza', (xd0 + .06, -.06, .55), (xd0 + .10, -.045, .72), R=R, o=o, faza=.003)
+    with Z.ruchome('drzwi_dwor', o, 112, typ='drzwi', srodek=[o[0] + .4 * np.cos(np.radians(68)), .65, .03 + .4 * np.sin(np.radians(68))]):
+        while x < xd1 - .02: b = min(x + d.uniform(.09, .14), xd1 - .01); Z.box('turkus', (x + .002, -.045, zd0 + .02), (b - .002, -.018, zd1 - .03 - d.uniform(0, .015)), uv='drewno', faza=.004, R=R, o=o); x = b
+        for zz in (.1, 1.1): Z.box('turkus', (xd0 + .03, -.018, zz), (xd1 - .02, .004, zz + .10), uv='drewno', faza=.004, R=R, o=o)
+        Z.box('rdza', (xd0 + .06, -.06, .55), (xd0 + .10, -.045, .72), R=R, o=o, faza=.003)
     # komórka: ciemny otwór, gruz, folia
     Z.box('ciemne', (D, Y1 := B.Y_SIEN, -.5), (XA - .05, Y1 + .06, 1.6)); Z.box('orto_tyl', (D + .02, B.Y_KOM - .02, gz(4)), (XA - .25, B.Y_KOM + .05, 1.35), uv='swiat')
     for y0, y1, z0, z1, x, k in ((2.76, 3.9, -.35, -.12, 7.0, 4), (2.72, 3.98, -.42, -.20, 7.25, -6), (2.95, 3.9, -.1, .06, 6.7, 9), (3.0, 4.0, -.45, -.28, 7.45, 2)): Z.box(m, (x - .06, y0, z0), (x + .06, y1, z1), uv='orto:tyl', faza=.012, R=rot((1, 0, 0), k))

@@ -113,7 +113,7 @@ def zdjeciowe():
 
 def farba_biala():
     """Łuszcząca się biała farba na szarym drewnie: maska farby z tekstury (turkus → biel)."""
-    if NAMES and 'farba_biala' not in NAMES and 'drzwi_biale' not in NAMES: return
+    if NAMES and 'farba_biala' not in NAMES: return
     src = load('wood_peeling_paint_weathered', 'kolor', 1024)[..., ::-1].astype(np.float32) / 255
     hsv = cv2.cvtColor((src * 255).astype(np.uint8), cv2.COLOR_RGB2HSV).astype(np.float32)
     # farba = chłodne, ciemne-niebieskie; drewno = cieplejsze, jaśniejsze
@@ -122,11 +122,9 @@ def farba_biala():
     lum = s2l(src).mean(-1); lum = lum / lum.mean()
     wood = np.array(s2l(np.array([120, 112, 104]) / 255), np.float32) * lum[..., None] ** 1.2
     white = np.array(s2l(np.array([214, 214, 206]) / 255), np.float32) * (0.92 + 0.08 * lum[..., None])
-    n = load('wood_peeling_paint_weathered', 'normal', 1024); gladko = np.array([128, 128, 255], np.float32)
+    n = load('wood_peeling_paint_weathered', 'normal', 1024)
     r = load('wood_peeling_paint_weathered', 'szorstkosc', 1024)[..., 0] / 255.0
-    for nm, keep in (('farba_biala', 0.0), ('drzwi_biale', 0.96)):
-        m = np.clip(paint + keep, 0, 1)[..., None]
-        save(nm, (white if nm == 'farba_biala' else np.array(s2l(np.array([206, 212, 208]) / 255), np.float32) * (.97 + .03 * lum[..., None])) * m + wood * (1 - m), n if nm == 'farba_biala' else (gladko + (n.astype(np.float32) - gladko) * .35).astype(np.uint8), r * (1 - 0.4 * m[..., 0]) + 0.1); print(nm)
+    m = np.clip(paint, 0, 1)[..., None]; save('farba_biala', white * m + wood * (1 - m), n, r * (1 - 0.4 * m[..., 0]) + 0.1); print('farba_biala')
 
 
 # ------------------------------------------------------------------ wzory proceduralne
