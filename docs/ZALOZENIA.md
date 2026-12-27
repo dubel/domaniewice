@@ -1,27 +1,40 @@
 # Założenia, rozbieżności i pytania do rodziny
 
-Pewność: **W** wysoka, **Ś** średnia, **N** niska. Osie umowne (front = zachód), początek: narożnik płd.-zach. na dolnej krawędzi podwaliny.
+Pewność: **W** wysoka, **Ś** średnia, **N** niska. Osie umowne: front z trzema oknami = zachód, szczyt z drabiną = południe. Początek układu: narożnik płd.-zach. na dolnej krawędzi podwaliny; x na wschód, y na północ, z w górę.
 
-## Skala i bryła (etap 1)
+## Skala i bryła
+
+Kształt pochodzi z rekonstrukcji SfM klatek nagrań (model frontu 108 klatek, tyłu 74, osobne modele pokoju i kuchni). SfM nie zna skali, dlatego skala jest jedną liczbą dobraną z zewnątrz.
 
 | Co | Wartość | Podstawa | Pewność |
 |---|---|---|---|
-| Długość frontu L | 8,0 m (przyjęte) | pamięć taty; zgodne z oknami: po dopasowaniu kamer okna wychodzą 0,95–1,04 × 1,43 m, typowe dla starych okien (~1,0 × 1,4) | Ś (±0,5 m) |
-| Okna frontu (opaska zewn., od narożnika płd.) | W3 kuchnia y 1,75–2,79; W2 3,96–4,97; W1 6,06–7,01; dół 0,68–0,74, góra 2,08–2,15 nad podwaliną | 5 kadrów z zewnątrz, solver `narzedzia/kamery/solve.py` | W (położenie względne), Ś (bezwzględne, skala) |
-| Okap frontu (dolna krawędź) | 2,34 m; wysięg 0,36 m | jw. | Ś |
-| Kalenica | 3,51 m nad podwaliną, 1,87 m od lica frontu | punkty RN na 3 kadrach + linia kalenicy na 2 kadrach szczytu | Ś |
-| Głębokość części mieszkalnej D | 3,75 m | z położenia kalenicy przy założeniu dachu symetrycznego nad częścią mieszkalną (dopasowanie bez symetrii dało 4,6 m przy kalenicy 1,9 m — rozjazd pokazuje słabe uwarunkowanie) | N–Ś |
-| Przybudówka (sień, komórka, obora) | ok. 2,0 m za ścianą tylną, okap ok. 1,65 m, osobny niższy dach | kadry szczytu (stopień między połacią a dachem przybudówki), tył | N |
-| Kąt dachu | ok. 28° | z powyższych | Ś |
+| Długość frontu | 7,45 m (±0,3) | rozstaw pni drzew w chmurze LiDAR daje 7,3 ±0,2; długość Renault Thalia z kadru 7,8 ±0,5; pamięć taty ok. 8 | Ś |
+| Głębokość części mieszkalnej | 4,60 m (±0,3) | SfM frontu, szczytu i tyłu | Ś |
+| Głębokość całości z przybudówką | 7,40 m (±0,4) | SfM | Ś |
+| Kalenica | 4,07 m przy szczycie płd., 3,88 m przy płn. (nad podwaliną), 2,40 m od frontu | SfM; dach jest zwichrowany | Ś |
+| Komin | 0,46 × 0,41 m, wierzch 4,55 m | SfM, kadry szczytu | Ś |
+| Okna frontu (opaski) | y 1,23–2,28; 3,35–4,41; 5,48–6,52 | ortofoto elewacji z klatek | W (względnie) |
+| Podłoga izb 0,14 m, sieni −0,22 m, sufit 2,38 m | — | SfM wnętrz | Ś |
+| Ściana kuchnia/pokój | y = 2,98 m | SfM wnętrz i położenie komina | Ś |
 
-Kamery i błąd: patrz docs/RAPORT.md (tabela). Punkty odczytane ręcznie, ±3–5 px.
+## Rozbieżności
+- **Długość domu**: pamięć mówi 8 m, pomiary bliżej 7,45 m. Przyjęto pomiar. Zmiana skali to jedna stała w `narzedzia/sfm/uklad.py` i przebudowa.
+- **Drzwi z kuchni do pokoju**: model pokoju daje x 1,65–2,39, model kuchni 1,2–2,0. Przyjęto 1,62–2,38, bo model pokoju ma więcej punktów i zgadza się na ścianie północnej do 2 cm. Kadry kuchni będą przez to przesunięte o 0,3–0,4 m przy tych drzwiach.
+- **Model kuchni** ma skalę z niepewnością ok. 10%: kamera stała prawie w miejscu.
+- **Sufit sieni**: przyjęty jeden spadek na wschód od 1,99 do 1,40 m. W kadrze widać tylko fragment.
+- **Komin w kuchni nie wystaje ze ściany**, tak jest na kadrach; w pokoju przylega do niego piec z brązowych kafli.
 
-## Rozbieżności nagranie ↔ instrukcja / zewnątrz ↔ środek
-- **Pokój od środka krótszy niż wynika z frontu.** Na kadrze 153802 t=53,5 s (od drzwi kuchni w stronę okien) odstęp od okna W1 do narożnika z telewizorem to ok. 0,35–0,45 m, a z zewnątrz od opaski W1 do narożnika płn.-zach. jest ok. 1,0 m. Test dwustosunku 4 krawędzi pionowych) daje ścianę płn. pokoju ok. 0,5 m bliżej niż lico ściany szczytowej. Hipotezy: gruba ściana szczytowa / obłożenie od środka, wnęka lub szafa w ścianie. Przyjęto: wewnętrzna ściana płn. na y ≈ 7,35. Pewność N.
-- Szczyt płd. ma ok. 3,75 m, a turkusowe drzwi są w ścianie płd. przybudówki (niższy dach obok szczytu), nie w samym szczycie — zgodne z [H] z instrukcji.
+## Czego nagranie nie pokazuje (dorobione)
+- Północny szczyt domu: deski jak na froncie, bez okien.
+- Płd.-zach. narożnik kuchni i lewa część kredensu: widać fragmentarycznie, meble są, szczegóły zgadnięte.
+- Wnętrze szafek i szuflad, tył telewizora, spód mebli: nie zrobione albo uproszczone.
+- Podłoga sieni przy ścianie wschodniej i róg za miotłą.
+- Celowo pominięte: osoby, samochód, zdjęcia rodzinne, dokumenty, WC.
 
 ## Pytania do rodziny
-1. Czy dom miał ok. 8 m długości od strony okien? (bryła jest skalowana jednym parametrem)
-2. Czy w żółtym pokoju przy ścianie od pola (szczyt płn.) była jakaś wnęka, szafa w ścianie albo grubsza ściana?
-3. Czy z sieni do kuchni wchodziło się przez ścianę tylną kuchni (od podwórza)?
-4. Czy pod podłogą był podpiwniczony / ile schodków przy drzwiach?
+1. Czy dom miał od strony okien bliżej 7,5 czy 8 m?
+2. Czy drzwi z kuchni do pokoju były bliżej okien, czy bliżej środka domu (przy piecu)?
+3. Co stało w kuchni przy ścianie południowej, na prawo od wejścia: kredens i leżanka to dobry układ?
+4. Czy w północnym szczycie (od strony pola) było okienko na strych?
+5. Czy turkusowe drzwi otwierały się do środka sieni, czy na zewnątrz?
+6. Jakiego koloru była farba na podłodze pokoju: czerwonobrązowa czy ciemniejsza?

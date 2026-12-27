@@ -12,3 +12,9 @@
 | [xatlas](https://github.com/jpcy/xatlas), [cgltf](https://github.com/jkuhlmann/cgltf), [stb](https://github.com/nothings/stb) | wbudowane w gi-baker | MIT (stb: MIT lub public domain) | atlas UV1, wczytywanie glTF, zapis obrazów |
 | [Blender](https://www.blender.org/) | 5.3 | GPL-2.0-or-later (narzędzie, nie dystrybuowany) | budowa sceny, eksport glTF |
 | Google Chrome | systemowy | licencja Google (narzędzie) | headless render zrzutów |
+| [Poly Haven](https://polyhaven.com) (tekstury drewna, kory, muru, trawy, betonu; lista w `narzedzia/pobierz_tekstury.py`) | 2026-12 | CC0 | materiały bazowe, przebarwione w `narzedzia/tekstury.py` |
+| [COLMAP / pycolmap](https://github.com/colmap/colmap) | 4.2.1 | BSD-3-Clause | kamery i chmura punktów z klatek |
+| [OpenCV](https://opencv.org) (opencv-python) | systemowe koło pip | Apache-2.0 | obróbka klatek i tekstur |
+| [NumPy](https://numpy.org), [SciPy](https://scipy.org) | pip | BSD-3-Clause | obliczenia |
+
+Wzory tapet, kilimu, obrazów, chodnika oraz ortofoto elewacji pochodzą z prywatnych nagrań rodziny. Nie są przeznaczone do publikacji; leżą wyłącznie w `build/` poza repozytorium.

@@ -177,8 +177,8 @@ def tapeta_kuchnia():
     """Niebieskoturkusowa tapeta w białe kwiatki; pole 1,38 × 1,52 m (12 × 8 raportów) z jednym zużyciem."""
     if NAMES and 'tapeta_kuchnia' not in NAMES: return
     k = cv2.resize(_wzor_kuchnia(4), (171, 256), interpolation=cv2.INTER_AREA); m = np.tile(k, (8, 12))[:2048, :2048]
-    base = np.array(s2l(np.array([62, 128, 140]) / 255), np.float32); white = np.array(s2l(np.array([196, 214, 210]) / 255), np.float32)
-    H, W_ = m.shape; fade = .62 + .3 * fbm(H, W_, 4, 6, 3); a = (m * fade)[..., None]
+    base = np.array(s2l(np.array([80, 126, 144]) / 255), np.float32); white = np.array(s2l(np.array([196, 214, 210]) / 255), np.float32)
+    H, W_ = m.shape; fade = .42 + .3 * fbm(H, W_, 4, 6, 3); a = (m * fade)[..., None]
     img = _zuzycie(base * (1 - a) + white * a, 5); paper = fbm(H, W_, 3, 256, 9)
     save('tapeta_kuchnia', img, normal_from_height(cv2.GaussianBlur(paper * .5 + m * .25, (0, 0), .8), 2.0), .72 + .14 * paper); print('tapeta_kuchnia', m.shape)
 
@@ -188,7 +188,7 @@ def tapeta_pokoj():
     if NAMES and 'tapeta_pokoj' not in NAMES: return
     k = cv2.imread(os.path.join(ROOT, 'build', 'tapety', 'pokoj_maska.png'), 0).astype(np.float32) / 255
     k = cv2.resize(k, (1024, 682), interpolation=cv2.INTER_AREA); m = cv2.resize(np.tile(k, (3, 2)), (2048, 2048), interpolation=cv2.INTER_AREA)
-    base = np.array(s2l(np.array([186, 170, 104]) / 255), np.float32); white = np.array(s2l(np.array([222, 216, 190]) / 255), np.float32)
+    base = np.array(s2l(np.array([196, 184, 142]) / 255), np.float32); white = np.array(s2l(np.array([222, 219, 204]) / 255), np.float32)
     H, W_ = m.shape; fade = .55 + .45 * fbm(H, W_, 4, 5, 3); a = (m * fade)[..., None]
     img = base * (1 - a) + white * a
     for sx in (0, 1024): img[:, sx:sx + 2] *= .8   # styk brytów

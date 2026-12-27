@@ -62,8 +62,13 @@ def mata():
     im = mix(L(128, 96, 80), L(52, 42, 38), np.clip(p, 0, 1) * .85) * (.72 + .2 * n + .14 * os_ + .35 * (fbm(H, W, 4, 5, 6) - .5))[..., None]; save('mata', im, normal_from_height(p * .8 + os_ * .5 + n * .3, 1.4), np.full((H, W), .95))
 
 
-def _forn(kol, ct=1.0, src='weathered_brown_planks', wyc=(250, 560)):
-    c = s2l(load(src, 'kolor', 2048)[wyc[0]:wyc[1], :, ::-1].astype(np.float32) / 255).astype(np.float32); c = np.vstack([c, c[::-1]]); l = c.mean(2); l = np.maximum(l / cv2.GaussianBlur(l, (0, 0), 120), .02) ** ct; return l[..., None] / l.mean() * kol
+def _forn(kol, ct=1.0, H=1024, W=2048):
+    """Fornir: długie słoje (szum rozciągnięty wzdłuż u), pory i lekkie falowanie; bez łączeń desek."""
+    r = np.random.default_rng(31); w = np.zeros((H, W), np.float32)
+    for kw, kh, k in ((3, 14, .5), (5, 60, .35), (10, 240, .3), (40, H, .22)): w += k * cv2.resize(r.random((kh, kw)).astype(np.float32), (W, H), interpolation=cv2.INTER_CUBIC)
+    yy, xx = np.mgrid[0:H, 0:W].astype(np.float32); w = cv2.remap(w, xx, np.clip(yy + 26 * (fbm(H, W, 3, 2, 17) - .5) * 2, 0, H - 1), cv2.INTER_LINEAR); w = (w - w.mean()) / w.std()
+    pory = (cv2.resize(r.random((H, W // 24)).astype(np.float32), (W, H), interpolation=cv2.INTER_LINEAR) > .93).astype(np.float32)
+    l = np.clip(1 + .17 * ct * w - .16 * ct * pory, .3, 1.8); return (l[..., None] ** np.array([.85, 1.0, 1.12], np.float32) * kol).astype(np.float32)
 
 
 def orzech():
@@ -74,7 +79,14 @@ def jodelka():
     """Fornir szafy: dwa pasy ukośnych listków zbiegające się w dół; pole 0,5×0,5 m, powtarzalne w pionie."""
     S = 1024; a = _forn(L(138, 88, 62), .6); yy, xx = np.mgrid[0:S, 0:S].astype(np.float32); u = np.abs(xx / S - .5); t = yy / S - (.5 - u) * 1.05 * 1.0; b = np.floor(t * 5); fr = t * 5 - b; h = lambda k: np.modf(np.abs(np.sin(k % 5 * 12.9898 + (xx > S / 2) * 4.1)) * 43758.5)[0]
     s = (xx - S / 2) * np.where(xx > S / 2, 1, -1) * .69 + yy * -.72 * -1; p = (xx - S / 2) * np.where(xx > S / 2, -.72, .72) + yy * .69; A = cv2.remap(a, ((s + h(b) * 900) % 2047).astype(np.float32), ((p * .55 + h(b + .3) * 300) % (a.shape[0] - 1)).astype(np.float32), cv2.INTER_LINEAR)
-    j = .72 + .75 * h(b + .7) ** 1.3; im = A * j[..., None] * (1 - .35 * np.exp(-(np.minimum(fr, 1 - fr) / .012) ** 2) - .3 * np.exp(-(u / .003) ** 2))[..., None]; save('jodelka', im, None, np.full((S, S), .32))
+    j = .90 + .20 * h(b + .7); im = A * j[..., None] * (1 - .35 * np.exp(-(np.minimum(fr, 1 - fr) / .012) ** 2) - .3 * np.exp(-(u / .003) ** 2))[..., None]; save('jodelka', im, None, np.full((S, S), .32))
+
+
+def plamy():
+    """Odpryski i przebarwienia tapety na prawo od obrazu: niebieskawe i brązowe plamki, alfa = zasięg."""
+    H, W = 1024, 1024; f = fbm(H, W, 6, 9, 41); q = fbm(H, W, 6, 26, 43); yy, xx = np.mgrid[0:H, 0:W].astype(np.float32) / H; pas = np.exp(-((xx - .78 + .62 * yy) / .17) ** 2) * np.exp(-((yy - .42) / .36) ** 4)
+    a = np.clip((q + .55 * (f - .5) - .74 + .20 * pas) * 9, 0, 1) * pas ** .5; im = mix(L(120, 140, 142), L(120, 92, 62), np.clip((fbm(H, W, 4, 12, 47) - .5) * 9 + .5, 0, 1)); im = mix(im, L(228, 224, 212), np.clip((q - .66) * 14, 0, 1) * .5)
+    c = (np.clip(im, 0, 1) ** (1 / 2.2) * 255).astype(np.uint8)[..., ::-1]; cv2.imwrite(os.path.join(os.path.dirname(os.path.dirname(os.path.abspath(__file__))), 'build', 'tekstury', 'plamy_kolor.png'), np.dstack([c, (np.clip(a, 0, 1) * 255).astype(np.uint8)]))
 
 
 def cerata():
@@ -98,5 +110,5 @@ def panterka():
     m = np.clip((e - d) / 9 - .8, 0, 1); m = cv2.resize(m, (S, S)); im = mix(L(172, 162, 140), L(66, 54, 46), m) * (.75 + .3 * g.random((S, S)).astype(np.float32))[..., None]; save('panterka', im, normal_from_height(g.random((S, S)).astype(np.float32), 1), np.full((S, S), .95))
 
 
-for f in (chodnik, narzuta, pasy_zielone, mata, orzech, jodelka, cerata, kafle, szklo_fakt, panterka):
+for f in (chodnik, narzuta, pasy_zielone, mata, orzech, jodelka, plamy, cerata, kafle, szklo_fakt, panterka):
     if not ARG or f.__name__ in ARG: f()

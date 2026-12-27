@@ -1,24 +1,22 @@
-# POSTĘP (praca nocna 27.12.2026)
+# POSTĘP
 
-Plik do wznowienia pracy po utracie kontekstu. Najpierw przeczytaj INSTRUKCJA.md, potem ten plik.
+Plik do wznowienia pracy po utracie kontekstu. Potok: docs/POTOK.md, założenia: docs/ZALOZENIA.md.
 
 ## Stan
-- [x] Materiały obejrzane (referencje/, geo/, fragmenty filmów). Klatki: `narzedzia/kadry.sh` → build/kadry/<film6>_<sek>.jpg (co 0,5 s, bwdif).
-- [ ] Etap 1: kamery i bryła — w toku. Ręczne punkty 2D: `narzedzia/kamery/punkty2d.json`, model: `narzedzia/kamery/model.py`,
-      solver: `.venv/bin/python narzedzia/kamery/solve.py [--only=a,b] [--warm]` → build/kamery/*.jpg (nałożenia) + wynik.json.
-- [x] Etap 2: potok bake + spacer działa na atrapie (blender/zastepcza.py). Opis, polecenia i parametry: docs/POTOK.md.
-- [ ] Prawdziwy dom: blender/dom.py (wymiary.py, elewacje.py, pnacza.py), tekstury: narzedzia/pobierz_tekstury.py + tekstury.py.
+- [x] Etap 1: kamery z SfM (14 z zewnątrz, 10 z wnętrza), bryła domu.
+- [x] Etap 2: potok Blender → bake → spacer na prawdziwym domu; trasa podjazd → sień → kuchnia → pokój przechodnia (`narzedzia/trasa.mjs`).
+- [ ] Etap 3: dwa wzorcowe fragmenty z 5 m i 50 cm.
+- [ ] Etap 4: wygląd od największej różnicy (niżej).
+- [ ] Etap 5: wydajność, rozmiar pobierania, dźwięki otoczenia, raport, test od zera.
 
-## Zasada: limit pamięci
-Każdy Blender, bake i ciężki skrypt przez `narzedzia/lim.sh <polecenie>` (24 GB, 900 s; `CZAS=3600` dla długich).
-27.12 ok. 2:47 pętla bez końca w `pnacza.cards()` zjadła 85 GB i oomd ubił całą sesję. Pętle poprawione.
-
-## Narzędzia
-- `narzedzia/siatka.py kadr wyj [x0 y0 w h] [krok]` — wycinek z siatką współrzędnych do ręcznego odczytu punktów.
-- `narzedzia/arkusz.py wyj kadr...` — arkusz podglądowy; `narzedzia/ostrosc.py` — wariancja laplasjanu.
-- exiftool (build/narzedzia_obce): kamera Sony, metadane bez ogniskowej (tylko przysłona, migawka, ostrość) — ślepa uliczka.
+## Zasady
+- Ciężkie polecenia tylko przez `narzedzia/lim.sh` (24 GB, 900 s; `CZAS=` dla długich). Nigdy dwa naraz.
+- Iteracja: `narzedzia/iteruj.sh` (~75 s: scena, bake próbny, kadry w przeglądarce, pary) → `build/porownania/web/arkusz.jpg`.
+- Kształt bez światła: `narzedzia/szybko.sh workbench "<kamery>"` (~10 s).
+- Pełna jakość tylko na koniec: `RES=4096 VSPP=128 narzedzia/bake.sh build/dom/dom.gltf build/bake/dom 512`, w tle.
 
 ## Wnioski
-- SfM pominięty od razu: kamera stoi blisko, pnącza i ruch → przeszedłem na ręczne dopasowanie (PnP + parametryczny model).
-- Sam front (płaszczyzna) słabo wyznacza ogniskową; potrzebne punkty poza płaszczyzną (szczyt, kalenica, narożniki) i prior f≈1700 px.
-- Okna frontu NIE są równo rozstawione: przy szczycie płd. długi pas pełnej ściany (ok. 1,8–2,6 m) — tam piec w kuchni.
+- Izby są ciemne w ścieżkowaniu bez pomocy: okna widać pod małym kątem. Portale w bakerze (`--portal`) dają przy 48 próbkach obraz lepszy niż 96 próbek bez nich.
+- Firany muszą przepuszczać światło (`--translucent`), inaczej pokój jest czarny.
+- Kadry mają automatyczną ekspozycję i przepalone okna; pomiar w `web/post.js` jest bliżej średniej logarytmicznej.
+- SfM: klatki z zoomem psują model; pion wnętrz trzeba brać z ościeży, nie z dopasowanych płaszczyzn.
