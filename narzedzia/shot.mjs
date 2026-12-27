@@ -1,5 +1,5 @@
-// Zrzuty podglądu (web/) z prawdziwego GPU, bez serwera: headless Chrome (Vulkan) przez puppeteer-core,
-// żądania do http://dom.local/ obsługiwane z dysku projektu.
+// Zrzuty podglądu (web/) z prawdziwego GPU, bez osobnego serwera: headless Chrome (Vulkan) przez puppeteer-core,
+// pliki projektu z serwera na 127.0.0.1 (losowy port).
 //
 //   node narzedzia/shot.mjs wyj.png "bake=../build/bake/dom&cam=x,y,z,tx,ty,tz"     jeden zrzut (1600x900)
 //   node narzedzia/shot.mjs --gpu "bake=../build/bake/dom&cam=..."                   czas GPU klatki w 1600x900
@@ -11,6 +11,7 @@
 // fov pionowy z ogniskowej w pikselach: 2*atan(540/f).
 // Zmienne: CHROME (ścieżka przeglądarki), W, H (rozmiar dla trybu jednego zrzutu i --gpu), WAIT (ms przed zrzutem).
 import fs from 'node:fs';
+import http from 'node:http';
 import path from 'node:path';
 import puppeteer from 'puppeteer-core';
 
@@ -21,6 +22,16 @@ const types = { '.html': 'text/html', '.js': 'text/javascript', '.mjs': 'text/ja
 const W = Number(process.env.W ?? 1600), H = Number(process.env.H ?? 900);
 const sleep = (ms) => new Promise((r) => setTimeout(r, ms));
 
+const serwer = http.createServer((req, res) => { // tylko 127.0.0.1, port losowy
+  const file = path.join(root, decodeURIComponent(new URL(req.url, 'http://x').pathname));
+  if (!file.startsWith(root) || !fs.existsSync(file) || fs.statSync(file).isDirectory()) { res.writeHead(404); return res.end(); }
+  res.writeHead(200, { 'content-type': types[path.extname(file)] ?? 'application/octet-stream' });
+  fs.createReadStream(file).pipe(res);
+});
+await new Promise((r) => serwer.listen(0, '127.0.0.1', r));
+serwer.unref();
+const BAZA = `http://127.0.0.1:${serwer.address().port}`;
+
 export async function openViewer(query, { width = W, height = H } = {}) {
   const browser = await puppeteer.launch({
     executablePath: process.env.CHROME ?? '/opt/google/chrome/chrome', headless: 'new',
@@ -29,17 +40,9 @@ export async function openViewer(query, { width = W, height = H } = {}) {
     defaultViewport: { width, height },
   });
   const page = await browser.newPage();
-  await page.setRequestInterception(true);
-  page.on('request', (req) => {
-    const url = new URL(req.url());
-    if (url.host !== 'dom.local') return req.abort();
-    const file = path.join(root, decodeURIComponent(url.pathname));
-    if (!file.startsWith(root) || !fs.existsSync(file) || fs.statSync(file).isDirectory()) return req.respond({ status: 404, body: 'not found' });
-    req.respond({ status: 200, contentType: types[path.extname(file)] ?? 'application/octet-stream', body: fs.readFileSync(file) });
-  });
   page.on('console', (m) => { if (['error', 'warning'].includes(m.type())) console.log('[console]', m.type(), m.text().slice(0, 300)); });
   page.on('pageerror', (e) => console.log('[pageerror]', e.message));
-  await page.goto(`http://dom.local/web/index.html?${query}`, { waitUntil: 'load', timeout: 60000 });
+  await page.goto(`${BAZA}/web/index.html?${query}`, { waitUntil: 'load', timeout: 60000 });
   await page.waitForFunction('window.__ready === true', { timeout: 120000 });
   return { browser, page };
 }
@@ -89,7 +92,12 @@ async function gpu(query) {
 }
 
 async function cameras(file, outDir, query) {
-  const spec = JSON.parse(fs.readFileSync(file, 'utf8'));
+  let spec = JSON.parse(fs.readFileSync(file, 'utf8'));
+  if (!Array.isArray(spec) && !spec.kamery) { // build/kamery.json z SfM (układ domu, oś Z w górę)
+    const only = process.env.TYLKO?.split(',');
+    spec = { osie: 'blender', kamery: Object.entries(spec).filter(([n]) => !only || only.includes(n)).map(([nazwa, c]) => ({ nazwa, pos: c.poz,
+      target: c.poz.map((v, i) => v + c.przod[i]), up: c.gora, fov_pionowy_deg: 2 * Math.atan(540 / c.f) * 180 / Math.PI, w: 1600, h: 900 })) };
+  }
   const list = Array.isArray(spec) ? spec : spec.kamery;
   const blender = !Array.isArray(spec) && spec.osie === 'blender';
   const conv = (v) => (blender ? [v[0], v[2], -v[1]] : v);
@@ -103,13 +111,13 @@ async function cameras(file, outDir, query) {
       await page.setViewport({ width, height });
       await frames(page, 3);
     }
-    await page.evaluate((pos, target, fov) => {
-      window.__view.setCamera(pos, target, fov);
+    await page.evaluate((pos, target, fov, up) => {
+      window.__view.setCamera(pos, target, fov, up);
       window.__view.resetExposure();
-    }, conv(c.pos), conv(c.target), c.fov_pionowy_deg ?? 65);
+    }, conv(c.pos), conv(c.target), c.fov_pionowy_deg ?? 65, conv(c.up ?? (blender ? [0, 0, 1] : [0, 1, 0])));
     await frames(page, 8);
-    const out = path.join(outDir, `${c.nazwa}.png`);
-    await page.screenshot({ path: out });
+    const out = path.join(outDir, `${c.nazwa}.jpg`);
+    await page.screenshot({ path: out, type: 'jpeg', quality: 92 });
     console.log('zapisano', out);
   }
   await browser.close();

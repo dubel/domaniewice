@@ -96,7 +96,7 @@ struct Tracer {
       lo = V3(std::fmin(lo.x, p.x), std::fmin(lo.y, p.y), std::fmin(lo.z, p.z));
       hi = V3(std::fmax(hi.x, p.x), std::fmax(hi.y, p.y), std::fmax(hi.z, p.z));
     }
-    eps = std::fmax(1e-4f, length(hi - lo) * 1.2e-5f);
+    eps = std::fmin(1.5e-3f, std::fmax(1e-4f, length(hi - lo) * 5e-5f));
     std::printf("  %zu triangles, %zu vertices, ray offset %.2f mm\n", tris.size(), pos.size(), eps * 1000);
     build();
   }

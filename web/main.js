@@ -205,11 +205,13 @@ addEventListener('keydown', (e) => {
   if (i >= 0 || '[]'.includes(e.key)) applyMode();
 });
 
-function setCamera(pos, target, fovDeg) {
+function setCamera(pos, target, fovDeg, up = [0, 1, 0]) {
   camera.position.set(...pos);
+  camera.up.set(...up);
   if (fovDeg) camera.fov = fovDeg;
   camera.updateProjectionMatrix();
   camera.lookAt(...target);
+  camera.up.set(0, 1, 0);
   walker.feet = null; // przy następnym zablokowaniu wskaźnika walker stanie na podłodze pod kamerą
 }
 const cam = params.get('cam')?.split(',').map(Number);
