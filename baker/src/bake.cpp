@@ -105,6 +105,68 @@ void dilate(std::vector<float>& img, std::vector<uint8_t>& valid, int W, int H, 
   }
 }
 
+// Charts are separated by gutters, so each connected island of covered texels is one chart.
+std::vector<uint32_t> labelCharts(const std::vector<Texel>& gbuf, int W, int H) {
+  std::vector<uint32_t> label(gbuf.size(), 0);
+  std::vector<size_t> stack;
+  uint32_t count = 0;
+  for (size_t start = 0; start < gbuf.size(); ++start) {
+    if (gbuf[start].quality < 0 || label[start]) continue;
+    label[start] = ++count;
+    stack.push_back(start);
+    while (!stack.empty()) {
+      const size_t i = stack.back();
+      stack.pop_back();
+      const int x = int(i % W), y = int(i / W);
+      for (int ny = std::max(0, y - 1); ny <= std::min(H - 1, y + 1); ++ny)
+        for (int nx = std::max(0, x - 1); nx <= std::min(W - 1, x + 1); ++nx) {
+          const size_t j = size_t(ny) * W + nx;
+          if (gbuf[j].quality < 0 || label[j]) continue;
+          label[j] = count;
+          stack.push_back(j);
+        }
+    }
+  }
+  return label;
+}
+
+// Buried texels take light only from their own chart; a fully buried chart stays black. Plain dilation would
+// flood them from whichever chart happens to lie next to them in the atlas and light up cracks between boards.
+void fillBuried(std::vector<float>& rgb, std::vector<float>& dir, std::vector<uint8_t>& valid,
+                const std::vector<Texel>& gbuf, int W, int H) {
+  const std::vector<uint32_t> label = labelCharts(gbuf, W, H);
+  std::vector<size_t> open, rest, filled;
+  for (size_t i = 0; i < gbuf.size(); ++i)
+    if (gbuf[i].quality >= 0 && !valid[i]) open.push_back(i);
+  for (; !open.empty(); open.swap(rest)) {
+    rest.clear();
+    filled.clear();
+    for (size_t i : open) {
+      const int x = int(i % W), y = int(i / W);
+      float c[3] = {0, 0, 0}, d[4] = {0, 0, 0, 0};
+      int n = 0;
+      for (int ny = std::max(0, y - 1); ny <= std::min(H - 1, y + 1); ++ny)
+        for (int nx = std::max(0, x - 1); nx <= std::min(W - 1, x + 1); ++nx) {
+          const size_t j = size_t(ny) * W + nx;
+          if (!valid[j] || label[j] != label[i]) continue;
+          for (int k = 0; k < 3; ++k) c[k] += rgb[j * 3 + k];
+          for (int k = 0; k < 4; ++k) d[k] += dir[j * 4 + k];
+          ++n;
+        }
+      if (!n) {
+        rest.push_back(i);
+        continue;
+      }
+      for (int k = 0; k < 3; ++k) rgb[i * 3 + k] = c[k] / n;
+      for (int k = 0; k < 4; ++k) dir[i * 4 + k] = d[k] / n;
+      filled.push_back(i);
+    }
+    for (size_t i : filled) valid[i] = 1;
+    if (filled.empty()) break;
+  }
+  for (size_t i : open) valid[i] = 1;  // black, and closed to dilation
+}
+
 void denoise(std::vector<float>& rgb, int W, int H) {
   oidn::DeviceRef dev = oidn::newDevice(oidn::DeviceType::CPU);
   dev.commit();
@@ -220,7 +282,7 @@ BakeResult bakeLightmap(const Scene& scene, const Lighting& light, const BakeOpt
             weightSum += lum(e);
           }
         }
-        // A texel that mostly sees back faces is buried in geometry; let dilation overwrite it.
+        // A texel that mostly sees back faces is buried in geometry; fillBuried overwrites it.
         if (backfaces > opt.spp / 4) {
           ++leaky;
           state[i] = 2;
@@ -252,6 +314,8 @@ BakeResult bakeLightmap(const Scene& scene, const Lighting& light, const BakeOpt
   double traceS = seconds(t0);
   std::printf("  trace %.1f s on %d threads, %zu texels dropped as buried, %zu two-sided texels flipped\n", traceS,
               threads, size_t(leaky), size_t(flipped));
+
+  fillBuried(rgb, dir, valid, gbuf, W, H);
 
   // Dilate before denoising so the filter does not pull black gutters into chart borders,
   // then reset the gutters and dilate again from the denoised texels.

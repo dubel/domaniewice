@@ -19,6 +19,9 @@ Plik do wznowienia pracy po utracie kontekstu. Potok: docs/POTOK.md, założenia
 - Pełna jakość: `npm run bake` (w tle, ok. 37 min; same sondy: `SONDY=1 narzedzia/warianty.sh`, 5 s na wariant), potem `npm run paczka`. Spacer domyślnie czyta `build/bake/paczka`.
 
 ## Wnioski
+- Jasne kropki w szczelinach desek to nie dziury w geometrii: przy MSAA UV lightmapy wychodzi poza płat. `centroid` na `vLightMapUv` (`web/probes.js`) usuwa je bez nowego bake'u.
+- Zasłonięte teksele baker wypełnia tylko z własnego płata (`fillBuried`); zwykła dylatacja brała kolor sąsiada z atlasu i rysowała jasne łaty.
+- Jednostronna blacha blisko ściany (łopata) daje na ścianie czarne i jasne łaty, bo ściana widzi jej tył. Cienkie przedmioty przy ścianach muszą mieć obie strony.
 - `PointerLockControls` wysyła `lock` i `unlock` przed zmianą `isLocked`: stan czytać dopiero po zdarzeniu (`walk.js: onchange`).
 - Czas GPU mierzyć tylko na paczce: ten sam widok z surowego bake'u ma ok. 4 ms więcej.
 - Łuszcząca się farba z samego szumu wygląda jak kamuflaż; maska ze zdjęcia (`wood_peeling_paint_weathered`) od razu jest wiarygodna.

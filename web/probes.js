@@ -53,6 +53,11 @@ const DIFFUSE_IBL = 'iblIrradiance += getIBLIrradiance( geometryNormal );';
 const SPECULAR_IBL = 'radiance += iblRadiance;';
 
 // probes: result of probeGrid for materials without a lightmap (null for lightmapped ones);
+// With MSAA a pixel centre can lie outside the triangle it shades. On slivers seen edge-on, such as the sides of
+// boards, the lightmap UV was then extrapolated into a neighbouring chart and drew bright dots; centroid keeps it inside.
+for (const chunk of ['uv_pars_vertex', 'uv_pars_fragment'])
+  THREE.ShaderChunk[chunk] = THREE.ShaderChunk[chunk].replace('varying vec2 vLightMapUv;', 'centroid varying vec2 vLightMapUv;');
+
 // lightMapDir: the baker's lightmap-dir.png texture (UV1), rescales lightmap irradiance for the
 // normal-mapped normal: E * halfLambert(n, dir) / halfLambert(baked normal, dir).
 // mirror: { texture, matrix } of a three.js Reflector lying on this surface (wet floors): smooth parts
