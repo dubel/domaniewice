@@ -92,8 +92,8 @@ def zdjeciowe():
         'papa': ('bitumen', L(37, 37, 39), 0.9, 1.3, 1.0, 0.0, 1024),
         'przyb': ('moss_wood', L(90, 108, 58), 0.15, 1.0, 1.0, 0.1, 1024),
         'deski_obora': ('weathered_planks', L(150, 146, 136), 0.85, 0.8, 1.0, 0.05, 1024),
-        'sien': ('blue_painted_planks', L(142, 170, 156), 0.5, 0.7, 1.0, 0.0, 1024),
-        'sien_ciemne': ('blue_painted_planks', L(72, 100, 92), 0.5, 0.8, 1.0, 0.0, 1024),
+        'sien': ('blue_painted_planks', L(122, 146, 134), 0.85, 0.9, 1.0, 0.0, 1024),
+        'sien_ciemne': ('blue_painted_planks', L(72, 94, 86), 0.85, 0.9, 1.0, 0.0, 1024),
         'cegla': ('brick_4', L(112, 52, 42), 0.25, 1.05, 1.0, 0.0, 1024),
         'kamien': ('stone_wall', L(140, 136, 128), 0.6, 1.1, 1.0, 0.0, 1024),
         'trawa': ('sparse_grass', L(70, 125, 40), 0.0, 1.0, 1.0, 0.0, 1024),
@@ -210,7 +210,7 @@ def firanka():
     rhomb = (np.abs(np.abs(u) + np.abs(v) - 0.33) < 0.03).astype(np.float32)
     flower = ((u * u + v * v) < 0.012).astype(np.float32) * 0.9
     petals = (np.abs(np.sqrt(u * u + v * v) - 0.17) < 0.04).astype(np.float32) * (np.cos(np.arctan2(v, u) * 6) > 0.2)
-    dense = np.clip(.45 + .6 * mesh + rhomb + flower + petals * 0.9, 0, 1)
+    dense = np.clip(.72 + .3 * mesh + .22 * rhomb + .22 * flower + .2 * petals, 0, 1)
     dense = cv2.GaussianBlur(dense, (0, 0), 0.7)
     col = np.ones((S, S, 3), np.float32) * np.array(s2l(np.array([228, 226, 214]) / 255), np.float32)
     save('firanka', col, None, None, alpha=dense * 0.95); print('firanka')
@@ -257,7 +257,7 @@ def pojedyncze():
     """Jednorodne powierzchnie wycięte z pojedynczych desek/cegieł (bez fug), kafelkowane lustrzanie."""
     L = lambda *s: s2l(np.array(s) / 255)
     zad = {  # nazwa: (źródło, wycinek r0,r1,c0,c1 @2048, kolor, desat, kontrast)
-        'turkus': ('blue_painted_planks', (250, 560, 0, 2048), L(58, 104, 98), .25, 1.25), 'drabina': ('weathered_brown_planks', (250, 380, 0, 2048), L(112, 101, 90), .8, .7),
+        'turkus': ('blue_painted_planks', (250, 560, 0, 2048), L(76, 104, 102), .75, 1.25), 'drabina': ('weathered_brown_planks', (250, 380, 0, 2048), L(112, 101, 90), .8, .7),
         'wapno': ('weathered_brown_planks', (250, 560, 0, 2048), L(176, 172, 160), .9, .9), 'cegla_pojed': ('brick_4', None, L(92, 52, 45), .3, 1.2), 'pnacza': ('weathered_brown_planks', (720, 850, 0, 2048), L(98, 91, 95), .85, 1.3), 'drewno_jasne': ('weathered_planks', None, L(150, 118, 84), .4, .7)}
     for n, (src, w, kol, ds, ct) in zad.items():
         if NAMES and n not in NAMES: continue
@@ -321,7 +321,7 @@ def roslinne():
             dx, dy = np.cos(np.radians(an)), -np.sin(np.radians(an)); t = g.uniform(.75, 1.15); q = np.zeros((S, S), np.float32); cv2.ellipse(q, (x, y), (r, int(r * .48)), -an, 0, 360, 1, -1, cv2.LINE_AA); cv2.line(m, (128, 255), (x - int(dx * r * .8), y - int(dy * r * .8)), 1, 5, cv2.LINE_AA); m = np.maximum(m, q); v = np.where(q > .5, t, v); cv2.line(v, (x - int(dx * r), y - int(dy * r)), (x + int(dx * r), y + int(dy * r)), t * 1.3, 2)
         save('kielek', L(108, 132, 58) * v[..., None], alpha=m)
     if not NAMES or 'zdzblo' in NAMES:
-        u = np.linspace(0, 1, 256)[None, :, None]; v = np.linspace(1, 0, 64)[:, None, None]; c = L(66, 104, 34) * (1 - np.clip(u * 2, 0, 1)) + L(112, 140, 58) * np.clip(u * 2, 0, 1); c = np.where(u > .5, c * (1 - (u - .5) * 2) + L(186, 164, 104) * (u - .5) * 2, c); save('zdzblo', c * (.35 + .75 * v))
+        u = np.linspace(0, 1, 256)[None, :, None]; v = np.linspace(1, 0, 64)[:, None, None]; c = L(58, 112, 36) * (1 - np.clip(u * 2, 0, 1)) + L(104, 142, 58) * np.clip(u * 2, 0, 1); c = np.where(u > .5, c * (1 - (u - .5) * 2) + L(186, 164, 104) * (u - .5) * 2, c); save('zdzblo', c * (.35 + .75 * v))
     if not NAMES or 'siatka' in NAMES:
         S = 512; yy, xx = np.mgrid[0:S, 0:S].astype(np.float32); p = S / 12; d = np.minimum(np.abs(((xx + yy) / p) % 1 - .5), np.abs(((xx - yy) / p) % 1 - .5)) * p; save('siatka', np.ones((S, S, 3), np.float32) * L(96, 88, 80), alpha=np.clip(1.6 - d, 0, 1))
     if not NAMES or 'las' in NAMES:
@@ -330,7 +330,7 @@ def roslinne():
             col = np.zeros((H, W_, 3), np.float32); al = np.zeros((H, W_), np.float32)
             for d in range(5):
                 for _ in range(46):
-                    x = g.uniform(0, W_); h = H * g.uniform(.35, .92) * (1 - .10 * d) * (.75 if d > 2 else 1); w = h * g.uniform(.16, .34); igl = g.random() < (.55 if wr else .25); t = g.uniform(.55, 1.15) * (.75 + .1 * d); k = L(74, 92, 60) if igl else [L(122, 142, 84), L(128, 118, 96), L(142, 152, 104)][g.integers(3)]
+                    x = g.uniform(0, W_); ob = np.sin(x * 2 * np.pi / W_ * 3 + 1.3 + wr) + .6 * np.sin(x * 2 * np.pi / W_ * 7 + 4 * wr) + .3 * np.sin(x * 2 * np.pi / W_ * 19); h = H * g.uniform(.35, .92) * np.clip(.62 + .55 * ob, .16, 1) * (1 - .10 * d) * (.75 if d > 2 else 1); w = h * g.uniform(.16, .34); igl = g.random() < (.55 if wr else .25); t = g.uniform(.55, 1.15) * (.75 + .1 * d); k = L(74, 92, 60) if igl else [L(122, 142, 84), L(128, 118, 96), L(142, 152, 104)][g.integers(3)]
                     for q in range(90 if igl else 150):
                         f = g.random() ** .8; ww = w * ((1 - f) ** .8 * .9 + .05) if igl else w * np.sin(np.pi * np.clip(f * .85 + .18, 0, 1)) ** .7; cx = x + g.normal(0, .42) * ww; cy = H - 1 - (h * (.12 + .88 * f)); r = max(2, int(w * g.uniform(.05, .16))); c = (k * t * g.uniform(.7, 1.25) * (.75 + .4 * f)).tolist()
                         for dx in (-W_, 0, W_): cv2.circle(col, (int(cx + dx), int(cy)), r, c, -1); cv2.circle(al, (int(cx + dx), int(cy)), r, 1, -1)

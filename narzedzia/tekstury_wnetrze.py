@@ -89,6 +89,12 @@ def plamy():
     c = (np.clip(im, 0, 1) ** (1 / 2.2) * 255).astype(np.uint8)[..., ::-1]; cv2.imwrite(os.path.join(os.path.dirname(os.path.dirname(os.path.abspath(__file__))), 'build', 'tekstury', 'plamy_kolor.png'), np.dstack([c, (np.clip(a, 0, 1) * 190).astype(np.uint8)]))
 
 
+def pustak():
+    """Nieotynkowany mur sąsiada: bloczki 50 × 25 cm, kafel 1 m."""
+    S = 512; f = fbm(S, S, 6, 10, 21); q = fbm(S, S, 4, 40, 22); yy, xx = np.mgrid[0:S, 0:S].astype(np.float32) / S; w = np.floor(yy * 4); u = (xx * 2 + .5 * (w % 2)) % 1; v = (yy * 4) % 1; k = np.floor((xx * 2 + .5 * (w % 2)) % 2) + 2 * w
+    im = L(176, 176, 172) * (.80 + .22 * np.modf(np.sin(k * 12.9898) * 43758.5)[0] ** 2 + .35 * (f - .5) + .25 * (q - .5))[..., None]; im = mix(im, L(120, 116, 108), (np.minimum(np.minimum(u, 1 - u) * .5, np.minimum(v, 1 - v) * .25) < .007).astype(np.float32)); save('pustak', im, normal_from_height(f * 2, 1), np.full((S, S), .95))
+
+
 def cerata():
     S = 1024; f = fbm(S, S, 6, 10, 4); q = fbm(S, S, 5, 24, 8); im = mix(L(206, 204, 192), L(140, 140, 126), np.clip((q - .5) * 3, 0, 1) * .5) * (.8 + .35 * f)[..., None]; save('cerata', im, normal_from_height(f * 3, 1), np.full((S, S), .35))
 
@@ -110,5 +116,5 @@ def panterka():
     m = np.clip((e - d) / 9 - .8, 0, 1); m = cv2.resize(m, (S, S)); im = mix(L(172, 162, 140), L(66, 54, 46), m) * (.75 + .3 * g.random((S, S)).astype(np.float32))[..., None]; save('panterka', im, normal_from_height(g.random((S, S)).astype(np.float32), 1), np.full((S, S), .95))
 
 
-for f in (chodnik, narzuta, pasy_zielone, mata, orzech, jodelka, plamy, cerata, kafle, szklo_fakt, panterka):
+for f in (pustak, chodnik, narzuta, pasy_zielone, mata, orzech, jodelka, plamy, cerata, kafle, szklo_fakt, panterka):
     if not ARG or f.__name__ in ARG: f()

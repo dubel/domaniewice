@@ -13,7 +13,7 @@ from lib import ROOT, nrm, rot, szum2
 MATERIALY = {
     'grunt': ('grunt', 1, None, .95, 0, ''), 'pole': ('pole', 9.0, None, .95, 0, ''), 'kora': ('kora', 1.3, None, .95, 0, ''), 'galezie': (None, 1, (.050, .043, .037), .9, 0, ''),
     'liscie': ('lisc', 1, None, .7, 0, 'alfa'), 'zdzbla': ('zdzblo', 1, None, .75, 0, 'dwie'), 'kielki': ('kielek', 1, None, .7, 0, 'alfa'), 'siatka': ('siatka', 1, None, .6, 0, 'alfa'), 'slup_beton': ('beton', 1.1, None, .95, 0, ''), 'gruz_beton': ('gruz_beton', .9, None, .95, 0, ''), 'slupek': ('slupek', .9, None, .95, 0, ''),
-    'tynk': (None, 1, (.36, .33, .29), .95, 0, ''), 'tynk_bialy': (None, 1, (.56, .56, .54), .95, 0, ''), 'pustak': (None, 1, (.40, .40, .39), .95, 0, ''), 'dach_ciemny': (None, 1, (.05, .05, .055), .9, 0, ''),
+    'tynk': (None, 1, (.36, .33, .29), .95, 0, ''), 'tynk_bialy': (None, 1, (.56, .56, .54), .95, 0, ''), 'pustak': ('pustak', 1, None, .95, 0, ''), 'dach_ciemny': (None, 1, (.05, .05, .055), .9, 0, ''),
     'braz': (None, 1, (.065, .032, .028), .7, 0, ''), 'okno_ciemne': (None, 1, (.03, .035, .04), .15, 0, ''), 'blacha': (None, 1, (.42, .43, .43), .5, .6, ''), 'plastik': (None, 1, (.62, .62, .60), .4, 0, ''), 'las': ('las', 1, None, 1, 0, 'alfa'),
 }
 
@@ -58,8 +58,8 @@ def rosnace(Z):
         for G, m in zip(P, (kora, 'galezie', 'liscie')):
             if G.n: V, N, UV, F = np.concatenate(G.V), np.concatenate(G.N), np.concatenate(G.UV), np.concatenate(G.F); Z._put(m, V, N, UV, F)
     gz = lambda x, y: float(B.grunt(x, y)); D = drzewa.drzewo
-    dod(D('lipa', 5, (-2.55, 7.10, gz(-2.55, 7.1)), r=.46, h=19, lean=(-.02, .03), blizniak=(.44, .16, .055, .02, .96), min_z=2.6, podstawa=.9))       # A: podwójny
-    dod(D('lipa', 8, (-5.20, 6.62, gz(-5.2, 6.6)), r=.36, h=17, lean=(0, .01), min_z=3.2, podstawa=.75)); dod(D('lipa', 12, (-6.45, 8.85, gz(-6.45, 8.85)), r=.36, h=15, lean=(-.20, .0), min_z=3, gest=.8, podstawa=.6))
+    dod(D('lipa', 5, (-2.25, 7.02, gz(-2.25, 7.0)), r=.44, h=19, lean=(.05, .02), blizniak=(-.40, .22, -.05, .03, .84), min_z=2.6, podstawa=1.2))       # A: podwójny
+    dod(D('lipa', 8, (-5.20, 6.62, gz(-5.2, 6.6)), r=.36, h=17, lean=(.16, .01), min_z=3.2, podstawa=.75)); dod(D('lipa', 12, (-6.45, 8.85, gz(-6.45, 8.85)), r=.36, h=15, lean=(-.20, .0), min_z=3, gest=.8, podstawa=.6))
     dod(D('lipa', 21, (18.4, 1.58, gz(18.4, 1.58)), r=.52, h=18, lean=(.01, 0), min_z=3.4, gest=.85)); dod(D('lipa', 33, (18.8, 9.3, gz(18.8, 9.3)), r=.44, h=14, min_z=2.8, gest=.7)); dod(D('jablon', 3, (5.6, -6.4, gz(5.6, -6.4)), skala=1.25, gest=1.2)); dod(D('jablon', 9, (12.5, -6.0, gz(12.5, -6))))
     g = np.random.default_rng(4)
     for _ in range(9): x, y = g.uniform(20, 34), g.uniform(-9, -4); dod(D('krzak', int(g.integers(99)), (x, y, gz(x, y)), skala=g.uniform(1.4, 2.4), gest=.7))
@@ -128,7 +128,7 @@ def budynki(Z):
 def horyzont(Z):
     """Pierścień drzew na horyzoncie: karty z alfą, tekstura 'las' (4 warianty w pionie)."""
     n = 120; a = np.linspace(0, 2 * np.pi, n + 1); g = np.random.default_rng(2)
-    for r, h, w in ((150, 13, 0), (210, 17, 1)):
+    for r, h, w in ((150, 9.5, 0), (210, 13, 1)):
         P = np.stack([np.stack([r * np.sin(a), r * np.cos(a), np.full(n + 1, z)], -1) for z in (-1.0 + np.clip(np.cos(a), 0, 1) * 1.6 if 0 else np.full(1, 0.0),)] if 0 else [np.stack([r * np.sin(a), r * np.cos(a), (-.6 + np.clip(np.cos(a), 0, 1) * r * .011)], -1), np.stack([r * np.sin(a), r * np.cos(a), (-.6 + np.clip(np.cos(a), 0, 1) * r * .011) + h], -1)])
         u = a / (2 * np.pi) * round(2 * np.pi * r / (h * 8)); Z.siatka('las', P, uvs=np.stack([np.stack([u, np.full(n + 1, .5 * w + .005)], -1), np.stack([u, np.full(n + 1, .5 * w + .495)], -1)]), na=None)
 

@@ -232,12 +232,12 @@ def przybudowka(Z):
 
 def drabina(Z):
     """Drabina oparta o szczyt; położenie ze szczebli zmierzonych na kadrach szczyt, drzwi i naroznik (zgodność do 17 mm)."""
-    A0, A1 = np.array([2.18, -.06, 1.92]), np.array([2.09, -.93, -.30]); B0, B1 = np.array([2.60, -.06, 1.92]), np.array([2.66, -.93, -.30])
+    A0, A1 = np.array([2.20, -.24, 1.45]), np.array([2.09, -.93, -.30]); B0, B1 = np.array([2.61, -.24, 1.45]), np.array([2.66, -.93, -.30])
     for p, q in ((A0, A1), (B0, B1)):
         n = q - p; n = n / np.linalg.norm(n); s = np.cross(n, (1, 0, 0)); s /= np.linalg.norm(s); w = np.array([1.0, 0, 0]) * .024; d = s * .042
         for a, b in ((-w - d, w - d), (w - d, w + d), (w + d, -w + d), (-w + d, -w - d)): P = np.array([p + a, p + b, q + b, q + a]); Z.faces('drabina', [P], uvs=[np.array([(0, 0), (0, .05), (1.5, .05), (1.5, 0)])])
         Z.faces('drabina', [np.array([p - w - d, p + w - d, p + w + d, p - w + d])[::-1]])
-    for t in (.08, .205, .33, .455, .58, .705, .83): a, b = A0 + (A1 - A0) * t, B0 + (B1 - B0) * t; Z.box('drabina', (a[0] - .05, a[1] - .075, a[2] - .03), (b[0] + .05, a[1] - .045, a[2] + .03), uv='drewno', faza=.004)
+    for t in (.15, .31, .47, .63, .79): a, b = A0 + (A1 - A0) * t, B0 + (B1 - B0) * t; Z.box('drabina', (a[0] - .05, a[1] - .075, a[2] - .03), (b[0] + .05, a[1] - .045, a[2] + .03), uv='drewno', faza=.004)
 
 
 def firanki(Z):

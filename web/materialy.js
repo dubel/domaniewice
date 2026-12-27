@@ -15,7 +15,7 @@ const DETAL = {
   orto_szczyt: ['drewno', 'poludnie', 1.1, 0.28, 0.95, 0.7],
   orto_tyl: ['drewno', 'zachod', 1.1, 0.28, 0.8, 0.6],
   orto_dach_tyl: ['ziemia', 'poziom', 0.9, 0.9, 0.8, 0.6],
-  grunt: ['ziemia', 'poziom', 1.1, 1.1, 1.0, 0.8],
+  grunt: ['ziemia', 'poziom', 1.1, 1.1, 0.45, 0.35],
 };
 
 export async function wczytajDetale(renderer, base = '../build/tekstury') {
