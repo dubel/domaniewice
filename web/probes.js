@@ -165,9 +165,9 @@ export function useBakedIndirect(material, { probes = null, lightMapDir = null, 
           vec3 o = vec3(0.5 * (ogienLo.xy + ogienHi.xy), ogienHi.z), d = o - vBoxPos;
           float r2 = dot(d, d), blask = 0.0;
           if (all(greaterThan(vBoxPos, ogienLo - 0.012)) && all(lessThan(vBoxPos, ogienHi + 0.012))) blask = 9.0 * (1.15 - (vBoxPos.y - ogienLo.y) / (ogienHi.y - ogienLo.y));
-          else if (vBoxPos.x > 0.15 && vBoxPos.x < 4.45 && vBoxPos.y < 2.45 && vBoxPos.z < -0.15) { // tylko kuchnia: ściany zatrzymują
+          else if (vBoxPos.x > 0.15 && vBoxPos.x < 4.45 && vBoxPos.y < 2.45 && abs(vBoxPos.z + 1.565) < 1.415) { // tylko kuchnia: ściany zatrzymują
             vec3 l = d / sqrt(r2);
-            blask = max(-l.z, 0.0) * (0.12 + 0.88 * max(dot(inverseTransformDirection(normal, viewMatrix), l), 0.0)) / (r2 + 0.02); // 0,12: odbicia od podłogi i ścian
+            blask = max(-l.z, 0.0) * max(dot(inverseTransformDirection(normal, viewMatrix), l), 0.0) / (r2 + 0.02) + 0.03; // 0,03: światło odbite w izbie (strumień otworu, 45 m² ścian, albedo 0,3)
           }
           irradiance += ogienKolor * blask;
         }` : ''}

@@ -1,5 +1,5 @@
 // Sprawdza dźwięki otoczenia w headless Chrome: start po kliknięciu, głośność na dworze, w kuchni i po wyciszeniu (M),
-// odgłos kroku na każdym podłożu trasy, plan pociągu, psa i kota oraz kołysanie kamery.
+// ogień w piecu, odgłos kroku na każdym podłożu trasy, plan pociągu, psa i kota oraz kołysanie kamery.
 // Użycie: node narzedzia/dzwiek_test.mjs ["bake=../build/bake/paczka"]. Kod wyjścia 1, gdy coś nie działa.
 import { openViewer } from './shot.mjs';
 
@@ -74,6 +74,13 @@ const lodowka = await page.evaluate(async () => { // otwarcie od razu, domknięc
   return { dzwieki: d.dziennik.slice(n).filter((x) => /lodowka/.test(x)).join(), szczyt: +szczyt.toFixed(3) };
 });
 const lodowkaOk = lodowka.dzwieki === 'lodowka_otw,lodowka_zam' && lodowka.szczyt < 1;
+// Ogień: przed piecem głośniej niż przy zimnym, po zgaszeniu znów cicho
+const przyPiecu = [[3.0, 1.6, -1.6], [3.48, 0.57, -2.1]], rozpal = () => page.evaluate(() => { const v = window.__view; v.przelaczSkrzydlo(v.ogien.skrzydlo); return new Promise((r) => setTimeout(r, 4500)); });
+const ogien = { zimny: await poziom(przyPiecu) };
+await rozpal(); ogien.pali = await poziom(przyPiecu);
+await rozpal(); ogien.zgaszony = await poziom(przyPiecu);
+const ogienOk = ogien.pali.dB > ogien.zimny.dB + 3 && ogien.pali.szczyt < 1 && ogien.zgaszony.dB < ogien.pali.dB - 3;
+console.log(ogien, ogienOk);
 console.log(lodowka, lodowkaOk);
 console.log(okna, oknaOk);
 console.table(kroki);
@@ -82,7 +89,7 @@ await page.keyboard.press('m');
 const cisza = await poziom();
 await browser.close();
 console.log({ menuZnika, przed, dwor, kuchnia, cisza });
-const ok = menuZnika && oknaOk && lodowkaOk && !przed && dwor.dB > -60 && dwor.szczyt < 1 && kuchnia.dB < dwor.dB - 3 && cisza.dB < -70
+const ok = menuZnika && oknaOk && lodowkaOk && ogienOk && !przed && dwor.dB > -60 && dwor.szczyt < 1 && kuchnia.dB < dwor.dB - 3 && cisza.dB < -70
   && kroki.every((k) => k.ok && k.pion_mm > 3 && k.pion_mm < 30) && ['pies', 'kot', 'pociag'].every((n) => plan.zagrane.includes(n)) && plan.za_s.pociag >= 899;
 console.log(ok ? 'OK' : 'ŹLE');
 process.exit(ok ? 0 : 1);
