@@ -212,6 +212,51 @@ struct Tracer {
     return h;
   }
 
+  static bool inside(const Portal& q, const V3& p) {
+    return p.x > q.lo.x && p.y > q.lo.y && p.z > q.lo.z && p.x < q.hi.x && p.y < q.hi.y && p.z < q.hi.z;
+  }
+
+  // Direction from p over the hemisphere of n. `w` corrects for sampling other than cosine (1 = plain
+  // cosine sampling); 0 means the sample carries nothing. In rooms with portals: a 50/50 mixture.
+  V3 sampleDir(const V3& p, const V3& n, const V3& ng, Rng& rng, float& w) const {
+    const Portal* use[8];
+    int count = 0;
+    for (const Portal& q : light.portals)
+      if (count < 8 && inside(q, p)) use[count++] = &q;
+    w = 1;
+    if (!count) {
+      V3 d = cosineSample(n, rng);
+      return dot(d, ng) <= 0 ? d - ng * (2 * dot(d, ng)) : d;
+    }
+    V3 d;
+    if (rng.uniform() < 0.5f) {
+      d = cosineSample(n, rng);
+    } else {
+      const Portal& q = *use[std::min(int(rng.uniform() * count), count - 1)];
+      float a = rng.uniform(), b = rng.uniform();
+      d = normalize(q.o + q.u * a + q.v * b - p);
+    }
+    float c = dot(n, d);
+    if (c <= 0 || dot(ng, d) <= 0) {
+      w = 0;
+      return d;
+    }
+    float pdf = 0;
+    for (int i = 0; i < count; ++i) {
+      const Portal& q = *use[i];
+      V3 m = cross(q.u, q.v);  // length = area
+      float dn = dot(m, d);
+      if (std::fabs(dn) < 1e-9f) continue;
+      float t = dot(m, q.o - p) / dn;
+      if (t <= 0) continue;
+      V3 r = p + d * t - q.o;
+      float a = dot(r, q.u) / dot(q.u, q.u), b = dot(r, q.v) / dot(q.v, q.v);
+      if (a >= 0 && a <= 1 && b >= 0 && b <= 1) pdf += t * t / std::fabs(dn);
+    }
+    w = (c / kPi) / (0.5f * c / kPi + 0.5f * pdf / float(count));
+    return d;
+  }
+
   // Diffuse albedo at a hit: base color x (1 - metallic), linear.
   V3 albedo(const Tri& t, float u, float v) const {
     const Material& m = scene.mats[t.mat];
@@ -266,9 +311,15 @@ struct Tracer {
         if (rng.uniform() > q) break;
         T *= 1.0f / q;
       }
-      d = cosineSample(h.n, rng);
-      if (dot(d, h.ng) <= 0) d = d - h.ng * (2 * dot(d, h.ng));
+      if (m.translucent > 0 && rng.uniform() < m.translucent) {  // continue on the far side
+        h.n = -h.n;
+        h.ng = -h.ng;
+      }
       o = h.p + h.ng * eps;
+      float w;
+      d = sampleDir(o, h.n, h.ng, rng, w);
+      if (w <= 0) break;
+      T *= w;
     }
     return L;
   }

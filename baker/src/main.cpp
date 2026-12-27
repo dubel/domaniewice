@@ -43,6 +43,8 @@ static void printUsage() {
       "  --vertex-spp N     paths per vertex (default 128)\n"
       "  --density M=F,...  lightmap texel density factor per material (default 1)\n"
       "  --probe-box X,Y,Z X,Y,Z  limit the probe grid to this box\n"
+      "  --portal O U V LO HI  five X,Y,Z triples: opening O + a*U + b*V lighting the room box LO..HI (repeatable)\n"
+      "  --translucent A,B  thin materials passing half of the diffuse light through\n"
       "  --keep-blend       trace BLEND materials as opaque (default: as alpha-tested at 0.5)\n"
       "  --scale S          multiply positions (e.g. 0.01 for a scene modelled in centimetres)\n");
 }
@@ -80,7 +82,7 @@ int main(int argc, char** argv) {
   BakeOptions opt;
   Lighting light;
   float sunAz = 30, sunEl = 58;
-  std::vector<std::string> dropNames, noBakeNames, probeNames, vertexNames, densitySpecs;
+  std::vector<std::string> dropNames, noBakeNames, probeNames, vertexNames, translucentNames, densitySpecs;
   bool keepBlend = false;
   float scale = 1;
   for (int i = 3; i < argc; ++i) {
@@ -118,6 +120,12 @@ int main(int argc, char** argv) {
     else if (a == "--probe-box") {
       opt.probeBoxSet = true;
       ok = parseV3(next(), opt.probeLo) && parseV3(next(), opt.probeHi);
+    }
+    else if (a == "--translucent") translucentNames = splitNames(next());
+    else if (a == "--portal") {
+      Portal q;
+      ok = parseV3(next(), q.o) && parseV3(next(), q.u) && parseV3(next(), q.v) && parseV3(next(), q.lo) && parseV3(next(), q.hi);
+      light.portals.push_back(q);
     }
     else if (a == "--keep-blend") keepBlend = true;
     else if (a == "--scale") scale = std::atof(next());
@@ -167,6 +175,8 @@ int main(int argc, char** argv) {
     }
     ++i;
   }
+  for (auto& m : scene.mats)
+    if (std::find(translucentNames.begin(), translucentNames.end(), m.name) != translucentNames.end()) m.translucent = 0.5f;
   if (!keepBlend)
     for (auto& m : scene.mats)
       if (m.blend) {  // alpha-blended walls and foliage: cut out at 0.5 for light and shadows

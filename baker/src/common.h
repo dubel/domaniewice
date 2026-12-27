@@ -53,6 +53,7 @@ struct Material {
   float normalScale = 1;
   float alphaCutoff = 0.5f;
   bool masked = false, blend = false, doubleSided = false;
+  float translucent = 0;    // share of diffuse light leaving through the far side (curtains, thin cloth)
 };
 
 // One glTF triangle primitive, already in world space. uv1 is filled by the unwrap.
@@ -74,6 +75,12 @@ struct Scene {
   int lightmapWidth = 0, lightmapHeight = 0;  // set by the unwrap
 };
 
+// A window or doorway through which a room gets its light. Points inside the room box [lo, hi] send half
+// of their samples through its portals (combined with cosine sampling by the balance heuristic).
+struct Portal {
+  V3 o, u, v, lo, hi;  // rectangle o + a*u + b*v, a and b in 0..1
+};
+
 // Lighting setup shared by the tracer and the viewer (written to bake.json).
 struct Lighting {
   V3 sunDir = normalize(V3(0.3f, 0.85f, 0.45f));  // towards the sun
@@ -83,6 +90,7 @@ struct Lighting {
   V3 skyZenith{0.22f, 0.34f, 0.62f};  // radiance
   V3 skyHorizon{0.55f, 0.55f, 0.52f};
   V3 ground{0.12f, 0.11f, 0.10f};
+  std::vector<Portal> portals;
 };
 
 struct BakeOptions {

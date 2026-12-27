@@ -7,6 +7,8 @@ import { UnrealBloomPass } from 'three/addons/postprocessing/UnrealBloomPass.js'
 
 const LUM_SIZE = 256; // luminance target; its last mip (level 8) is the average
 const MARCH_STEPS = 32;
+// Udział średniej logarytmicznej w pomiarze: jasne okno w ciemnej izbie ma się przepalić jak w nagraniu.
+const METER_LOG = '0.65';
 const quadVertex = /* glsl */ `varying vec2 vUv; void main() { vUv = uv; gl_Position = vec4(position.xy, 0.0, 1.0); }`;
 
 function halfFloatTarget(w, h, options = {}) {
@@ -158,7 +160,7 @@ export class HdrPipeline {
           // magnitude (Sponza's arcades); weighting it towards the arithmetic mean meters like a
           // camera's matrix mode and keeps sunlit stone from clipping.
           vec2 m = textureLod(lum, vec2(0.5), ${Math.log2(LUM_SIZE).toFixed(1)}).rg;
-          float current = exp(0.25 * m.r + 0.75 * log(max(m.g, 1e-4)));
+          float current = exp(${METER_LOG} * m.r + (1.0 - ${METER_LOG}) * log(max(m.g, 1e-4)));
           float before = texture2D(previous, vec2(0.5)).r;
           gl_FragColor = vec4(mix(before, current, blend), 0.0, 0.0, 1.0);
         }`,

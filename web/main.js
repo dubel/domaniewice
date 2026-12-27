@@ -9,8 +9,8 @@
 //   fov=<stopnie>                   pionowy kąt widzenia (domyślnie 65)
 //   hud=0                           bez napisów
 //   ev=<przysłony>                  korekta auto-ekspozycji
-//   adapt=0..1                      jak mocno ekspozycja nadąża za jasnością kadru (domyślnie 0.6: wnętrze
-//                                   zostaje ~2 EV ciemniejsze niż przy pełnej adaptacji; 1 = jak aparat)
+//   adapt=0..1                      jak mocno ekspozycja nadąża za jasnością kadru (domyślnie 0.92:
+//                                   prawie jak automatyka aparatu z nagrań; 1 = w pełni)
 //   mode=full|irradiance|mask       tryb startowy (klawisze 1-3)
 //   scale=0.75|0.5                  skala renderowania (klawisz Q)
 //   dir=0                           lightmapa bez kierunku; hdr: lightmapa z .hdr zamiast RGBM
@@ -48,7 +48,7 @@ renderer.toneMapping = THREE.AgXToneMapping;
 renderer.info.autoReset = false; // licznik draw calli z całej klatki (reset w pętli)
 const pipeline = new HdrPipeline(renderer, { ev: Number(params.get('ev') ?? 0) });
 pipeline.density = 0; // bez smug (i tak nie ma słońca)
-pipeline.adapt = Number(params.get('adapt') ?? 0.6);
+pipeline.adapt = Number(params.get('adapt') ?? 0.92);
 const resizePipeline = () => {
   const s = renderer.getDrawingBufferSize(new THREE.Vector2());
   pipeline.setSize(s.x, s.y);

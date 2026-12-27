@@ -197,10 +197,11 @@ BakeResult bakeLightmap(const Scene& scene, const Lighting& light, const BakeOpt
         V3 o = samplePos + ng * tr.eps;
         auto lum = [](const V3& c) { return c.x * 0.2126f + c.y * 0.7152f + c.z * 0.0722f; };
         for (int s = 0; s < opt.spp; ++s) {
-          V3 d = cosineSample(n, rng);
-          if (dot(d, ng) <= 0) d = d - ng * (2 * dot(d, ng));
+          float w;
+          V3 d = tr.sampleDir(o, n, ng, rng, w);
+          if (w <= 0) continue;
           bool back = false;
-          V3 c = tr.radiance(o, d, opt.bounces, rng, back) * kPi;  // E = pi * mean(L) for cosine sampling
+          V3 c = tr.radiance(o, d, opt.bounces, rng, back) * (kPi * w);  // E = pi * mean(L * w)
           E += c;
           dirSum += d * lum(c);
           weightSum += lum(c);
@@ -280,13 +281,20 @@ void bakeVertices(Scene& scene, const Lighting& light, const BakeOptions& opt) {
           Rng rng(i * 0x9E3779B97F4A7C15ULL, 23);
           const V3 n0 = normalize(p.nrm[i]);
           V3 E;
-          for (int s = 0; s < opt.vertexSpp; ++s) {
+          // Rooms are lit through small openings: more samples there than under the open sky.
+          bool room = false;
+          for (const Portal& q : light.portals) room |= Tracer::inside(q, p.pos[i]);
+          const int spp = opt.vertexSpp * (room ? 6 : 1);
+          for (int s = 0; s < spp; ++s) {
             // Thin cards and leaves get the mean of both sides: one value has to serve both.
             const V3 n = twoSided && (s & 1) ? -n0 : n0;
             bool back = false;
-            E += tr.radiance(p.pos[i] + n * (tr.eps * 2), cosineSample(n, rng), opt.bounces, rng, back) * kPi;
+            const V3 o = p.pos[i] + n * (tr.eps * 2);
+            float w;
+            const V3 d = tr.sampleDir(o, n, n, rng, w);
+            if (w > 0) E += tr.radiance(o, d, opt.bounces, rng, back) * (kPi * w);
           }
-          p.irr[i] = E / float(opt.vertexSpp);
+          p.irr[i] = E / float(spp);
         }
     };
     std::vector<std::thread> pool;
