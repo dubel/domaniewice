@@ -13,7 +13,8 @@ const KEYS = { KeyW: 'f', KeyS: 'b', KeyA: 'l', KeyD: 'r', ArrowUp: 'f', ArrowDo
 export class Walker {
   constructor(camera, dom, colliders, { eye = 1.65, radius = 0.3, speed = 1.5, run = 3.5, step = 0.25, sway = 1 } = {}) {
     Object.assign(this, { camera, colliders, eye, radius, speed, run, step, swayAmount: sway });
-    for (const mesh of colliders) mesh.geometry.boundsTree ??= (mesh.geometry.computeBoundsTree(), mesh.geometry.boundsTree);
+    // indirect: the packed glb shares index buffers between meshes, and a default BVH build reorders them in place
+    for (const mesh of colliders) mesh.geometry.boundsTree ??= (mesh.geometry.computeBoundsTree({ indirect: true }), mesh.geometry.boundsTree);
     this.controls = new PointerLockControls(camera, dom);
     this.held = new Set();
     this.running = false;
