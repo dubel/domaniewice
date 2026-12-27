@@ -4,7 +4,7 @@
 // (kule testowe, latarka, kurz, mokra posadzka, smugi).
 //
 // Parametry URL:
-//   bake=<katalog względem web/>   wynik bake'u (domyślnie ../build/bake/dom)
+//   bake=<katalog względem web/>   wynik bake'u (domyślnie ../build/bake/paczka)
 //   cam=x,y,z,tx,ty,tz              kamera w osiach three (+X wschód, +Y góra, -Z północ); bez tego start na podjeździe
 //   fov=<stopnie>                   pionowy kąt widzenia (domyślnie 65)
 //   hud=0|1                         bez napisów | z panelem technicznym (klawisz H)
@@ -33,7 +33,7 @@ import { wczytajDetale } from './materialy.js';
 import { directionalAmount, droGamma, loadProbeGrid, probeIntensity, useBakedIndirect } from './probes.js';
 
 const params = new URLSearchParams(location.search);
-const bakeDir = (params.get('bake') ?? '../build/bake/dom').replace(/\/$/, '');
+const bakeDir = (params.get('bake') ?? '../build/bake/paczka').replace(/\/$/, '');
 const MODES = ['full', 'irradiance', 'mask'];
 const MODE_LABEL = {
   full: 'lightmapa (GI z nieba)',

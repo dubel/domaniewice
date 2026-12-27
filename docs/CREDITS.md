@@ -16,5 +16,10 @@
 | [COLMAP / pycolmap](https://github.com/colmap/colmap) | 4.2.1 | BSD-3-Clause | kamery i chmura punktów z klatek |
 | [OpenCV](https://opencv.org) (opencv-python) | systemowe koło pip | Apache-2.0 | obróbka klatek i tekstur |
 | [NumPy](https://numpy.org), [SciPy](https://scipy.org) | pip | BSD-3-Clause | obliczenia |
+| [glTF-Transform](https://github.com/donmccurdy/glTF-Transform) (core, extensions, functions) | 4 | MIT | `node_modules/` (dev), pakowanie sceny |
+| [meshoptimizer](https://github.com/zeux/meshoptimizer) | npm | MIT | `node_modules/` (dev), kompresja geometrii; dekoder z dystrybucji three.js |
+| libwebp (`cwebp`) | systemowa | BSD-3-Clause | tekstury i lightmapy w WebP |
+
+Dźwięki (wiatr, ptaki, kroki, skrzypienie) są syntezowane na żywo w `web/dzwiek.js`; nie użyto żadnych nagrań.
 
 Wzory tapet, kilimu, obrazów, chodnika oraz ortofoto elewacji pochodzą z prywatnych nagrań rodziny. Nie są przeznaczone do publikacji; leżą wyłącznie w `build/` poza repozytorium.
