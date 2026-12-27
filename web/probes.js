@@ -66,7 +66,7 @@ const SPECULAR_IBL = 'radiance += iblRadiance;';
 // groups: [{ texture, range, gain }] lamp lightmaps (RGBM, UV1) added with a shared gain uniform each,
 // so flickering a lamp group also flickers the light it bounced into the room.
 export function useBakedIndirect(material, { probes = null, lightMapDir = null, mirror = null, box = null, rgbmRange = 0,
-  groups = [] } = {}) {
+  groups = [], vertexIrr = false } = {}) {
   material.onBeforeCompile = (shader) => {
     groups.forEach((g, i) => {
       shader.uniforms[`lampMap${i}`] = { value: g.texture };
@@ -75,6 +75,11 @@ export function useBakedIndirect(material, { probes = null, lightMapDir = null, 
     if (groups.length) {
       shader.fragmentShader = shader.fragmentShader.replace('void main() {',
         groups.map((_, i) => `uniform sampler2D lampMap${i};\nuniform float lampGain${i};`).join('\n') + '\nvoid main() {');
+    }
+    // vertexIrr: irradiance baked per vertex (attribute _irr): vines, twigs, leaves, cloth
+    if (vertexIrr) {
+      shader.vertexShader = shader.vertexShader.replace('void main() {', 'attribute vec3 _irr;\nvarying vec3 vIrr;\nvoid main() {\nvIrr = _irr;');
+      shader.fragmentShader = shader.fragmentShader.replace('void main() {', 'varying vec3 vIrr;\nvoid main() {');
     }
     if (box) {
       Object.assign(shader.uniforms, { envBoxMin: { value: box.min }, envBoxMax: { value: box.max },
@@ -124,6 +129,7 @@ export function useBakedIndirect(material, { probes = null, lightMapDir = null, 
         #ifdef USE_LIGHTMAP
           bakedIrradiance = lightMapIrradiance;
         #endif
+        ${vertexIrr ? 'bakedIrradiance = vIrr;\nirradiance += bakedIrradiance;' : ''}
         ${probes ? 'bakedIrradiance = probeIrradiance(vProbePos, inverseTransformDirection(normal, viewMatrix));\nirradiance += bakedIrradiance;' : ''}
         #if defined( USE_ENVMAP ) && defined( RE_IndirectSpecular )
           float envIrradiance = luminance(getIBLIrradiance(geometryNormal));
@@ -169,7 +175,7 @@ export function useBakedIndirect(material, { probes = null, lightMapDir = null, 
     shader.fragmentShader = shader.fragmentShader.replace('#include <lights_fragment_maps>', indirect);
   };
   material.customProgramCacheKey = () =>
-    (probes ? 'baked-probes' : lightMapDir ? 'baked-lightmap-dir' : 'baked-lightmap') + (mirror ? '-mirror' : '') +
+    (vertexIrr ? 'baked-vertex' : probes ? 'baked-probes' : lightMapDir ? 'baked-lightmap-dir' : 'baked-lightmap') + (mirror ? '-mirror' : '') +
     (box ? '-box' : '') + (rgbmRange ? '-rgbm' : '') + (groups.length ? `-lamps${groups.length}` : '');
   material.needsUpdate = true;
 }

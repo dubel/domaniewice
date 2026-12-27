@@ -139,22 +139,23 @@ const envBox = meta.probes && meta.environment ? {
 const isGlass = (m) => /szyba|glass/i.test(m.name);
 const materials = new Map(); // materiał -> { lit, white }
 root.traverse((o) => {
-  if (!o.isMesh || !o.geometry.attributes.uv1) return;
+  if (!o.isMesh || !(o.geometry.attributes.uv1 || o.geometry.attributes._irr)) return;
+  const vertexIrr = !!o.geometry.attributes._irr;
   const lit = o.material;
   if (isGlass(lit) && !lit.userData.glass) {
     Object.assign(lit, { alphaTest: 0, transparent: true, depthWrite: false, side: THREE.DoubleSide });
     lit.opacity = Math.min(lit.opacity, 0.15);
     lit.userData.glass = true;
   }
-  const viaProbes = probes &&
+  const viaProbes = !vertexIrr && probes &&
     (meta.probeMaterials ? meta.probeMaterials.includes(lit.name) : lit.side === THREE.DoubleSide);
-  lit.lightMap = viaProbes ? null : lightmap;
+  lit.lightMap = viaProbes || vertexIrr ? null : lightmap;
   lit.lightMapIntensity = 1;
   if (!materials.has(lit)) {
     const white = lit.clone();
     Object.assign(white, { map: null, metalness: 0, roughness: 1, normalMap: null });
     white.color.set(0xffffff);
-    const baked = viaProbes ? { probes, box: envBox } : { lightMapDir, box: envBox, rgbmRange: 0 };
+    const baked = vertexIrr ? { vertexIrr: true, box: envBox } : viaProbes ? { probes, box: envBox } : { lightMapDir, box: envBox, rgbmRange: 0 };
     useBakedIndirect(lit, baked);
     useBakedIndirect(white, baked);
     materials.set(lit, { lit, white });

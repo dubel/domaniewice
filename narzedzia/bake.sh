@@ -3,7 +3,7 @@
 # Użycie: narzedzia/bake.sh <scena.gltf> <katalog_wyjścia> [spp] [dodatkowe opcje gi-baker...]
 #   np. narzedzia/bake.sh build/scena/dom.gltf build/bake/dom 64
 # Oświetlenie: pochmurny majowy dzień, bez słońca (--sun 0), samo niebo-gradient.
-# Osie bakera = osie glTF/three.js: +X wschód, +Y góra, -Z północ (front domu patrzy na +Z).
+# Osie bakera = osie glTF/three.js: +X wschód, +Y góra, -Z północ.
 # Zmienne: GI_BAKER (ścieżka do binarki), RES (domyślnie 2048), PROBES (odstęp sond, m, domyślnie 1).
 set -e
 [ $# -ge 2 ] || { echo "użycie: $0 <scena.gltf> <wyjście> [spp] [opcje gi-baker...]" >&2; exit 1; }
@@ -13,8 +13,7 @@ SPP=${3:-64}
 shift 2
 [ $# -gt 0 ] && shift
 HERE=$(cd "$(dirname "$0")/.." && pwd)
-BAKER=${GI_BAKER:-$HOME/Projects/gi-baker/build/gi-baker}
-[ -x "$HERE/baker/build/gi-baker" ] && [ -z "$GI_BAKER" ] && BAKER=$HERE/baker/build/gi-baker
+BAKER=${GI_BAKER:-$HERE/build/baker/gi-baker}   # kopia z baker/ (cmake -S baker -B build/baker -G Ninja && cmake --build build/baker)
 RES=${RES:-2048}
 PROBES=${PROBES:-1}
 # Niebo: zenit jaśniejszy od horyzontu (rozkład zbliżony do nieba zachmurzonego CIE), lekko chłodny;
