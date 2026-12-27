@@ -53,7 +53,7 @@ def front(Z):
     for k, (c0, c1) in enumerate(LATKI):
         Z.box('orto_front', (-.042 - .006 * (k % 2), Fy(c1), -.03), (0, Fy(c0), 2.38), uv='orto:front', faza=.008, bez=('+x',))
     # końce bali przy narożniku płn. (nierówne)
-    for i, z in enumerate(np.arange(0, 2.3, .19)): Z.box('orto_front', (-.02, L - .02, z + .005), (T + .05, L + .02 + g.uniform(.0, .13), z + .18), uv='orto:front', faza=.02)
+    for i, z in enumerate(np.arange(0, 2.3, .19)): Z.box('deski', (-.02, L - .02, z + .005), (T + .05, L + .02 + g.uniform(.0, .13), z + .18), uv='drewno', faza=.02)      # bez ortofoto: za narożnikiem ma już trawę i niebo
     # podwalina: dwie zakładkowo łączone belki, lekko opadające ku płn.
     dz = lambda y: np.interp(y, [0, 3.5, 7.6], [.02, 0, -.055])
     for y0, y1, xw in ((-.05, 2.72, .075), (2.70, 5.12, .085), (5.10, L + .06, .07)):
@@ -115,6 +115,8 @@ def szczyt(Z):
     # ściana płn.: bale na zrąb (prawie niewidoczna)
     Z.box('rdzen', (0, L - T, -.02), (D, L, 2.2)); z = -.02
     for a, b in zip(xs, xs[1:]): Z.faces('deski', [np.array([(a, L - .01, 2.1), (b, L - .01, 2.1), (b, L - .01, spod(b) - .2), (a, L - .01, spod(a) - .2)])[::-1]])
+    Z.box('deski', (-.04, L - T, -.20), (D + .02, L + .05, -.008), uv='drewno', faza=.02)                # podwalina i kamienny cokół
+    Z.siatka('slup_beton', np.array([[(x, L + .01 + .06 * np.sin(np.pi * t) ** .5 * (1 + abs(np.sin(x * 4.3 + np.sin(x * 2.2)))) + .05 * szum2(x, t, 6, 4), -.17 * (1 - t) + (float(B.grunt(x, L)) - .15) * t) for x in np.linspace(-.1, D + .1, 80)] for t in np.linspace(0, 1, 8)]), uv='swiat', na=(0, 1, 0))
     while z < 2.15: h = g.uniform(.17, .22); Z.box('deski', (0, L, z), (D + g.uniform(0, .1), L + .035 + g.uniform(0, .02), z + h - .008), uv='drewno', faza=.015); z += h
 
 

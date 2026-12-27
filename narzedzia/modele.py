@@ -1,4 +1,4 @@
-"""Pobrane modele (Sketchfab, CC BY 4.0, autorzy w docs/CREDITS.md) w postaci dla wnetrze.py: części jako tablice numpy i przerobione tekstury.
+"""Pobrane modele (Sketchfab CC BY 4.0 i Poly Haven CC0, autorzy w docs/CREDITS.md) w postaci dla wnetrze.py: części jako tablice numpy i przerobione tekstury.
 
 build/modele/{light_bulb,old_fridge,old_kettle_with_lid}.glb -> build/modele/{zarowka,lodowka,czajnik}.npz, build/tekstury/{lodowka_a,lodowka_b,lodowka_polka,czajnik,czajnik_pokr,zarowka,banka}_*
 Osie modeli: +Z góra, front lodówki −Y. Jednostki: metry (czajnik jeszcze nieprzeskalowany).
@@ -44,6 +44,15 @@ class Glb:
     def obraz(self, i):
         v = self.j['bufferViews'][self.j['images'][i]['bufferView']]; im = cv2.imdecode(np.frombuffer(self.b, np.uint8, v['byteLength'], self.o + v.get('byteOffset', 0)), cv2.IMREAD_UNCHANGED)
         return im
+
+
+class Gltf(Glb):
+    """Poly Haven: .gltf z osobnym .bin i teksturami (narzedzia/pobierz_modele.py)."""
+    def __init__(self, nazwa):
+        self.d = os.path.join(SRC, nazwa); self.j = json.load(open(os.path.join(self.d, nazwa + '.gltf'))); self.b = open(os.path.join(self.d, nazwa + '.bin'), 'rb').read(); self.o = 0; self.n = nazwa
+
+    def mapy(self):
+        k, a, n = (cv2.imread(os.path.join(self.d, 'textures', f'{self.n}_{m}_1k.jpg')) for m in ('diff', 'arm', 'nor_gl')); return s2l(k.astype(np.float32) / 255)[..., ::-1], a, n
 
 
 def wytnij(s, k):
@@ -104,4 +113,17 @@ def zarowka():
     mr, nor = (mniej(g.obraz(i), 1024) for i in (1, 3)); tekstura('zarowka', mniej(g.obraz(4), 1024), mr, nor); tekstura('banka', mniej(g.obraz(0), 1024), mr, nor, True)
 
 
-if __name__ == '__main__': lodowka(); czajnik(); zarowka()
+bgr = lambda c: (l2s(c)[..., ::-1] * 255).astype(np.uint8)
+
+
+def poly_haven():
+    """Garnek w granatowej emalii z brązową pokrywką i termos brązowy z białym kubkiem, jak na nagraniach; łopata i opona bez zmian."""
+    g = Gltf('pot_enamel_01'); s = g.siatki(False); P, B = (tuple(np.stack([q[:, 0], -q[:, 2], q[:, 1]], 1) if i < 2 else q for i, q in enumerate(s[k])) for k in sorted(s, key=lambda k: s[k][0][:, 1].min(), reverse=True))
+    r = np.hypot(*P[0][:, :2].T).max(); ucha = (np.hypot(B[0][:, 0], B[0][:, 1])[B[3]] > r * 1.06).all(1); zapisz('garnek', dict(korpus=wytnij(B, ~ucha), ucha=wytnij(B, ucha), pokrywka=P))
+    k, a, n = g.mapy(); ao = a[..., 2:3] / 255.; tekstura('garnek', bgr(np.array([.022, .045, .19]) * (.55 + .45 * ao)), a, n); tekstura('garnek_pokr', bgr(k * .8), a, n)
+    g = Gltf('plastic_thermos'); zapisz('termos', dict(korpus=g.siatki().popitem()[1])); k, a, n = g.mapy(); l = k @ np.array([.2126, .7152, .0722]); oliwka = np.clip((k[..., 1] / k[..., 2].clip(1e-3) - 1.8) * 1.5, 0, 1)[..., None]
+    tekstura('termos', bgr(np.clip(np.array([.15, .050, .030]) * (l / np.median(l[oliwka[..., 0] > .8]))[..., None] * oliwka + l[..., None] * np.array([1.25, 1.22, 1.12]) * (1 - oliwka), 0, .8)), a, n)
+    for nazwa, m in (('lopata', 'rusted_spade_01'), ('opona', 'old_tyre')): g = Gltf(m); zapisz(nazwa, dict(korpus=g.siatki().popitem()[1])); k, a, n = g.mapy(); tekstura(nazwa, bgr(k), a, n)
+
+
+if __name__ == '__main__': lodowka(); czajnik(); zarowka(); poly_haven()

@@ -16,7 +16,7 @@ Otwiera http://127.0.0.1:5191/web/ (serwer tylko lokalny). Pierwszy raz po sklon
 | Chodzenie, rozglądanie | WASD, mysz | lewa, prawa gałka |
 | Bieg | Shift | LT albo wciśnięta lewa gałka |
 | Kucanie (przełącznik) | C | B |
-| Drzwi, okna, włączniki | E | A |
+| Drzwi, okna, lodówka, włączniki | E | A |
 | Żarówka w izbie | L | X |
 | Pora dnia, pogoda | T, P | Y, RB |
 | Dźwięk | M | LB |
@@ -70,19 +70,20 @@ To mieści się w 60 kl./s, ale z małym zapasem. W 2880×1920 będzie za wolno:
 
 ## 5. Stan
 
-**Gotowe i sprawdzone testami:** kucanie (także pod niskim stropem), pad na podstawionym urządzeniu, skrzypienie okien i drzwi, ruch okna na wietrze, cała trasa podjazd → sień → kuchnia → pokój, kolizje, trzy pary drzwi i trzy okna, włączniki, kroki na betonie, trawie, klepisku i deskach, start i wyciszanie dźwięku, kołysanie kamery (13 mm w pionie, 8 mm w bok).
+**Gotowe i sprawdzone testami:** kucanie (także pod niskim stropem), pad na podstawionym urządzeniu, skrzypienie okien i drzwi, ruch okna na wietrze, cała trasa podjazd → sień → kuchnia → pokój, kolizje, trzy pary drzwi i trzy okna, lodówka (ruch, przejście obok, dźwięk), firanki przy otwartym i zamkniętym oknie, złota godzina, włączniki, kroki na betonie, trawie, klepisku i deskach, start i wyciszanie dźwięku, kołysanie kamery (13 mm w pionie, 8 mm w bok).
 
 **Prowizoryczne:**
 - Zamknięcie drzwi nie przyciemnia izby: ściany mają światło wypalone przy drzwiach otwartych i oknach zamkniętych.
 - Deszcz to smugi i ciemniejszy grunt, bez kałuż i kropel na szybach.
 - Budynki w tle i linia lasu są uproszczone.
-- W głębokim cieniu za szafą i piecem zostały drobne kolorowe plamki.
+- Lodówka ma kształt i napisy modelu „Morozko-10”, nie tej z nagrania. Nie ma lampki w środku.
+- Szybko poruszające się firanki i skrzydła TAA wygładza słabiej niż resztę obrazu.
 
 **Niesprawdzone:** prawdziwy pad, brzmienie i głośność nagrań (testy mierzą tylko poziom i dobór), RTX 4060, inne przeglądarki niż Chrome.
 
 ## 6. Założenia i pytania do rodziny
 
-Najważniejsze założenia: skala z rozstawu drzew w LiDAR (pamięć mówi 8 m, pomiar 7,45 m), drzwi z kuchni do pokoju według modelu pokoju, północny szczyt bez okna, położenie słońca umowne. Pełna lista: `docs/ZALOZENIA.md`.
+Najważniejsze założenia: skala z rozstawu drzew w LiDAR (pamięć mówi 8 m, pomiar 7,45 m), drzwi z kuchni do pokoju według modelu pokoju, północny szczyt bez okna. Pełna lista: `docs/ZALOZENIA.md`.
 
 1. Czy front miał bliżej 7,5 czy 8 m?
 2. Czy drzwi z kuchni do pokoju były bliżej okien, czy bliżej środka domu?
@@ -94,4 +95,3 @@ Najważniejsze założenia: skala z rozstawu drzew w LiDAR (pamięć mówi 8 m, 
 
 1. **Zdjęcia z bliska** (sień, kuchnia, drewno frontu): z 50 cm tekstury z nagrania 1080p są rozmyte.
 2. **Drobne nieregularności w izbach**: brud w narożnikach, sfalowana tapeta, zużyte krawędzie mebli, gęstsze pnącza przy szczycie. Kuchnia i pokój są teraz czystsze i równiejsze niż sień.
-3. **Wygładzanie w czasie (TAA)**: cienkie pędy i trawa migoczą w ruchu; to największa pozostała różnica wobec nagrania, której nie da się usunąć samym ziarnem.

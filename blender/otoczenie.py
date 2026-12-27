@@ -8,20 +8,20 @@ import numpy as np
 
 import bryla as B
 import drzewa
-from lib import ROOT, nrm, rot, szum2
+from lib import ROOT, model, nrm, rot, szum2
 
 MATERIALY = {
     'grunt': ('grunt', 1, None, .95, 0, ''), 'pole': ('pole', 9.0, None, .95, 0, ''), 'kora': ('kora', 1.3, None, .95, 0, ''), 'galezie': (None, 1, (.050, .043, .037), .9, 0, ''),
     'liscie': ('lisc', 1, None, .7, 0, 'alfa'), 'zdzbla': ('zdzblo', 1, None, .75, 0, 'dwie'), 'kielki': ('kielek', 1, None, .7, 0, 'alfa'), 'siatka': ('siatka', 1, None, .6, 0, 'alfa'), 'slup_beton': ('beton', 1.1, None, .95, 0, ''), 'gruz_beton': ('gruz_beton', .9, None, .95, 0, ''), 'slupek': ('slupek', .9, None, .95, 0, ''),
     'beczka': (None, 1, (.20, .24, .27), .5, 0, ''), 'tynk': (None, 1, (.30, .25, .20), .95, 0, ''), 'tynk_bialy': (None, 1, (.56, .56, .54), .95, 0, ''), 'pustak': ('pustak', 1, None, .95, 0, ''), 'dach_ciemny': (None, 1, (.05, .05, .055), .9, 0, ''),
-    'braz': (None, 1, (.050, .030, .028), .7, 0, ''), 'okno_ciemne': (None, 1, (.03, .035, .04), .15, 0, ''), 'blacha': (None, 1, (.42, .43, .43), .5, .6, ''), 'plastik': (None, 1, (.62, .62, .60), .4, 0, ''), 'las': ('las', 1, None, 1, 0, 'alfa'),
+    'opona': ('opona', 1, None, .85, 0, ''), 'braz': (None, 1, (.050, .030, .028), .7, 0, ''), 'okno_ciemne': (None, 1, (.03, .035, .04), .15, 0, ''), 'blacha': (None, 1, (.42, .43, .43), .5, .6, ''), 'plastik': (None, 1, (.62, .62, .60), .4, 0, ''), 'las': ('las', 1, None, 1, 0, 'alfa'),
 }
 
 
 def grunt(Z):
     X0, X1, Y0, Y1 = -14, 20, -12, 14; nx, ny = 103, 79; x, y = np.meshgrid(np.linspace(X0, X1, nx), np.linspace(Y1, Y0, ny)); z = B.grunt(x, y) + .035 * szum2(x * .8, y * .8, 4, 1, 4) * (np.hypot(np.clip(np.abs(x - 3.7) - 3.9, 0, 9), np.clip(np.abs(y - 3.7) - 3.9, 0, 9)) > .3)
     P = np.stack([x, y, z], -1); uv = np.stack([(x - X0) / (X1 - X0), (y - Y0) / (Y1 - Y0)], -1); i = np.arange(nx * ny).reshape(ny, nx); F = np.stack([i[1:, :-1], i[1:, 1:], i[:-1, 1:], i[:-1, :-1]], -1); c = (P[:-1, :-1] + P[1:, 1:]) / 2
-    k = ~((c[..., 0] > .6) & (c[..., 0] < 6.9) & (c[..., 1] > .6) & (c[..., 1] < 6.9)); N = nrm(np.cross(np.gradient(P, axis=1), np.gradient(P, axis=0))); N[N[..., 2] < 0] *= -1; Z._put('grunt', P, N, uv, F[k])
+    k = ~((c[..., 0] > .6) & (c[..., 0] < np.where(c[..., 1] < 3.5, 6.9, 4.4)) & (c[..., 1] > .6) & (c[..., 1] < 6.9)); N = nrm(np.cross(np.gradient(P, axis=1), np.gradient(P, axis=0))); N[N[..., 2] < 0] *= -1; Z._put('grunt', P, N, uv, F[k])
     # podkład pod stykiem działki z polem: siatki mają różne podziały i bez niego widać szczelinę
     for x0, x1, y0, y1 in ((X0 - 1, X0 + 1, Y0 - 1, Y1 + 1), (X1 - 1, X1 + 4, Y0 - 1, Y1 + 1), (X0, X1, Y0 - 1, Y0 + 1), (X0, X1, Y1 - 1, Y1 + 1)):
         a, b = np.meshgrid(np.linspace(x0, x1, 40), np.linspace(y0, y1, 40)); Z.siatka('ziemia', np.stack([a, b, B.grunt(np.clip(a, X0, X1), np.clip(b, Y0, Y1)) - .09], -1), na=(0, 0, 1))
@@ -95,8 +95,7 @@ def gruz(Z):
     for x, y, l, w, h, a, t in ((10.0, 4.4, 1.1, .5, .16, 25, 12), (10.4, 6.0, .9, .7, .14, -30, 8), (12.6, 6.3, 1.7, .24, .16, 84, 3), (12.9, 7.2, 1.6, .24, .16, 93, -4)): z = zf(x, y) + kop(x, y) + .1; Z.box('gruz_beton' if l < 1.5 else 'deski', (x - l / 2, y - w / 2, z - h / 2), (x + l / 2, y + w / 2, z + h / 2), faza=.02, R=rot((0, 0, 1), a) @ rot((0, 1, 0), t))
     for i in range(3): z = zf(9.2, 6.8) + .11 + i * .23; Z.box('deski', (9.0 + .06 * i, 5.5, z - .10), (9.28 + .06 * i, 8.0 - .1 * i, z + .10), faza=.018, R=rot((0, 0, 1), 1.5 * i - 2))
     # opony i felgi przy ścianie sieni
-    for x, y, m in ((7.85, .55, 'guma'), (7.75, 1.25, 'rdza')):
-        z = zf(x, y); R0, r, h = (.30, .19, .17) if m == 'guma' else (.21, .16, .14); Z.toczony(m, (x, y, z), [(r, .0), (R0 * .93, .0), (R0, h * .25), (R0, h * .75), (R0 * .93, h), (r, h), (r * .95, h * .5), (r, .0)], 26)
+    model(Z, 'opona', 'korpus', 'opona', (7.85, .55, zf(7.85, .55) + .083), rot((0, 0, 1), 25) @ rot((1, 0, 0), 90)); x, y = 7.75, 1.25; z = zf(x, y); Z.toczony('rdza', (x, y, z), [(.16, 0), (.195, 0), (.21, .035), (.21, .105), (.195, .14), (.16, .14), (.152, .07), (.16, 0)], 26)
     z = zf(7.85, .55) + .17; Z.toczony('rdza', (7.85, .55, z), [(.19, 0), (.215, .01), (.17, .04), (.17, .11), (.215, .14), (.20, .15), (.15, .12), (.02, .09)], 24)
     x, y = 19.6, 1.0; Z.toczony('blacha', (17.8, 4.4, zf(17.8, 4.4)), [(.02, .01), (.36, .0), (.37, .05), (.42, .33), (.445, .34), (.43, .35), (.40, .33), (.36, .20), (.02, .22)], 28)
     # cegła i deseczka na podjeździe, płyta z kratą

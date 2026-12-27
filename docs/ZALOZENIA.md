@@ -35,7 +35,7 @@ Kształt pochodzi z rekonstrukcji SfM klatek nagrań (model frontu 108 klatek, t
 - Pędy pnączy: gęstość, grubość i kolor z kadrów, przebieg pojedynczych pędów losowy (Ś).
 - Dźwięki pochodzą z biblioteki CC0, nie z nagrań rodziny (N). Kroki: beton na podjeździe, trawa, klepisko w sieni, deski w izbach.
 - Żarówki na przewodzie w obu izbach i ich barwa (ok. 2600 K): przewód i włącznik pokoju widać na kadrze, miejsce włącznika w kuchni zgadnięte (N).
-- Pory dnia i pogoda: nagranie jest z pochmurnego dnia i tylko ten stan porównano z kadrami. Położenia słońca są umowne: rano ze wschodu, w dzień z południa, wieczorem z zachodu, wprost w okna.
+- Pory dnia i pogoda: nagranie jest z pochmurnego dnia i tylko ten stan porównano z kadrami. Położenie słońca jest geograficzne: 4.05.2013 o 7:00, 13:00, 18:00 i 19:15 (`narzedzia/slonce.py`). Strony świata w nazwach plików i kamer są umowne; naprawdę front z trzema oknami patrzy na południe (171°), szczyt z drabiną na wschód, a tył na północ. O złotej godzinie słońce stoi na zachodzie-północnym zachodzie, nad polem: oświetla szczyt przy siatce i bokiem tył domu, a front i szczyt z drabiną są w cieniu.
 - Kierunek otwierania okien (na zewnątrz) i drzwi zamkniętych: domysł (Ś).
 - Celowo pominięte: osoby, samochód, zdjęcia rodzinne, dokumenty, WC.
 - Usunięte na prośbę zleceniodawcy, choć są na nagraniu: pierzyny, zielona torba i rolka papieru; to rzeczy ze sprzątania przed rozbiórką.

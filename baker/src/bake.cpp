@@ -186,23 +186,37 @@ void denoise(std::vector<float>& rgb, int W, int H) {
   std::memcpy(rgb.data(), out.getData(), bytes);
 }
 
+// Mean light of every chart, per channel. Charts are packed regardless of place: a ceiling board a few texels wide can
+// touch the sunlit yard, hundreds of times brighter, and the filter then smears the neighbour across the gutter, each
+// channel on its own (rainbow blotches indoors). Divided by its mean, every chart looks alike to the filter.
+std::vector<float> chartMeans(const std::vector<float>& rgb, const std::vector<uint8_t>& valid,
+                              const std::vector<uint32_t>& label) {
+  uint32_t charts = 0;
+  for (size_t i = 0; i < valid.size(); ++i)
+    if (valid[i]) charts = std::max(charts, label[i] + 1);
+  std::vector<double> sum(size_t(charts) * 4, 0.0);
+  for (size_t i = 0; i < valid.size(); ++i) {
+    if (!valid[i]) continue;
+    for (int k = 0; k < 3; ++k) sum[label[i] * size_t(4) + k] += rgb[i * 3 + k];
+    sum[label[i] * size_t(4) + 3] += 1;
+  }
+  std::vector<float> mean(size_t(charts) * 3, 1.0f);
+  for (size_t c = 0; c < charts; ++c) {
+    const double n = std::max(sum[c * 4 + 3], 1.0), top = std::max({sum[c * 4], sum[c * 4 + 1], sum[c * 4 + 2]}) / n;
+    for (int k = 0; k < 3; ++k)
+      if (top > 0) mean[c * 3 + k] = float(std::max(sum[c * 4 + k] / n, top * 1e-3));  // a channel may be all black
+  }
+  return mean;
+}
+
 double seconds(std::chrono::steady_clock::time_point t0) {
   return std::chrono::duration<double>(std::chrono::steady_clock::now() - t0).count();
 }
 
-}  // namespace
-
-BakeResult bakeLightmap(const Scene& scene, const Lighting& light, const BakeOptions& opt) {
-  const int W = scene.lightmapWidth, H = scene.lightmapHeight;
-  auto t0 = std::chrono::steady_clock::now();
-  Tracer tr(scene, light);
-  std::printf("  BVH %.1f s\n", seconds(t0));
-
-  t0 = std::chrono::steady_clock::now();
-  std::vector<Texel> gbuf = rasterize(tr, W, H);
-  size_t covered = std::count_if(gbuf.begin(), gbuf.end(), [](const Texel& t) { return t.quality >= 0; });
-  std::printf("  raster %.1f s, %zu texels (%.0f%% of the atlas)\n", seconds(t0), covered, 100.0 * covered / gbuf.size());
-
+// One pass over the atlas. `final` also filters the directions; the first pass only needs the light.
+BakeResult tracePass(const Tracer& tr, const std::vector<Texel>& gbuf, const BakeOptions& opt, int spp, bool final) {
+  const Lighting& light = tr.light;
+  const int W = tr.scene.lightmapWidth, H = tr.scene.lightmapHeight;
   std::vector<float> rgb(size_t(W) * H * 3, 0.0f);
   // Directional lightmap: dominant incoming direction scaled by directionality (|sum w d| / sum w,
   // weights = luminance of each sample's contribution), xyz in world space, plus the half-Lambert
@@ -211,7 +225,7 @@ BakeResult bakeLightmap(const Scene& scene, const Lighting& light, const BakeOpt
   std::vector<uint8_t> valid(size_t(W) * H, 0), state(size_t(W) * H, 0);
   std::atomic<int> nextRow{0}, doneRows{0};
   std::atomic<size_t> leaky{0}, flipped{0};
-  t0 = std::chrono::steady_clock::now();
+  auto t0 = std::chrono::steady_clock::now();
   auto worker = [&] {
     for (int y; (y = nextRow.fetch_add(1)) < H;) {
       for (int x = 0; x < W; ++x) {
@@ -261,9 +275,12 @@ BakeResult bakeLightmap(const Scene& scene, const Lighting& light, const BakeOpt
         }
         V3 o = samplePos + ng * tr.eps;
         auto lum = [](const V3& c) { return c.x * 0.2126f + c.y * 0.7152f + c.z * 0.0722f; };
-        for (int s = 0; s < opt.spp; ++s) {
+        const float shift[4] = {rng.uniform(), rng.uniform(), rng.uniform(), rng.uniform()};
+        for (int s = 0; s < spp; ++s) {
           float w;
+          rng.stratum(shift, s);
           V3 d = tr.sampleDir(o, n, ng, rng, w);
+          rng.endStratum();
           bool back = false;
           V3 c = w > 0 ? tr.radiance(o, d, opt.bounces, rng, back) * (kPi * w) : V3();  // E = pi * mean(L * w)
           E += c;
@@ -283,13 +300,13 @@ BakeResult bakeLightmap(const Scene& scene, const Lighting& light, const BakeOpt
           }
         }
         // A texel that mostly sees back faces is buried in geometry; fillBuried overwrites it.
-        if (backfaces > opt.spp / 4) {
+        if (backfaces > spp / 4) {
           ++leaky;
           state[i] = 2;
           continue;
         }
         state[i] = 1;
-        E *= 1.0f / float(opt.spp);
+        E *= 1.0f / float(spp);
         rgb[i * 3] = E.x;
         rgb[i * 3 + 1] = E.y;
         rgb[i * 3 + 2] = E.z;
@@ -319,16 +336,22 @@ BakeResult bakeLightmap(const Scene& scene, const Lighting& light, const BakeOpt
 
   // Dilate before denoising so the filter does not pull black gutters into chart borders,
   // then reset the gutters and dilate again from the denoised texels.
-  std::vector<uint8_t> v = valid;
-  dilate(rgb, v, W, H, 4);
   if (opt.denoise) {
     t0 = std::chrono::steady_clock::now();
+    const std::vector<uint32_t> label = labelCharts(gbuf, W, H);
+    const std::vector<float> mean = chartMeans(rgb, valid, label);
+    for (size_t i = 0; i < valid.size(); ++i)
+      for (int k = 0; valid[i] && k < 3; ++k) rgb[i * 3 + k] /= mean[label[i] * size_t(3) + k];
+    std::vector<uint8_t> v = valid;
+    dilate(rgb, v, W, H, 4);
     denoise(rgb, W, H);
+    for (size_t i = 0; i < valid.size(); ++i)
+      for (int k = 0; valid[i] && k < 3; ++k) rgb[i * 3 + k] *= mean[label[i] * size_t(3) + k];
     // The dominant direction is as noisy as the light and shows as grain on smooth paint: filter it too.
     std::vector<uint8_t> dv = valid;
     dilate(dir, dv, W, H, 4, 4);
     std::vector<float> part(rgb.size());
-    for (int pass = 0; pass < 2; ++pass) {
+    for (int pass = 0; final && pass < 2; ++pass) {
       for (size_t i = 0; i < valid.size(); ++i)
         for (int k = 0; k < 3; ++k) part[i * 3 + k] = pass ? dir[i * 4 + 3] : dir[i * 4 + k] * 0.5f + 0.5f;
       denoise(part, W, H);
@@ -346,6 +369,24 @@ BakeResult bakeLightmap(const Scene& scene, const Lighting& light, const BakeOpt
   dilate(rgb, valid, W, H, 8);
   dilate(dir, dirValid, W, H, 8, 4);
   return {std::move(rgb), std::move(state), std::move(dir)};
+}
+
+}  // namespace
+
+BakeResult bakeLightmap(const Scene& scene, Lighting& light, const BakeOptions& opt) {
+  const int W = scene.lightmapWidth, H = scene.lightmapHeight;
+  auto t0 = std::chrono::steady_clock::now();
+  Tracer tr(scene, light);
+  std::printf("  BVH %.1f s\n", seconds(t0));
+
+  t0 = std::chrono::steady_clock::now();
+  std::vector<Texel> gbuf = rasterize(tr, W, H);
+  size_t covered = std::count_if(gbuf.begin(), gbuf.end(), [](const Texel& t) { return t.quality >= 0; });
+  std::printf("  raster %.1f s, %zu texels (%.0f%% of the atlas)\n", seconds(t0), covered, 100.0 * covered / gbuf.size());
+
+  light.gather = tracePass(tr, gbuf, opt, std::max(16, opt.spp / 4), false).rgb;
+  light.gatherHasSun = opt.includeDirectSun;
+  return tracePass(tr, gbuf, opt, opt.spp, true);
 }
 
 // Path noise on neighbouring vertices reads as stains on cloth and enamel. Diffuse along triangle edges,
@@ -403,13 +444,16 @@ void bakeVertices(Scene& scene, const Lighting& light, const BakeOptions& opt) {
           bool room = false;
           for (const Portal& q : light.portals) room |= Tracer::inside(q, p.pos[i]);
           const int spp = opt.vertexSpp * (room ? 6 : 1);
+          const float shift[4] = {rng.uniform(), rng.uniform(), rng.uniform(), rng.uniform()};
           for (int s = 0; s < spp; ++s) {
             // Thin cards and leaves get the mean of both sides: one value has to serve both.
             const V3 n = twoSided && (s & 1) ? -n0 : n0;
             bool back = false;
             const V3 o = p.pos[i] + n * (tr.eps * 2);
             float w;
+            rng.stratum(shift, s);
             const V3 d = tr.sampleDir(o, n, n, rng, w);
+            rng.endStratum();
             if (w > 0) E += tr.radiance(o, d, opt.bounces, rng, back) * (kPi * w);
             if (!light.lamps.empty()) E += tr.lampIrradiance(p.pos[i], n, n, rng);
             if (opt.includeDirectSun) E += tr.sunIrradiance(p.pos[i], n, n, rng);

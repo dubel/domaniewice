@@ -7,6 +7,8 @@
 | Blender | wschód | północ | góra | narożnik płd.-zach., dół podwaliny |
 | glTF / gi-baker / three.js | wschód | góra | południe (−Z = północ) | ten sam |
 
+Strony świata w tej tabeli są umowne: `azymut geograficzny = azymut umowny − 98,8°` (obrót z LiDAR). Umowny zachód, czyli front, to naprawdę południe. Położenie słońca dla bakera (`--sun-az`, 0 = umowne południe, 90 = umowny wschód) liczy `narzedzia/slonce.py`.
+
 Przeliczenie Blender → three: `(x, y, z) → (x, z, −y)`. Metry. Parametr `cam=`, `ENV_POS`, portale i trasa są w osiach three; `build/kamery.json` i `narzedzia/kamery_wlasne.json` w osiach Blendera.
 
 ## Uruchomienie i przebudowa
@@ -14,7 +16,7 @@ Przeliczenie Blender → three: `(x, y, z) → (x, z, −y)`. Metry. Parametr `c
 ```bash
 npm install            # raz
 npm start              # serwer na 127.0.0.1:5191 i przeglądarka
-npm run wszystko       # dźwięki → pobrane modele → scena (12 s) → bake finalny, 7 wariantów światła (ok. 45 min) → paczka (ok. 75 s)
+npm run wszystko       # dźwięki → pobrane modele → scena (12 s) → bake finalny, 7 wariantów światła (ok. 35 min) → paczka (ok. 75 s)
 narzedzia/iteruj.sh    # pętla porównań: scena, bake próbny, kadry obok renderów (ok. 75 s)
 ```
 
@@ -25,7 +27,7 @@ Budowa bakera (raz): `cmake -S baker -B build/baker -G Ninja && cmake --build bu
 1. **Kamery** (`narzedzia/sfm/`): klatki → pycolmap → układ domu (`uklad.py`, tam też skala) → `build/kamery.json`. Osobne modele frontu, tyłu, pokoju i kuchni.
 2. **Ortofoto** (`narzedzia/sfm/orto.py`, `orto_tekstury.py`): elewacje, dach tylny i grunt prostowane z wielu klatek; są kolorem drewna i ziemi.
 3. **Tekstury** (`tekstury.py`, `tekstury_wnetrze.py`, `tekstury_malowane.py` (farba, emalia, klepisko), `grunt.py`, `detal.py`): materiały CC0 przebarwione do kadrów i wzory odczytane z klatek (tapety, kilim, chodnik, firanki). Specyfikacja: źródło, docelowe albedo sRGB, desaturacja (mała = przesycone), kontrast.
-   Gotowe modele (lodówka, czajnik, żarówka) przerabia `modele.py`: z `build/modele/*.glb` robi siatki `.npz` i tekstury, które wstawia `wnetrze.py`.
+   Gotowe modele (Sketchfab: lodówka, czajnik, żarówka; Poly Haven: garnek, termos, łopata, opona, pobiera je `pobierz_modele.py`) przerabia `modele.py`: robi siatki `.npz` i tekstury, które wstawia `lib.py: model`.
 4. **Scena** (`blender/dom.py`): `bryla.py` (wymiary, funkcje dachu i gruntu), `zewnatrz.py`, `wnetrze.py`, `otoczenie.py`, `drzewa.py`, `pnacza.py`, `materialy.py`. `lib.py` zbiera geometrię w numpy: jedna siatka na parę strefa i materiał. Osobna strefa oznacza osobne odrzucanie poza kadrem (każde drzewo, każda strona pnączy).
 5. **Bake** (`narzedzia/warianty.sh`, pojedynczy: `bake.sh`): kopia gi-bakera w `baker/`, 8 odbić, siedem wariantów tej samej sceny: pochmurne niebo (baza), słońce rano, w dzień, wieczorem i o złotej godzinie, żarówka w kuchni i w pokoju. Lightmapa kierunkowa dla ścian i mebli, irradiancja na wierzchołek dla roślin i tkanin (`WIERZCH`), sondy i mapa otoczenia dla połysku.
 6. **Paczka** (`narzedzia/spakuj.mjs`): jeden `scene.glb` (meshopt, WebP) i bezstratne WebP lightmap. Pozycje na wspólnym rastrze 1/16384 m; kwantyzacja na siatkę powodowała przenikanie kafli.
@@ -39,6 +41,9 @@ Drzwi i okna są osobnymi strefami `ruch_<nazwa>` (`lib.py: ruchome`, opis w `ru
 
 ## Zmiany w bakerze względem gi-baker
 
+- **Dwa przejścia (final gather)**: pierwsze, z jedną czwartą próbek, daje odszumioną lightmapę; w drugim ścieżka kończy się na pierwszej powierzchni z atlasu i czyta z niej światło. Kierunki próbek są rozłożone równomiernie (ciąg R4).
+- **Odszumianie płatów po wyrównaniu jasności** (`chartMeans`): płat z izby leży w atlasie obok płata z podwórza, setki razy jaśniejszego, i OIDN przelewał kolor przez granicę, osobno w każdym kanale. Dawało to tęczowe plamy na deskach sufitu, listwach i kaflach. Każdy płat jest teraz dzielony przez swoją średnią, a po filtrze mnożony z powrotem.
+- **RGBM z pierwiastkiem** (`power: 2`): liniowy zostawiał ciemnym izbom kilka–kilkadziesiąt poziomów na kanał.
 - **Lampy** (`--lamp`), kolor gruntu (`--ground`), nazwa obiektu w `extras` prymitywu, odszumianie mapy kierunku.
 - **Same sondy** (`--only-probes`): nowe `probes.bin` w gotowym bake'u, w skryptach `SONDY=1`.
 - **Portale** (`--portal`): próbkowanie wprost przez okna i drzwi. Przy 48 próbkach izby wychodzą lepiej niż przy 96 bez portali.
@@ -48,7 +53,7 @@ Drzwi i okna są osobnymi strefami `ruch_<nazwa>` (`lib.py: ruchome`, opis w `ru
 
 ## Decyzje w podglądzie
 
-- Tonacja `NeutralToneMapping`, ekspozycja mierzona w 75% średnią logarytmiczną, rozjaśnione cienie (`droGamma` 0,2): dobrane do percentyli jasności kadrów (`narzedzia/tony.py`).
+- Tonacja `NeutralToneMapping`, ekspozycja mierzona w 75% średnią logarytmiczną, rozjaśnione cienie (`droGamma` 0,2): dobrane do percentyli jasności kadrów (`narzedzia/tony.py`). Największa ekspozycja to 64 w pochmurny dzień; przy ciemniejszym niebie rośnie, inaczej izby o złotej godzinie toną w czerni.
 - Szyby: „metal” o F0 ok. 0,15 (cztery powierzchnie szkła okna skrzynkowego), odblask dodawany w całości, krycie tylko dla tła.
 - Siatka ogrodzenia i firanki półprzezroczyste; z maską alfa znikały w mipmapach.
 - Ścianki boczne desek i ram czytają ortofoto z przesunięciem o głębokość, inaczej powstają smugi.

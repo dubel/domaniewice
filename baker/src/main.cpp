@@ -248,15 +248,18 @@ int main(int argc, char** argv) {
     dirPx[i] = uint8_t(std::fmin(255.0f, std::fmax(0.0f, v * 255.0f + 0.5f)));
   }
   stbi_write_png((fs::path(outDir) / "lightmap-dir.png").string().c_str(), W, H, 4, dirPx.data(), W * 4);
-  // RGBM in 8-bit PNG for the browser (a few MB instead of 16): rgb * a * kRgbmRange = irradiance.
+  // RGBM in 8-bit PNG for the browser (a few MB instead of 16): (rgb * a)^2 * kRgbmRange = irradiance. The square
+  // root keeps dark rooms smooth: with a linear code everything below range/255 = 0.06 fell into the first step of M,
+  // with a handful of levels left per channel, which showed as coloured blotches once the exposure rose.
   const float kRgbmRange = 16.0f;
   std::vector<uint8_t> rgbm(size_t(W) * H * 4);
   for (size_t i = 0; i < size_t(W) * H; ++i) {
-    const float* c = &lightmap[i * 3];
-    float m = std::fmin(1.0f, std::fmax(std::fmax(c[0], std::fmax(c[1], c[2])) / kRgbmRange, 1.0f / 255.0f));
+    float c[3];
+    for (int k = 0; k < 3; ++k) c[k] = std::sqrt(std::fmax(0.0f, lightmap[i * 3 + k]) / kRgbmRange);
+    float m = std::fmin(1.0f, std::fmax(std::fmax(c[0], std::fmax(c[1], c[2])), 1.0f / 255.0f));
     m = std::ceil(m * 255.0f) / 255.0f;
     for (int k = 0; k < 3; ++k)
-      rgbm[i * 4 + k] = uint8_t(std::fmin(255.0f, std::fmax(0.0f, c[k] / (m * kRgbmRange) * 255.0f + 0.5f)));
+      rgbm[i * 4 + k] = uint8_t(std::fmin(255.0f, std::fmax(0.0f, c[k] / m * 255.0f + 0.5f)));
     rgbm[i * 4 + 3] = uint8_t(m * 255.0f + 0.5f);
   }
   stbi_write_png((fs::path(outDir) / "lightmap-rgbm.png").string().c_str(), W, H, 4, rgbm.data(), W * 4);
@@ -295,7 +298,7 @@ int main(int argc, char** argv) {
 
   std::string probeMaterials;
   for (const auto& n : probeNames) probeMaterials += (probeMaterials.empty() ? "\"" : ", \"") + n + "\"";
-  probeJson += ",\n  \"lightmapRGBM\": {\"file\": \"lightmap-rgbm.png\", \"range\": 16}";
+  probeJson += ",\n  \"lightmapRGBM\": {\"file\": \"lightmap-rgbm.png\", \"range\": 16, \"power\": 2}";
   probeJson += ",\n  \"vertexLit\": true";
   if (!probeNames.empty()) probeJson += ",\n  \"probeMaterials\": [" + probeMaterials + "]";
   double total = std::chrono::duration<double>(std::chrono::steady_clock::now() - t0).count();

@@ -18,9 +18,9 @@ const MAKS = 3;
 
 const wierzch = 'varying vec2 vUv; void main() { vUv = uv; gl_Position = vec4(position.xy, 0.0, 1.0); }';
 const probki = [...Array(MAKS).keys()];
-const naglowek = (zakres) => /* glsl */ `varying vec2 vUv;
+const naglowek = ({ range, power = 1 }) => /* glsl */ `varying vec2 vUv;
   ${probki.map((i) => `uniform sampler2D e${i}, d${i}; uniform vec3 g${i};`).join('\n')}
-  vec3 swiatlo(sampler2D t, vec3 g) { vec4 c = texture2D(t, vUv); return c.rgb * c.a * ${zakres.toFixed(1)} * g; }`;
+  vec3 swiatlo(sampler2D t, vec3 g) { vec4 c = texture2D(t, vUv); return pow(c.rgb * c.a, vec3(${power.toFixed(1)})) * ${range.toFixed(1)} * g; }`;
 
 const obraz = (() => {
   const loader = new THREE.ImageBitmapLoader().setOptions({ premultiplyAlpha: 'none', colorSpaceConversion: 'none', imageOrientation: 'none' });
@@ -67,11 +67,15 @@ export class Swiatlo {
     this.lightmap = this.cel.texture;
     this.kierunek = this.celKierunek.texture;
     const uniforms = Object.fromEntries(probki.flatMap((i) => [[`e${i}`, { value: null }], [`d${i}`, { value: null }], [`g${i}`, { value: new THREE.Vector3() }]]));
-    const zakres = meta.lightmapRGBM.range;
-    this.suma = new FullScreenQuad(new THREE.ShaderMaterial({ uniforms, vertexShader: wierzch, depthTest: false, fragmentShader: /* glsl */ `${naglowek(zakres)}
-      void main() { gl_FragColor = vec4(${probki.map((i) => `swiatlo(e${i}, g${i})`).join(' + ')}, 1.0); }` }));
+    this.suma = new FullScreenQuad(new THREE.ShaderMaterial({ uniforms, vertexShader: wierzch, depthTest: false, fragmentShader: /* glsl */ `${naglowek(meta.lightmapRGBM)}
+      // Szum o wielkości kroku formatu 11-11-10 (6 i 5 bitów mantysy): bez niego gładkie ściany dostają barwne pasy
+      void main() {
+        vec3 s = ${probki.map((i) => `swiatlo(e${i}, g${i})`).join(' + ')};
+        vec3 r = fract(sin(vec3(dot(gl_FragCoord.xy, vec2(12.9898, 78.233)), dot(gl_FragCoord.xy, vec2(39.346, 11.135)), dot(gl_FragCoord.xy, vec2(73.156, 52.235)))) * 43758.5453) - 0.5;
+        gl_FragColor = vec4(s * (1.0 + r * vec3(1.0, 1.0, 2.0) / 90.0), 1.0);
+      }` }));
     // Kierunek i człon półlambertowski ważone jasnością: dokładnie to, co dałby jeden bake z wszystkimi światłami
-    this.sumaKierunku = new FullScreenQuad(new THREE.ShaderMaterial({ uniforms, vertexShader: wierzch, depthTest: false, blending: THREE.NoBlending, fragmentShader: /* glsl */ `${naglowek(zakres)}
+    this.sumaKierunku = new FullScreenQuad(new THREE.ShaderMaterial({ uniforms, vertexShader: wierzch, depthTest: false, blending: THREE.NoBlending, fragmentShader: /* glsl */ `${naglowek(meta.lightmapRGBM)}
       void main() {
         vec4 s = vec4(0.0); float w = 1e-9, k;
         ${probki.map((i) => `k = dot(swiatlo(e${i}, g${i}), vec3(0.2126, 0.7152, 0.0722)); s += k * texture2D(d${i}, vUv); w += k;`).join('\n')}

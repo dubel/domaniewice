@@ -99,6 +99,10 @@ struct Lighting {
   V3 ground{0.12f, 0.11f, 0.10f};
   std::vector<Portal> portals;
   std::vector<Lamp> lamps;
+  // Denoised irradiance of the first lightmap pass (W*H*3). Once set, paths end at the first atlas-lit surface and read
+  // it there: a small sunlit patch no longer has to be found again by every path, which is what left coloured stains.
+  std::vector<float> gather;
+  bool gatherHasSun = false;  // the direct sun is already in `gather`
 };
 
 struct BakeOptions {
@@ -136,7 +140,8 @@ struct BakeResult {
   std::vector<uint8_t> state;  // per texel: 0 not covered, 1 baked, 2 dropped as buried in geometry
   std::vector<float> dir;      // W*H*4: dominant direction * directionality (world), half-Lambert of the baked normal
 };
-BakeResult bakeLightmap(const Scene& scene, const Lighting& light, const BakeOptions& opt);
+// Leaves its first pass in light.gather, so the vertex and probe bakes that follow use it too.
+BakeResult bakeLightmap(const Scene& scene, Lighting& light, const BakeOptions& opt);
 
 // probes.cpp
 struct ProbeGrid {

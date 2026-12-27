@@ -4,7 +4,7 @@ import os
 import numpy as np
 
 import bryla as B
-from lib import ROOT, fbm1, nrm, rot, szum2
+from lib import fbm1, model, nrm, rot, szum2
 from zewnatrz import DRZWI_SK, OKNA, pr
 
 W = B.WN; P0, PS, SU = B.PODLOGA, B.PODLOGA_SIEN, B.SUFIT; X0, X1, YK0, YK1, YP0, YP1 = (W[k] for k in ('x0', 'x1', 'yk0', 'yk1', 'yp0', 'yp1')); DP = (1.66, 2.50); HD = P0 + 1.84   # drzwi kuchnia → pokój
@@ -19,6 +19,7 @@ MATERIALY = {
     'klepisko': ('klepisko', 1.6, None, .95, 0, ''), 'schodek': ('schodek', 1.1, None, .9, 0, ''), 'glosnik': ('glosnik', .12, None, .95, 0, ''), 'skala': ('skala', 1, None, .15, 0, ''), 'zarowka_kuchnia': (None, 1, (.10, .10, .10), .4, 0, ''), 'zarowka_pokoj': (None, 1, (.10, .10, .10), .4, 0, ''),
     # pobrane modele: narzedzia/modele.py
     'trzonek': ('zarowka', 1, None, .4, 0, 'dwie'), 'banka_kuchnia': ('banka', 1, None, .1, 0, 'dwie alfa'), 'banka_pokoj': ('banka', 1, None, .1, 0, 'dwie alfa'), 'czajnik': ('czajnik', 1, None, .2, 0, 'dwie'), 'czajnik_pokr': ('czajnik_pokr', 1, None, .2, 0, 'dwie'),
+    'garnek': ('garnek', 1, None, .2, 0, ''), 'garnek_pokr': ('garnek_pokr', 1, None, .3, 0, ''), 'termos': ('termos', 1, None, .35, 0, ''), 'lopata': ('lopata', 1, None, .7, 0, ''),
     'lodowka_a': ('lodowka_a', 1, None, .5, 0, ''), 'lodowka_b': ('lodowka_b', 1, None, .5, 0, ''), 'lodowka_wn_a': ('lodowka_a', 1, None, .5, 0, ''), 'lodowka_wn_b': ('lodowka_b', 1, None, .5, 0, ''), 'lodowka_polka': ('lodowka_polka', 1, None, .5, 0, 'alfa'),
     'emalia': ('emalia', .9, None, .2, 0, ''), 'emalia_nieb': (None, 1, (.035, .06, .17), .22, 0, ''), 'emalia_czerw': (None, 1, (.30, .012, .020), .16, 0, ''), 'emalia_jasnonieb': (None, 1, (.16, .34, .46), .25, 0, ''),
     'zeliwo': (None, 1, (.028, .025, .023), .55, .4, ''), 'chrom': (None, 1, (.48, .48, .47), .25, .25, ''), 'plast_czarny': (None, 1, (.014, .014, .015), .4, 0, ''), 'kineskop': (None, 1, (.12, .20, .165), .10, 0, ''), 'lustro': (None, 1, (.30, .28, .19), .12, 0, ''),
@@ -29,12 +30,6 @@ MATERIALY = {
     'kwiat_bialy': (None, 1, (.68, .60, .60), .8, 0, 'dwie'), 'kwiat_czerw': (None, 1, (.35, .02, .03), .8, 0, 'dwie'), 'lisc_szt': (None, 1, (.03, .09, .035), .7, 0, 'dwie'), 'szklo_waz': (None, 1, (.62, .66, .62), .08, 0, ''), 'papier': (None, 1, (.66, .62, .52), .9, 0, 'dwie'), 'skaj': (None, 1, (.20, .23, .15), .5, 0, ''),
 }
 rng = np.random.default_rng(77); lin = np.linspace
-
-
-def model(Z, plik, czesc, mat, o, R=np.eye(3), skala=1, dwustr=False):
-    """Część pobranego modelu (narzedzia/modele.py): R i skala wokół zera modelu, potem przesunięcie o; dwustr = także odwrócone ściany."""
-    d = np.load(os.path.join(ROOT, 'build', 'modele', plik + '.npz')); V, N, U, F = (d[f'{czesc}_{k}'] for k in 'VNUF'); V = V * skala @ np.asarray(R).T + np.array(o, float); N = N / skala @ np.asarray(R).T
-    for s in (1, -1)[:1 + dwustr]: Z._put(mat, V, N * s, U, np.concatenate([F[:, ::s], F[:, ::s][:, 2:]], 1))
 
 
 def zarowka(Z, x, y, izba):
@@ -288,7 +283,7 @@ def kuchnia(Z):
     for i, (a, l, k) in enumerate(((3.42, .9, 9), (3.50, .78, 13), (3.57, .7, 6))): Z.box('deski', (a - .03, y0 - .09 - .022 * i, P0), (a + .03, y0 - .072 - .022 * i, P0 + l * .72), uv='drewno', faza=.003, R=rot((0, 1, 0), k - 8) @ rot((1, 0, 0), -7))
     # czajnik, garnek, talerz, drewienko, pogrzebacz
     c = np.array([2.86, 2.63, zt]); Z.toczony('emalia', c, [(0, 0), (.10, 0), (.125, .012), (.13, .03), (.118, .03), (.10, .012), (0, .01)], 30); [model(Z, 'czajnik', q, m, c + (0, 0, .012), rot((0, 0, 1), -115), .245) for q, m in (('korpus', 'czajnik'), ('pokrywka', 'czajnik_pokr'))]
-    naczynie(Z, 'emalia_nieb', (3.24, 2.71, zt), .115, .118, .17); Z.toczony('rdza', (3.24, 2.71, zt + .165), [(.124, 0), (.12, .012), (.06, .024), (0, .028)], 30); Z.toczony('plast_czarny', (3.24, 2.71, zt + .19), [(.008, 0), (.016, .012), (.012, .024), (0, .026)], 12)
+    [model(Z, 'garnek', q, 'garnek_pokr' if q == 'pokrywka' else 'garnek', (3.24, 2.71, zt), rot((0, 0, 1), 20), 1.24) for q in ('korpus', 'ucha', 'pokrywka')]
     Z.box('drewno_jasne2', (2.66, 2.80, zt), (2.84, 2.85, zt + .04), R=rot((0, 0, 1), 25), uv='drewno', faza=.004); u = lin(0, np.pi, 18); Z.rurka('rdza', np.stack([np.full(18, x0 - .03) - .02 * np.sin(u), 2.60 + .13 * np.cos(u), zt + .02 - .20 * np.sin(u) ** .8], -1), .004, 6)
     # wałek ceraty na ściance, półka z szufladkami, pokrywki
     Z.toczony('plast_czarny', (2.72, YK1 - .055, 1.545), [(0, 0), (.036, 0), (.042, .01), (.042, .64), (.036, .65), (0, .65)], 18, rot((0, 1, 0), 90)); poducha(Z, 'pasy_zielone', (3.05, YK1 - .06, 1.60), .30, .07, .05, None, 12, .02)
@@ -298,7 +293,7 @@ def kuchnia(Z):
     for z, r in ((1.62, .085), (1.80, .075)): Z.toczony('emalia', (4.12, YK1 - .010, z), [(r, 0), (r * .96, .010), (r * .5, .022), (0, .026)], 26, rot((1, 0, 0), 90)); Z.toczony('plast_czarny', (4.12, YK1 - .034, z), [(.007, 0), (.013, .012), (0, .02)], 10, rot((1, 0, 0), 90))
     # stolik z ceratą i termosem
     x0, x1, y0, y1, zt = 3.76, 4.38, 2.44, 2.89, .84; [Z.box('meblowe', (a, b, P0), (a + .045, b + .045, zt), uv='drewno', faza=.004) for a in (x0 + .02, x1 - .065) for b in (y0 + .02, y1 - .065)]; Z.box('meblowe', (x0 + .02, y0 + .02, zt - .1), (x1 - .02, y1 - .02, zt), uv='drewno'); zawin(Z, 'cerata', (x0, x1), (y0, y1), zt + .006, .15, zao=.004, fala=.007, seed=3)
-    c = (4.02, 2.74, zt + .007); Z.toczony('rdza', c, [(0, 0), (.040, 0), (.042, .008), (.042, .19), (.036, .205)], 22); Z.toczony('chrom', c, [(.043, .0), (.0435, .02)], 22); Z.toczony('emalia', (c[0], c[1], c[2] + .205), [(.034, 0), (.036, .004), (.040, .072), (.038, .075), (0, .075)], 22); Z.box('papier', (4.18, 2.60, zt + .01), (4.32, 2.66, zt + .035), R=rot((0, 0, 1), 24), faza=.003)
+    model(Z, 'termos', 'korpus', 'termos', (4.02, 2.74, zt + .007), rot((0, 0, 1), 140), .92); Z.box('papier', (4.18, 2.60, zt + .01), (4.32, 2.66, zt + .035), R=rot((0, 0, 1), 24), faza=.003)
     # ręcznik i zasłona przy drzwiach do pokoju
     zwis(Z, 'recznik', (2.62, YK1 - .06, 1.98), (2.72, YK1 - .06, 1.98), .62, 3, .02, .02, (50, 12), (0, -1, 0), .15, 2); Z.rurka('rdza', [(2.62, YK1, 2.0), (2.62, YK1 - .04, 1.985), (2.62, YK1 - .05, 2.0)], .004, 6); zwis(Z, 'zaslona_nieb', (2.53, YK1 - .05, 2.12), (2.64, YK1 - .045, 2.12), 1.72, 4, .018, 0, (90, 16), (0, -1, 0), .25, 5); Z.rurka('chrom', [(1.55, YK1 - .05, 2.13), (2.68, YK1 - .05, 2.13)], .008, 8, True)
     # szafka narożna z naczyniami, ręcznik w kratę
@@ -402,9 +397,9 @@ def sien(Z):
     ubranie(Z, 'plaszcz_ciemny', (xs - .075, 1.42, 1.20), .98, .08, .32, .13, 4, 2, xs, pochyl=.05); ubranie(Z, 'kurtka_ziel', (xs - .13, 1.20, 1.20), .84, .07, .34, .13, 5, 6, xs); ubranie(Z, 'koszula', (xs - .13, 1.43, 1.25), .60, .09, .30, .12, 5, 1, xs, skos=.10, pochyl=.10); ubranie(Z, 'koszula_jasna', (xs - .20, 1.27, 1.28), .68, .08, .50, .15, 4, 4, xs, skos=-.05, pochyl=.12)
     rekaw(Z, 'koszula', [(xs - .15, 1.50, 1.14), (xs - .18, 1.60, .94), (xs - .17, 1.62, .74), (xs - .16, 1.60, .54)], (.060, .056, .046, .038, .046), 2); rekaw(Z, 'koszula_jasna', [(xs - .23, 1.10, 1.14), (xs - .27, 1.00, .92), (xs - .25, 1.01, .70), (xs - .24, 1.05, .56)], (.064, .058, .048, .040, .050), 5); rekaw(Z, 'kurtka_ziel', [(xs - .14, 1.06, 1.02), (xs - .16, 1.01, .72), (xs - .15, 1.03, .40)], (.055, .055, .05), 7)
     ubranie(Z, 'plaszcz_braz', (xs - .08, .90, 1.10), 1.06, .12, .34, .13, 4, 8, xs, pochyl=-.03); ubranie(Z, 'dzins', (xs - .13, .70, 1.06), .86, .12, .32, .14, 5, 9, xs); ubranie(Z, 'plaszcz_ciemny', (xs - .06, .50, 1.10), .85, .10, .26, .11, 5, 11, xs); Z.rurka('plast_ziel', [(xs - .20, .88, .92), (xs - .19, .84, 1.00), (xs - .17, .80, 1.08), (xs - .16, .75, 1.05), (xs - .16, .72, 1.00)], .007, 8)
-    # półka z puszką, szufla w narożniku
+    # półka z puszką, łopata w narożniku
     Z.box('deski', (XS1 - .19, 1.74, .80), (XS1 - .01, 2.56, .828), uv='drewno', faza=.006, R=rot((1, 0, 0), 1.2)); [Z.box('deski', (XS1 - .15, a, .66), (XS1 - .01, a + .03, .80), uv='drewno', faza=.004) for a in (1.88, 2.38)]; Z.toczony('rdza', (XS1 - .11, 2.36, .828), [(0, 0), (.055, 0), (.056, .008), (.053, .012), (.053, .125), (.056, .13), (.050, .132), (.049, .02), (0, .02)], 24); poducha(Z, 'papier', (XS1 - .11, 2.02, .845), .16, .13, .07, seed=17, zg=.03, n=22); naczynie(Z, 'emalia', (XS1 - .10, 1.86, .83), .035, .045, .08)
-    Z.rurka('deski', [(6.90, 2.50, PS + .34), (6.99, 2.57, .30), (7.07, 2.63, .66)], [.017, .016, .015], 10, True); Z.rurka('deski', [(7.03, 2.60, .665), (7.12, 2.655, .665)], .014, 10, True); a, b = np.meshgrid(lin(-1, 1, 14), lin(0, 1, 12)); [Z.siatka('deski', np.stack([6.88 + .16 * a * .8 - .03 * b, 2.46 - .14 * (1 - b) ** 2 + .05 * a * a + .16 * a * .25 + gr, PS + .01 + .38 * b], -1), na=(0, zn, -.3 * zn)) for gr, zn in ((0, -1), (.008, 1))]; Z.box('deski', (6.78, 2.44, PS + .34), (7.00, 2.475, PS + .385), uv='drewno', faza=.005, R=rot((0, 0, 1), 14))
+    model(Z, 'lopata', 'korpus', 'lopata', (6.99, 2.53, PS + .487), rot((0, 0, 1), -35) @ rot((1, 0, 0), -11), .97)
     # płatki farby i wapna pod ścianą, na stopniach i przy progu, kilka zeschłych liści
     for i in range(460):
         k = i % 4; x, y = (B.D + .20 + abs(g.normal(0, .22)), g.uniform(YS0 + .05, D0 - .1)) if k < 2 else (g.uniform(B.D + .3, 6.9), g.uniform(YS0 + .05, 2.6)) if k == 2 else (g.uniform(B.D + .06, sx2 - .03), g.choice([g.uniform(s0 + .02, 1.29), g.uniform(1.88, s1 - .04)]))

@@ -31,7 +31,7 @@ Plik do wznowienia pracy po utracie kontekstu. Potok: docs/POTOK.md, założenia
 - Łuszcząca się farba z samego szumu wygląda jak kamuflaż; maska ze zdjęcia (`wood_peeling_paint_weathered`) od razu jest wiarygodna.
 - Paczka dzieli bufory indeksów między siatkami, a BVH domyślnie przestawia je w miejscu: ginęły kolizje. Dlatego `indirect: true` w `walk.js`. Test trasy robić na paczce, nie tylko na surowym bake'u.
 - Sondy we wnętrzach potrzebują tysięcy próbek (64 dawały sam szum); kosztują sekundy.
-- Plamy we wnętrzach w dzień to mała liczba próbek, nie błąd: przy 256 i więcej znikają.
+- Szare plamy we wnętrzach to mała liczba próbek. Kolorowe (tęczowe) nie: robiło je odszumianie całego atlasu naraz, więc więcej próbek ich nie usuwało. Naprawa: wyrównanie jasności płatów przed OIDN (docs/POTOK.md).
 - Izby są ciemne w ścieżkowaniu bez pomocy: okna widać pod małym kątem. Portale w bakerze (`--portal`) dają przy 48 próbkach obraz lepszy niż 96 próbek bez nich.
 - Firany muszą przepuszczać światło (`--translucent`), inaczej pokój jest czarny.
 - Kadry mają automatyczną ekspozycję i przepalone okna; pomiar w `web/post.js` jest bliżej średniej logarytmicznej.
@@ -39,3 +39,4 @@ Plik do wznowienia pracy po utracie kontekstu. Potok: docs/POTOK.md, założenia
 - Zagęszczając pędy sprawdzić kadry z wnętrza: kręte pędy przebijały ścianę kuchni; `pnacza.py` dociska je teraz do lica.
 - Otwór w rdzeniu ściany musi być większy niż ościeżnica, inaczej obie płaszczyzny się pokrywają i widać kratkę.
 - three mnoży odblask przez krycie: szyba wymaga premultiplikacji.
+- Dom oglądać też od strony pola: pod szczytem przy siatce i w oborze były dziury, których nie pokazywał żaden kadr z nagrania.

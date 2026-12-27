@@ -166,3 +166,9 @@ def szum2(x, y, seed=0, base=1.0, okt=4):
         h = lambda a_, b_: np.abs(np.modf(np.sin(a_ * 127.1 + b_ * 311.7 + seed * 74.7 + k * 19.19) * 43758.5453)[0])
         s += a * ((h(i, j) * (1 - f) + h(i + 1, j) * f) * (1 - g) + (h(i, j + 1) * (1 - f) + h(i + 1, j + 1) * f) * g); t += a; a *= .5
     return s / t - .5
+
+
+def model(Z, plik, czesc, mat, o, R=np.eye(3), skala=1, dwustr=False):
+    """Część pobranego modelu (narzedzia/modele.py): R i skala wokół zera modelu, potem przesunięcie o; dwustr = także odwrócone ściany."""
+    d = np.load(os.path.join(ROOT, 'build', 'modele', plik + '.npz')); V, N, U, F = (d[f'{czesc}_{k}'] for k in 'VNUF'); V = V * skala @ np.asarray(R).T + np.array(o, float); N = N / skala @ np.asarray(R).T
+    for s in (1, -1)[:1 + dwustr]: Z._put(mat, V, N * s, U, np.concatenate([F[:, ::s], F[:, ::s][:, 2:]], 1))

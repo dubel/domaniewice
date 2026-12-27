@@ -30,6 +30,14 @@ Pobrane ze Sketchfab na licencji [CC BY 4.0](https://creativecommons.org/license
 | [Old Fridge](https://sketchfab.com/3d-models/old-fridge-6b2862c241754f5d81690e8664e41091) | [sergeilihandristov](https://sketchfab.com/sergeilihandristov) | usunięte magnesy, drzwiczki oddzielone od korpusu, skala |
 | [Old Kettle with Lid](https://sketchfab.com/3d-models/old-kettle-with-lid-5c109d4cc69946b4add01824b9e8aed8) | [Odin Branigan](https://sketchfab.com/Odin.Branigan) | przemalowany na czerwoną emalię, mniej trójkątów |
 
+Z [Poly Haven](https://polyhaven.com) na licencji CC0; pobiera je `narzedzia/pobierz_modele.py`.
+
+| Model | Co zmieniono |
+| --- | --- |
+| [Enamel pot](https://polyhaven.com/a/pot_enamel_01) | przemalowany na granatową emalię bez wzoru, skala |
+| [Plastic thermos](https://polyhaven.com/a/plastic_thermos) | korpus przemalowany na brązowo |
+| [Rusted spade](https://polyhaven.com/a/rusted_spade_01), [Old tyre](https://polyhaven.com/a/old_tyre) | bez zmian |
+
 ## Dźwięki
 
 Wszystkie nagrania: Joseph Sardin, [BigSoundBank](https://bigsoundbank.com), [CC0 1.0](https://bigsoundbank.com/licenses.html). Pobiera i tnie je `narzedzia/dzwieki.py` do `build/dzwieki/`. Numer jest końcówką adresu strony (`-s<numer>.html`).

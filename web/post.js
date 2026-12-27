@@ -31,6 +31,7 @@ export class HdrPipeline {
     maxDistance = 40, adapt = 1, reference = 0.18 } = {}) {
     this.renderer = renderer;
     this.key = key;
+    this.limit = 64; // największa ekspozycja; decyduje o jasności ciemnych izb
     this.ev = ev;
     this.adaptRate = adaptRate;
     this.reset = true;
@@ -233,17 +234,17 @@ export class HdrPipeline {
     }));
     this.exposeQuad = new FullScreenQuad(new THREE.ShaderMaterial({
       defines: { PROG_JASNY: '0.12', PROG: '0.42', RAMIE: '0.085' },
-      uniforms: { scene: { value: null }, adapted: { value: null }, key: { value: key }, compensation: { value: 1 },
+      uniforms: { scene: { value: null }, adapted: { value: null }, key: { value: key }, limit: { value: 64 }, compensation: { value: 1 },
         adapt0: { value: adapt }, adaptJasne: { value: adapt }, reference: { value: reference }, wnetrze: { value: 0 }, noc: { value: 0 } },
       vertexShader: quadVertex,
       fragmentShader: /* glsl */ `
-        uniform sampler2D scene, adapted; uniform float key, compensation, adapt0, adaptJasne, reference, wnetrze, noc; varying vec2 vUv;
+        uniform sampler2D scene, adapted; uniform float key, limit, compensation, adapt0, adaptJasne, reference, wnetrze, noc; varying vec2 vUv;
         void main() {
           float average = max(texture2D(adapted, vec2(0.5)).r, 1e-4);
           // Kadr jaśniejszy niż w pochmurny dzień (> PROG_JASNY) ma też tak wyglądać: ekspozycja nadąża słabiej
           float ciemny = min(average, PROG_JASNY);
           float metered = pow(ciemny, adapt0) * pow(max(reference, 1e-4), 1.0 - adapt0) * pow(average / ciemny, adaptJasne);
-          float exposure = clamp(key / metered, 0.25, 64.0) * compensation;
+          float exposure = clamp(key / metered, 0.25, limit) * compensation;
           vec3 c = texture2D(scene, vUv).rgb * exposure;
           // W izbie: logarytmiczne ramię powyżej bieli, żeby za oknem zostały drzewa i niebo zamiast plamy.
           float l = dot(c, vec3(0.2126, 0.7152, 0.0722));
@@ -407,6 +408,7 @@ export class HdrPipeline {
     e.adapted.value = next.texture;
     e.compensation.value = 2 ** this.ev;
     e.adapt0.value = this.adapt;
+    e.limit.value = this.limit;
     e.adaptJasne.value = this.adaptJasne ?? this.adapt;
     e.reference.value = this.reference;
     e.wnetrze.value = this.wnetrze;

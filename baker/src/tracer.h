@@ -14,6 +14,8 @@ inline constexpr float kPi = 3.14159265358979f;
 
 struct Rng {  // PCG32
   uint64_t state, inc;
+  float lead[4] = {};  // well-spread values handed out before the random ones
+  int used = 4;
   Rng(uint64_t seed, uint64_t seq) : state(0), inc((seq << 1u) | 1u) {
     next();
     state += seed;
@@ -26,7 +28,18 @@ struct Rng {  // PCG32
     uint32_t rot = uint32_t(old >> 59u);
     return (xorshifted >> rot) | (xorshifted << ((-rot) & 31));
   }
-  float uniform() { return float(next() >> 8) * (1.0f / 16777216.0f); }
+  float uniform() { return used < 4 ? lead[used++] : float(next() >> 8) * (1.0f / 16777216.0f); }
+  // Sample `s` of a texel: its first direction comes from the 4D R-sequence, shifted per texel, so directions
+  // cover the hemisphere and the windows evenly. endStratum() returns to plain random numbers.
+  void stratum(const float shift[4], int s) {
+    static constexpr double kStep[4] = {0.8566748838545029, 0.7338918566271260, 0.6287067210378087, 0.5385972572236101};
+    for (int k = 0; k < 4; ++k) {
+      const double v = shift[k] + kStep[k] * (s + 1);
+      lead[k] = std::fmin(float(v - std::floor(v)), 0.99999994f);
+    }
+    used = 0;
+  }
+  void endStratum() { used = 4; }
 };
 
 inline void onb(const V3& n, V3& t, V3& b) {  // Duff et al. 2017
@@ -66,6 +79,7 @@ inline const uint8_t* texel(const Image& img, V2 uv) {  // nearest, repeat
 struct Tri {
   uint32_t v[3];  // indices into the flattened vertex arrays
   int mat;
+  bool atlas;  // lit through the lightmap, not per vertex
 };
 
 struct Tracer {
@@ -89,7 +103,7 @@ struct Tracer {
       uv1.insert(uv1.end(), p.uv1.begin(), p.uv1.end());
       uv1.resize(pos.size());  // vertex-lit primitives have no atlas UVs
       for (size_t t = 0; t + 2 < p.idx.size(); t += 3)
-        tris.push_back({{base + p.idx[t], base + p.idx[t + 1], base + p.idx[t + 2]}, p.material});
+        tris.push_back({{base + p.idx[t], base + p.idx[t + 1], base + p.idx[t + 2]}, p.material, !p.vertexLit});
     }
     V3 lo(1e30f, 1e30f, 1e30f), hi(-1e30f, -1e30f, -1e30f);
     for (const auto& p : pos) {
@@ -309,6 +323,17 @@ struct Tracer {
     return E;
   }
 
+  // First-pass irradiance at a hit, bilinear.
+  V3 gathered(const Hit& h) const {
+    const int W = scene.lightmapWidth, H = scene.lightmapHeight;
+    const V2 uv = lerpUv(uv1, *h.tri, h.u, h.v);
+    const float x = std::fmin(std::fmax(uv.x * W - 0.5f, 0.0f), W - 1.001f), y = std::fmin(std::fmax(uv.y * H - 0.5f, 0.0f), H - 1.001f);
+    const int x0 = int(x), y0 = int(y);
+    const float fx = x - x0, fy = y - y0;
+    const auto at = [&](int i, int j) { const float* c = &light.gather[(size_t(j) * W + i) * 3]; return V3(c[0], c[1], c[2]); };
+    return (at(x0, y0) * (1 - fx) + at(x0 + 1, y0) * fx) * (1 - fy) + (at(x0, y0 + 1) * (1 - fx) + at(x0 + 1, y0 + 1) * fx) * fy;
+  }
+
   // Radiance arriving at the texel from direction d (cosine-sampled), with up to `bounces` diffuse bounces.
   V3 radiance(V3 o, V3 d, int bounces, Rng& rng, bool& firstBackface) const {
     V3 L, T(1, 1, 1);
@@ -325,6 +350,13 @@ struct Tracer {
       }
       V3 a = albedo(*h.tri, h.u, h.v);
       L += T * m.emissive;
+      // Two-sided and translucent surfaces have one atlas value for two faces: those paths go on as usual.
+      if (!light.gather.empty() && h.tri->atlas && !m.doubleSided && m.translucent <= 0) {
+        V3 E = gathered(h);
+        if (light.sunIrradiance > 0 && !light.gatherHasSun) E += sunIrradiance(h.p, h.n, h.ng, rng);
+        L += T * a * E * (1.0f / kPi);
+        break;
+      }
       if (light.sunIrradiance > 0) L += T * a * sunIrradiance(h.p, h.n, h.ng, rng) * (1.0f / kPi);
       if (!light.lamps.empty()) L += T * a * lampIrradiance(h.p, h.n, h.ng, rng) * (1.0f / kPi);
       T *= a;

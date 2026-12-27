@@ -234,6 +234,9 @@ swiatlo.poZmianie = () => {
   // Punkt odniesienia częściowej adaptacji: średnia jasność kadru na dworze (~połowa luminancji horyzontu) w pochmurny dzień
   pipeline.reference = 0.35;
   pipeline.adapt = noc ? 0.72 : swiatlo.pora === 'dzień' ? bazaEkspozycji.adapt : 0.95;
+  // 64 daje w pochmurny dzień jasność izb z kadrów (narzedzia/tony.py); przy ciemniejszym niebie odpowiednio więcej, z lekkim niedoświetleniem
+  const lum = (c) => 0.2126 * c.r + 0.7152 * c.g + 0.0722 * c.b, { zenit, horyzont } = swiatlo.niebo;
+  pipeline.limit = noc ? 64 : 64 * Math.max(1, 1.68 / (lum(zenit) + lum(horyzont))) ** 0.8;
   pipeline.adaptJasne = swiatlo.pogoda === 'słońce' && !noc ? 0.6 : null;
   pipeline.mgla.color.copy(swiatlo.niebo.horyzont);
   pipeline.mgla.density = { 'mgła': 0.055, deszcz: 0.007, 'słońce': swiatlo.pora === 'złota godzina' ? 0.0012 : 0 }[swiatlo.pogoda] ?? 0; // o zachodzie lekka, złota zamglona dal
