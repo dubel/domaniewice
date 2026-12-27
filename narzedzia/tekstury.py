@@ -99,7 +99,7 @@ def zdjeciowe():
         'trawa': ('sparse_grass', L(70, 125, 40), 0.0, 1.0, 1.0, 0.0, 1024),
         'ziemia': ('forest_ground_06', L(78, 66, 54), 0.4, 1.0, 1.0, 0.0, 1024),
         'beton': ('concrete_floor_worn_001', L(122, 117, 108), 0.85, 1.0, 1.0, 0.0, 1024),
-        'podloga_pokoj': ('wood_floor_worn', L(98, 48, 38), 0.3, 1.0, 0.8, 0.05, 1024),
+        'podloga_pokoj': ('wood_floor_worn', L(74, 42, 36), 0.55, 0.45, 0.8, 0.05, 1024),
         'podloga': ('raw_wooden_floor_01', L(54, 47, 42), 0.6, 1.0, 1.0, 0.05, 1024),
         'sufit': ('white_plaster_rough_01', L(214, 212, 204), 1.0, 0.5, 1.0, 0.1, 1024),
         'gruz_beton': ('concrete_floor_worn_001', L(104, 94, 82), 0.8, 1.4, 1.0, 0.0, 1024), 'slupek': ('concrete_floor_worn_001', L(76, 72, 64), 0.8, 1.4, 1.0, 0.0, 1024),
@@ -122,11 +122,11 @@ def farba_biala():
     lum = s2l(src).mean(-1); lum = lum / lum.mean()
     wood = np.array(s2l(np.array([120, 112, 104]) / 255), np.float32) * lum[..., None] ** 1.2
     white = np.array(s2l(np.array([214, 214, 206]) / 255), np.float32) * (0.92 + 0.08 * lum[..., None])
-    n = load('wood_peeling_paint_weathered', 'normal', 1024)
+    n = load('wood_peeling_paint_weathered', 'normal', 1024); gladko = np.array([128, 128, 255], np.float32)
     r = load('wood_peeling_paint_weathered', 'szorstkosc', 1024)[..., 0] / 255.0
-    for nm, keep in (('farba_biala', 0.0), ('drzwi_biale', 0.86)):
+    for nm, keep in (('farba_biala', 0.0), ('drzwi_biale', 0.96)):
         m = np.clip(paint + keep, 0, 1)[..., None]
-        save(nm, white * m + wood * (1 - m), n, r * (1 - 0.4 * m[..., 0]) + 0.1); print(nm)
+        save(nm, (white if nm == 'farba_biala' else np.array(s2l(np.array([206, 212, 208]) / 255), np.float32) * (.97 + .03 * lum[..., None])) * m + wood * (1 - m), n if nm == 'farba_biala' else (gladko + (n.astype(np.float32) - gladko) * .35).astype(np.uint8), r * (1 - 0.4 * m[..., 0]) + 0.1); print(nm)
 
 
 # ------------------------------------------------------------------ wzory proceduralne
@@ -179,7 +179,7 @@ def tapeta_kuchnia():
     """Niebieskoturkusowa tapeta w białe kwiatki; pole 1,38 × 1,52 m (12 × 8 raportów) z jednym zużyciem."""
     if NAMES and 'tapeta_kuchnia' not in NAMES: return
     k = cv2.resize(_wzor_kuchnia(4), (171, 256), interpolation=cv2.INTER_AREA); m = np.tile(k, (8, 12))[:2048, :2048]
-    base = np.array(s2l(np.array([82, 116, 130]) / 255), np.float32); white = np.array(s2l(np.array([196, 214, 210]) / 255), np.float32)
+    base = np.array(s2l(np.array([92, 109, 117]) / 255), np.float32); white = np.array(s2l(np.array([150, 172, 176]) / 255), np.float32)
     H, W_ = m.shape; fade = .42 + .3 * fbm(H, W_, 4, 6, 3); a = (m * fade)[..., None]
     img = _zuzycie(base * (1 - a) + white * a, 5); paper = fbm(H, W_, 3, 256, 9)
     save('tapeta_kuchnia', img, normal_from_height(cv2.GaussianBlur(paper * .5 + m * .25, (0, 0), .8), 2.0), .72 + .14 * paper); print('tapeta_kuchnia', m.shape)

@@ -143,10 +143,18 @@ const envBox = meta.probes && meta.environment ? {
 
 // Szyby: baker zamienia BLEND na maskę alfa 0,5 (przepuszcza światło), w podglądzie wracają jako
 // półprzezroczyste. Rozpoznawane po nazwie materiału zawierającej "szyba" albo "glass".
-// Cienka siatka ogrodzeniowa: z maską alfa znika w mipmapach już po kilku metrach, więc zostaje półprzezroczysta.
-const isMesh = (m) => m.name === 'siatka';
+// Siatka ogrodzenia i koronkowe firanki: z maską alfa oczka znikają albo się zlewają, więc zostają półprzezroczyste.
+const isMesh = (m) => /^(siatka|firanka)/.test(m.name);
 const isGlass = (m) => /szyba|glass/i.test(m.name);
 const detal = await wczytajDetale(renderer);
+function odblaskBezKrycia(m) {
+  const poprzedni = m.onBeforeCompile, klucz = m.customProgramCacheKey();
+  m.onBeforeCompile = (s, r) => {
+    poprzedni.call(m, s, r);
+    s.fragmentShader = s.fragmentShader.replace('#include <premultiplied_alpha_fragment>', '');
+  };
+  m.customProgramCacheKey = () => `${klucz}|szyba`;
+}
 const materials = new Map(); // materiał -> { lit, white }
 root.traverse((o) => {
   if (!o.isMesh || !(o.geometry.attributes.uv1 || o.geometry.attributes._irr)) return;
@@ -154,8 +162,10 @@ root.traverse((o) => {
   const lit = o.material;
   if (isGlass(lit) && !lit.userData.glass) {
     Object.assign(lit, { alphaTest: 0, transparent: true, depthWrite: false, side: THREE.DoubleSide });
-    lit.opacity = 0.22;
-    lit.color.set(0x05080a); // szyba tylko odbija i lekko przyciemnia; własnego koloru nie ma
+    // Szyba tylko odbija i lekko przyciemnia. Okna skrzynkowe: cztery powierzchnie szkła odbijają na wprost ~15%,
+    // stąd „metal” o takim F0. Odblask dodaje się w całości (premultiplikacja), krycie dotyczy tylko tła.
+    Object.assign(lit, { opacity: 0.15, metalness: 1, roughness: 0.05, premultipliedAlpha: true });
+    lit.color.setRGB(0.14, 0.15, 0.155);
     lit.userData.glass = true;
   }
   // Pędy, gałązki i źdźbła mają po kilka pikseli: mapy normalnych nie widać, a kosztuje ~1 ms GPU.
@@ -172,6 +182,7 @@ root.traverse((o) => {
     const baked = vertexIrr ? { vertexIrr: true, box: envBox } : viaProbes ? { probes, box: envBox } : { lightMapDir, box: envBox, rgbmRange: 0 };
     useBakedIndirect(lit, baked);
     if (params.get('detal') !== '0') detal(lit);
+    if (isGlass(lit)) odblaskBezKrycia(lit);
     useBakedIndirect(white, baked);
     materials.set(lit, { lit, white });
   }

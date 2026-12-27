@@ -17,13 +17,13 @@ class Pedy:
         for n, l in by.items():
             P = np.array([q[0] for q in l]); r = np.array([q[1] for q in l]); t = nrm(np.gradient(P, axis=1)); ref = np.array([.37, .61, .33]); a = nrm(np.cross(t, ref)); b = np.cross(t, a)
             an = np.arange(4) * 2 * np.pi / 3; nr = a[:, :, None] * np.cos(an)[None, None, :, None] + b[:, :, None] * np.sin(an)[None, None, :, None]; V = P[:, :, None] + nr * r[:, :, None, None]
-            ln = np.concatenate([np.zeros((len(l), 1)), np.cumsum(np.linalg.norm(np.diff(P, axis=1), axis=2), 1)], 1); of = self.g.uniform(0, 1, (len(l), 1, 1)); uv = np.stack([np.broadcast_to(ln[..., None] * .9 + of * 9, V.shape[:3]), np.broadcast_to(of + np.arange(4) * .012, V.shape[:3])], -1)
+            ln = np.concatenate([np.zeros((len(l), 1)), np.cumsum(np.linalg.norm(np.diff(P, axis=1), axis=2), 1)], 1); of = self.g.uniform(0, 1, (len(l), 1, 1)); uv = np.stack([np.broadcast_to(ln[..., None] * .22 + of * 9, V.shape[:3]), np.broadcast_to(of + np.arange(4) * .016, V.shape[:3])], -1)
             i = np.arange(len(l) * n * 4).reshape(len(l), n, 4); F = np.stack([i[:, :-1, :-1], i[:, :-1, 1:], i[:, 1:, 1:], i[:, 1:, :-1]], -1).reshape(-1, 4); Z._put(mat, V, nr, uv, F)
 
     def zwis(self, p0, out, dl, gr, r0, sw=1.0, dno=None, lev=0, odst=.03):
         """Pęd zwisający od p0; out = na zewnątrz ściany, wzdłuż ściany = out × z."""
         g = self.g; n = max(4, int(dl / .085)); al = np.cross(out, (0, 0, 1.0)); s = np.linspace(0, dl, n); f = g.uniform(.6, 1.7, 3); ph = g.uniform(0, 6.28, 6)
-        lat = sw * (.055 * np.sin(f[0] * s * 3 + ph[0]) + .028 * np.sin(f[1] * s * 8 + ph[1]) + .012 * np.sin(f[2] * s * 21 + ph[2])) + g.normal(0, .10) * s * sw; lat -= lat[0]
+        lat = sw * (.055 * np.sin(f[0] * s * 3 + ph[0]) + .028 * np.sin(f[1] * s * 8 + ph[1]) + .014 * np.sin(f[2] * s * 11 + ph[2])) + g.normal(0, .10) * s * sw; lat -= lat[0]
         d = odst + gr * np.abs(np.sin(.9 * s + ph[3])) * np.exp(-.4 * s) + .012 * np.sin(s * 9 + ph[4]) + g.normal(0, .003, n); z = p0[2] - s * g.uniform(.94, 1.0)
         P = np.stack([p0[0] + al[0] * lat + out[0] * d, p0[1] + al[1] * lat + out[1] * d, z], 1)
         if dno is not None:
@@ -38,7 +38,8 @@ class Pedy:
     def splot(self, c, roz, dl, r0, kier=None, n=14, opad=.0):
         """Kręty pęd w kłębie (nad drzwiami, pod okapem)."""
         g = self.g; p = c + g.normal(0, 1, 3) * roz; d = nrm(g.normal(0, 1, 3) + (0 if kier is None else np.array(kier) * 1.5)); P = [p]
-        for _ in range(n - 1): d = nrm(d + g.normal(0, .42, 3) + (0, 0, -opad)); P.append(P[-1] + d * dl / n)
+        w = np.zeros(3)
+        for _ in range(n - 1): w = w * .6 + g.normal(0, .26, 3); d = nrm(d + w + (0, 0, -opad)); P.append(P[-1] + d * dl / n)
         self.p.append((np.array(P), r0 * np.linspace(1, .4, n)))
 
     def pelz(self, fn, a, b, da, db, dl, r0, n=16, w=.02, gran=(-.16, 7.84)):

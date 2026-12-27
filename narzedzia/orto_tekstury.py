@@ -46,7 +46,7 @@ def dach():
         L = lin(c / 255.); lo = cv2.GaussianBlur(L.astype(np.float32), (0, 0), 60); L = L / lo * lo.mean((0, 1)) * k
         if kol is not None: g = L.mean(2, keepdims=True); L = g / g.mean() * np.array(kol[::-1])
         zapisz(n, lustro(L), 2048)
-    kafel('sciolka', im[690:1040, 60:600], .75); kafel('papa', im[330:800, 1790:2310], 1, (.040, .041, .045)); kafel('papa_tyl', im[330:800, 1790:2310], .62)
+    kafel('sciolka', im[690:1040, 60:600], .75); kafel('papa', im[330:800, 1790:2310], 1, (.025, .025, .028)); kafel('papa_tyl', im[330:800, 1790:2310], .62)
 
 
 def firanki():
