@@ -20,6 +20,21 @@
 | [meshoptimizer](https://github.com/zeux/meshoptimizer) | npm | MIT | `node_modules/` (dev), kompresja geometrii; dekoder z dystrybucji three.js |
 | libwebp (`cwebp`) | systemowa | BSD-3-Clause | tekstury i lightmapy w WebP |
 
-Dźwięki (wiatr, ptaki, kroki, skrzypienie) są syntezowane na żywo w `web/dzwiek.js`; nie użyto żadnych nagrań.
+## Dźwięki
+
+Wszystkie nagrania: Joseph Sardin, [BigSoundBank](https://bigsoundbank.com), [CC0 1.0](https://bigsoundbank.com/licenses.html). Pobiera i tnie je `narzedzia/dzwieki.py` do `build/dzwieki/`. Numer jest końcówką adresu strony (`-s<numer>.html`).
+
+| Do czego | Numery |
+| --- | --- |
+| Ptaki (tło) | 0999 |
+| Deszcz | 1019 |
+| Kroki: deski i klepisko | 0165 |
+| Kroki: beton, trawa, żwir | 0514, 0854, 0085 |
+| Skrzypienie podłogi | 3051, 3054 |
+| Pies, koty | 2954; 0494, 1472, 1898 |
+| Pociąg w oddali | 3341 |
+| Drzwi i okna | 3205, 0302, 0305 |
+
+Wiatr jest syntezowany w `web/dzwiek.js`.
 
 Wzory tapet, kilimu, obrazów, chodnika oraz ortofoto elewacji pochodzą z prywatnych nagrań rodziny. Nie są przeznaczone do publikacji; leżą wyłącznie w `build/` poza repozytorium.

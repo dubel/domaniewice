@@ -32,8 +32,13 @@ Kształt pochodzi z rekonstrukcji SfM klatek nagrań (model frontu 108 klatek, t
 - Budynek z wrotami przy podjeździe, beczka i szopka: położenie z promieni kamery, wymiary przybliżone (N).
 - Drzewa: pnie i główne konary tam, gdzie w kadrach, drobne gałęzie losowe (Ś).
 - Pędy pnączy: gęstość, grubość i kolor z kadrów, przebieg pojedynczych pędów losowy (Ś).
-- Dźwięki (wiatr, ptaki, kroki, skrzypienie) są syntetyczne, nie z nagrań.
+- Dźwięki pochodzą z biblioteki CC0, nie z nagrań rodziny (N). Kroki: beton na podjeździe, trawa, klepisko w sieni, deski w izbach.
+- Żarówki na przewodzie w obu izbach i ich barwa (ok. 2600 K): przewód i włącznik pokoju widać na kadrze, miejsce włącznika w kuchni zgadnięte (N).
+- Pory dnia i pogoda: nagranie jest z pochmurnego dnia i tylko ten stan porównano z kadrami. Położenia słońca są umowne: rano ze wschodu, w dzień z południa, wieczorem z zachodu, wprost w okna.
+- Kierunek otwierania okien (na zewnątrz) i drzwi zamkniętych: domysł (Ś).
 - Celowo pominięte: osoby, samochód, zdjęcia rodzinne, dokumenty, WC.
+- Usunięte na prośbę zleceniodawcy, choć są na nagraniu: pierzyny, zielona torba i rolka papieru; to rzeczy ze sprzątania przed rozbiórką.
+- Podłoga sieni jako klepisko: informacja od zleceniodawcy (W).
 
 ## Pytania do rodziny
 1. Czy dom miał od strony okien bliżej 7,5 czy 8 m?
@@ -42,3 +47,4 @@ Kształt pochodzi z rekonstrukcji SfM klatek nagrań (model frontu 108 klatek, t
 4. Czy w północnym szczycie (od strony pola) było okienko na strych?
 5. Czy turkusowe drzwi otwierały się do środka sieni, czy na zewnątrz?
 6. Jakiego koloru była farba na podłodze pokoju: czerwonobrązowa czy ciemniejsza?
+7. Gdzie w kuchni był włącznik światła i czy żarówki wisiały gołe, bez kloszy?
