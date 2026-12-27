@@ -188,6 +188,7 @@ swiatlo.poZmianie = () => {
   // Punkt odniesienia częściowej adaptacji: średnia jasność kadru na dworze (~połowa luminancji horyzontu) w pochmurny dzień
   pipeline.reference = 0.35;
   pipeline.adapt = noc ? 0.72 : swiatlo.pora === 'dzień' ? bazaEkspozycji.adapt : 0.95;
+  pipeline.adaptJasne = swiatlo.pogoda === 'słońce' && !noc ? 0.6 : null;
   pipeline.mgla.color.copy(swiatlo.niebo.horyzont);
   pipeline.mgla.density = { 'mgła': 0.055, deszcz: 0.007 }[swiatlo.pogoda] ?? 0;
   mokrosc.value = swiatlo.pogoda === 'deszcz' ? 1 : 0;
