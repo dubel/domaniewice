@@ -57,20 +57,25 @@ Radeon 860M, 1600×900, profil zasilania „balanced”, mediana:
 
 | Widok | ms |
 | --- | --- |
-| Podjazd (start), pochmurno, obraz surowy | 12,2 |
-| Podjazd (start), pochmurno, obraz filmowy (domyślny) | 12,2 |
-| Podjazd, deszcz | 12,6 |
-| Kuchnia | 12,0 |
-| Sień | 11,5 |
-| Kuchnia, słoneczny wieczór z kurzem w smugach | 12,5 |
+| Podjazd (start), pochmurno, obraz surowy | 9,1 |
+| Podjazd (start), pochmurno, obraz filmowy (domyślny) | 9,1 |
+| Podjazd, deszcz | 9,8 |
+| Podjazd, złota godzina | 9,7 |
+| Tył domu, złota godzina | 8,4 |
+| Kuchnia | 8,7 |
+| Kuchnia, słoneczny wieczór z kurzem w smugach | 8,7 |
+| Pokój | 7,7 |
+| Sień | 9,1 |
 
-Efekty obrazu kosztują od 0 do 0,4 ms zależnie od serii, czyli tyle co rozrzut pomiaru; klawisz `F` je wyłącza.
+Poprzednia wersja miała 11,5–12,6 ms. Różnicę daje TAA z MSAA 2× zamiast samego MSAA 4×.
 
-To mieści się w 60 kl./s, ale z małym zapasem. W 2880×1920 będzie za wolno: klawisz `Q` obniża skalę renderowania. RTX 4060 nie sprawdzałem.
+To mieści się w 60 kl./s (16,7 ms) z zapasem. W 2880×1920 będzie za wolno: klawisz `Q` obniża skalę renderowania. RTX 4060 nie sprawdzałem.
 
 ## 5. Stan
 
 **Gotowe i sprawdzone testami:** kucanie (także pod niskim stropem), pad na podstawionym urządzeniu, skrzypienie okien i drzwi, ruch okna na wietrze, cała trasa podjazd → sień → kuchnia → pokój, kolizje, trzy pary drzwi i trzy okna, lodówka (ruch, przejście obok, dźwięk), firanki przy otwartym i zamkniętym oknie, złota godzina, włączniki, kroki na betonie, trawie, klepisku i deskach, start i wyciszanie dźwięku, kołysanie kamery (13 mm w pionie, 8 mm w bok).
+
+Położenie słońca jest policzone dla Domaniewic i 4.05.2013. Front patrzy na południe, więc o złotej godzinie jest w cieniu, a świecą szczyt od strony pola i tył domu. Kolorowe plamy na ścianach i sufitach usunięte w bakerze (`docs/POTOK.md`). Jasność zgodna z kadrami: mediana na zewnątrz 93 wobec 90, we wnętrzach 56 wobec 61. TAA zmniejsza migotanie gałęzi z 2,8 do 0,9, a pnączy z 7,4 do 1,4.
 
 **Prowizoryczne:**
 - Zamknięcie drzwi nie przyciemnia izby: ściany mają światło wypalone przy drzwiach otwartych i oknach zamkniętych.

@@ -16,7 +16,7 @@ Przeliczenie Blender → three: `(x, y, z) → (x, z, −y)`. Metry. Parametr `c
 ```bash
 npm install            # raz
 npm start              # serwer na 127.0.0.1:5191 i przeglądarka
-npm run wszystko       # dźwięki → pobrane modele → scena (12 s) → bake finalny, 7 wariantów światła (ok. 35 min) → paczka (ok. 75 s)
+npm run wszystko       # dźwięki → pobrane modele → scena (12 s) → bake finalny, 7 wariantów światła (ok. 50 min) → paczka (ok. 75 s)
 narzedzia/iteruj.sh    # pętla porównań: scena, bake próbny, kadry obok renderów (ok. 75 s)
 ```
 
