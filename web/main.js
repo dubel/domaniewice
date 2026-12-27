@@ -1,7 +1,6 @@
 // Spacer po domu z wypalonym GI (wynik gi-bakera): lightmapa kierunkowa (niebo + odbicia), sondy dla
 // materiałów dwustronnych (szyby), mapa otoczenia z okluzją speculara, bufor HDR z auto-ekspozycją, AgX.
-// Bez słońca na żywo (pochmurny dzień: całe światło jest w bake'u), bez efektów z gi-baker/asylum
-// (kule testowe, latarka, kurz, mokra posadzka, smugi).
+// Całe światło, także słońce i żarówki, jest wypalone w wariantach sumowanych przy zmianie stanu (web/swiatlo.js).
 //
 // Parametry URL:
 //   bake=<katalog względem web/>   wynik bake'u (domyślnie ../build/bake/paczka)
@@ -16,27 +15,32 @@
 //   dro=0..0.5                      rozjaśnienie cieni jak w kamerze (domyślnie 0.2)
 //   detal=0                         bez mikrodetalu na ortofoto (web/materialy.js)
 //   ukryj=<regex>                   bez materiałów o tej nazwie (profilowanie)
-//   dir=0                           lightmapa bez kierunku; hdr: lightmapa z .hdr zamiast RGBM
-// Sterowanie: klik = chodzenie (pointer lock), WASD / strzałki, Shift bieg, Esc koniec; M dźwięk, H panel, [ ] ekspozycja.
+//   dir=0                           lightmapa bez kierunku
+//   pora=rano|dzień|wieczór|noc     pogoda=pochmurno|słońce|deszcz|mgła     lampy=kuchnia,pokoj
+//   ruch=okno_W3_l,drzwi_dwor       skrzydła przestawione na starcie (nazwy z ruch.json)
+//   kolysanie=0..2                  siła kołysania kamery przy chodzeniu (domyślnie 1)
+// Sterowanie: klik = chodzenie (pointer lock), WASD / strzałki, Shift bieg, Esc koniec; E drzwi, okna i włączniki,
+// L żarówka w izbie, T pora dnia, P pogoda, M dźwięk, H panel, [ ] ekspozycja.
 // window.__view: kamera, walker, pipeline, setCamera(pos, target, fovDeg), resetExposure() (zrzuty, testy).
 // window.__ready = true po wczytaniu i kilku klatkach.
 import * as THREE from 'three';
 import { GLTFLoader } from 'three/addons/loaders/GLTFLoader.js';
 import { MeshoptDecoder } from 'three/addons/libs/meshopt_decoder.module.js';
-import { HDRLoader } from 'three/addons/loaders/HDRLoader.js';
-import { FullScreenQuad } from 'three/addons/postprocessing/Pass.js';
 import { HdrPipeline } from './post.js';
 import { Walker } from './walk.js';
 import { GpuTimer } from './gputimer.js';
 import { Dzwiek } from './dzwiek.js';
+import { Swiatlo, PORY, POGODY, LAMPY } from './swiatlo.js';
+import { Niebo } from './niebo.js';
+import { Celownik, Skrzydla } from './akcje.js';
 import { wczytajDetale } from './materialy.js';
-import { directionalAmount, droGamma, loadProbeGrid, probeIntensity, useBakedIndirect } from './probes.js';
+import { directionalAmount, droGamma, droOdbarwienie, mokrosc, probeIntensity, useBakedIndirect, zamknietaSien } from './probes.js';
 
 const params = new URLSearchParams(location.search);
 const bakeDir = (params.get('bake') ?? '../build/bake/paczka').replace(/\/$/, '');
 const MODES = ['full', 'irradiance', 'mask'];
 const MODE_LABEL = {
-  full: 'lightmapa (GI z nieba)',
+  full: 'lightmapa (GI)',
   irradiance: 'irradiancja z lightmapy (bez kolorów materiałów)',
   mask: 'maska tekseli: biały policzony, czerwony odrzucony, czarny poza atlasem',
 };
@@ -54,8 +58,7 @@ renderer.setSize(innerWidth, innerHeight);
 renderer.toneMapping = params.has('agx') ? THREE.AgXToneMapping : THREE.NeutralToneMapping;
 renderer.info.autoReset = false; // licznik draw calli z całej klatki (reset w pętli)
 const pipeline = new HdrPipeline(renderer, { ev: Number(params.get('ev') ?? -0.15) });
-pipeline.density = 0; // bez smug (i tak nie ma słońca)
-pipeline.adapt = Number(params.get('adapt') ?? 1.08);
+pipeline.density = 0; // bez smug
 const resizePipeline = () => {
   const s = renderer.getDrawingBufferSize(new THREE.Vector2());
   pipeline.setSize(s.x, s.y);
@@ -70,77 +73,32 @@ const camera = new THREE.PerspectiveCamera(Number(params.get('fov') ?? 65), inne
 const meta = await fetch(`${bakeDir}/bake.json`).then((r) => r.json());
 const gltf = await new GLTFLoader().setMeshoptDecoder(MeshoptDecoder).loadAsync(`${bakeDir}/scene.${meta.paczka ? 'glb' : 'gltf'}`);
 const mapa = (n) => `${bakeDir}/${n}.${meta.paczka ? 'webp' : 'png'}`;
-// RGBM PNG (mniejszy) albo .hdr przy ?hdr. Bez premultiplikacji: alfa RGBM to mnożnik.
-// RGBM jest dekodowany raz na GPU do tekstury half-float: filtrowanie dwuliniowe zakodowanego RGBM
-// (osobno rgb i mnożnik) daje jasne linie wzdłuż progów mnożnika (np. E = 16/255 we wnętrzach).
-const rgbm = meta.lightmapRGBM && !params.has('hdr') ? meta.lightmapRGBM : null;
-let lightmap;
-if (rgbm) {
-  const loader = new THREE.ImageBitmapLoader().setOptions({ premultiplyAlpha: 'none', colorSpaceConversion: 'none', imageOrientation: 'none' });
-  const encoded = new THREE.Texture(await loader.loadAsync(`${bakeDir}/${rgbm.file}`));
-  Object.assign(encoded, { flipY: false, colorSpace: THREE.NoColorSpace, minFilter: THREE.NearestFilter,
-    magFilter: THREE.NearestFilter, generateMipmaps: false });
-  encoded.needsUpdate = true;
-  const target = new THREE.WebGLRenderTarget(encoded.image.width, encoded.image.height,
-    { type: THREE.HalfFloatType, depthBuffer: false, minFilter: THREE.LinearFilter, magFilter: THREE.LinearFilter });
-  const decode = new FullScreenQuad(new THREE.ShaderMaterial({
-    uniforms: { map: { value: encoded } },
-    vertexShader: 'varying vec2 vUv; void main() { vUv = uv; gl_Position = vec4(position.xy, 0.0, 1.0); }',
-    fragmentShader: `uniform sampler2D map; varying vec2 vUv;
-      void main() { vec4 c = texture2D(map, vUv); gl_FragColor = vec4(c.rgb * c.a * ${rgbm.range.toFixed(1)}, 1.0); }`,
-  }));
-  renderer.setRenderTarget(target);
-  decode.render(renderer);
-  renderer.setRenderTarget(null);
-  decode.dispose();
-  encoded.dispose();
-  lightmap = target.texture;
-} else {
-  lightmap = await new HDRLoader().loadAsync(`${bakeDir}/lightmap.hdr`);
-  // Baker zapisuje wiersz 0 tekseli przy uv1.y = 0 (konwencja glTF): bez odwracania.
-  Object.assign(lightmap, { flipY: false, minFilter: THREE.LinearFilter, magFilter: THREE.LinearFilter, generateMipmaps: false });
-  lightmap.needsUpdate = true;
-}
-Object.assign(lightmap, { channel: 1, colorSpace: THREE.LinearSRGBColorSpace });
-
-// Tło = niebo z bake'u (te same jednostki radiancji co scena).
-scene.background = new THREE.Color(...meta.skyZenith).lerp(new THREE.Color(...meta.skyHorizon), 0.4);
-// Punkt odniesienia częściowej adaptacji: średnia jasność kadru na dworze (~połowa luminancji horyzontu).
-const horizon = new THREE.Color(...meta.skyHorizon);
-pipeline.reference = 0.5 * (0.2126 * horizon.r + 0.7152 * horizon.g + 0.0722 * horizon.b);
 const root = gltf.scene;
 scene.add(root);
+const swiatlo = new Swiatlo(renderer, scene, bakeDir, meta);
+await swiatlo.start(root, gltf.parser.associations);
+const { lightmap } = swiatlo;
+const niebo = new Niebo(scene);
+// Skrzydła drzwi i okien: po podliczeniu wierzchołków, bo zmienia rodziców siatek
+const skrzydla = new Skrzydla(await fetch(`${bakeDir}/ruch.json`).then((r) => r.json()), root);
 
 const maskTex = await new THREE.TextureLoader().loadAsync(mapa('lightmap-mask')).catch(() => null);
 if (maskTex) {
   Object.assign(maskTex, { flipY: false, channel: 1, magFilter: THREE.NearestFilter, minFilter: THREE.NearestFilter });
   maskTex.colorSpace = THREE.SRGBColorSpace;
 }
-const lightMapDir = await new THREE.TextureLoader().loadAsync(mapa('lightmap-dir')).catch(() => null);
-if (lightMapDir) {
-  Object.assign(lightMapDir, { flipY: false, channel: 1, generateMipmaps: false, minFilter: THREE.LinearFilter });
-  lightMapDir.colorSpace = THREE.NoColorSpace;
-}
+const lightMapDir = swiatlo.kierunek;
 directionalAmount.value = params.get('dir') === '0' ? 0 : 1;
 if (params.has('dro')) droGamma.value = Number(params.get('dro'));
 const maskMaterial = new THREE.MeshBasicMaterial({ map: maskTex, side: THREE.DoubleSide });
 
-// Sondy i mapa otoczenia (bake z --probes): połysk dla wszystkich, rozproszone dla szyb.
-let probes = null;
-if (meta.probes) {
-  const [grid, envHdr] = await Promise.all([
-    loadProbeGrid(bakeDir, meta.probes),
-    new HDRLoader().loadAsync(`${bakeDir}/${meta.environment.file}`),
-  ]);
-  probes = grid;
-  envHdr.mapping = THREE.EquirectangularReflectionMapping;
-  scene.environment = new THREE.PMREMGenerator(renderer).fromEquirectangular(envHdr).texture;
-}
-const envBox = meta.probes && meta.environment ? {
+// Sondy: rozproszone światło dla szyb i przeliczenie światła skrzydeł w nowej pozie.
+const probes = swiatlo.sondy;
+const envBox = {
   min: new THREE.Vector3(...meta.probes.origin),
   max: new THREE.Vector3(...meta.probes.dims).subScalar(1).multiplyScalar(meta.probes.spacing).add(new THREE.Vector3(...meta.probes.origin)),
   center: new THREE.Vector3(...meta.environment.position),
-} : null;
+};
 
 // Szyby: baker zamienia BLEND na maskę alfa 0,5 (przepuszcza światło), w podglądzie wracają jako
 // półprzezroczyste. Rozpoznawane po nazwie materiału zawierającej "szyba" albo "glass".
@@ -156,10 +114,14 @@ function odblaskBezKrycia(m) {
   };
   m.customProgramCacheKey = () => `${klucz}|szyba`;
 }
+const MOKRE = /^(grunt|ziemia|papa|orto_dach_tyl|beton|slup_beton|schodek|gruz_beton|orto_szczyt|orto_front|orto_tyl|cegla|cegla_komin|pustak|blacha|sciolka)$/;
 const materials = new Map(); // materiał -> { lit, white }
 root.traverse((o) => {
   if (!o.isMesh || !(o.geometry.attributes.uv1 || o.geometry.attributes._irr)) return;
   const vertexIrr = !!o.geometry.attributes._irr;
+  // Skrzydła mają własne kopie materiałów (własny obrót w shaderze), program zostaje wspólny
+  const skrzydlo = o.userData.skrzydlo, ruch = skrzydlo ? { probes, obrot: skrzydlo.obrot, poza: skrzydlo.poza } : null;
+  if (ruch) o.material = Object.assign(o.material.clone(), { userData: { ruch: true } });
   const lit = o.material;
   if (isGlass(lit) && !lit.userData.glass) {
     Object.assign(lit, { alphaTest: 0, transparent: true, depthWrite: false, side: THREE.DoubleSide });
@@ -172,7 +134,7 @@ root.traverse((o) => {
   // Pędy, gałązki i źdźbła mają po kilka pikseli: mapy normalnych nie widać, a kosztuje ~1 ms GPU.
   if (/^(pnacza|galezie|liscie|zdzbla|kielki)$/.test(lit.name)) Object.assign(lit, { normalMap: null, roughnessMap: null, metalnessMap: null, roughness: 0.9, metalness: 0 });
   if (isMesh(lit)) Object.assign(lit, { alphaTest: 0, transparent: true, depthWrite: false, side: THREE.DoubleSide });
-  const viaProbes = !vertexIrr && probes &&
+  const viaProbes = !vertexIrr &&
     (meta.probeMaterials ? meta.probeMaterials.includes(lit.name) : lit.side === THREE.DoubleSide);
   lit.lightMap = viaProbes || vertexIrr ? null : lightmap;
   lit.lightMapIntensity = 1;
@@ -180,7 +142,8 @@ root.traverse((o) => {
     const white = lit.clone();
     Object.assign(white, { map: null, metalness: 0, roughness: 1, normalMap: null });
     white.color.set(0xffffff);
-    const baked = vertexIrr ? { vertexIrr: true, box: envBox } : viaProbes ? { probes, box: envBox } : { lightMapDir, box: envBox, rgbmRange: 0 };
+    const mokro = MOKRE.test(lit.name);
+    const baked = vertexIrr ? { vertexIrr: true, box: envBox, ruch, mokro } : viaProbes ? { probes, box: envBox } : { lightMapDir, box: envBox, ruch, mokro };
     useBakedIndirect(lit, baked);
     if (params.get('detal') !== '0') detal(lit);
     if (isGlass(lit)) odblaskBezKrycia(lit);
@@ -200,16 +163,74 @@ if (params.has('ukryj')) { // profilowanie: ile kosztuje dany materiał
   const re = new RegExp(params.get('ukryj'));
   root.traverse((o) => { if (o.isMesh && re.test(o.material.name)) o.visible = false; });
 }
-const walker = new Walker(camera, renderer.domElement, colliders, { eye: 1.65, step: 0.25, radius: 0.3 });
+const walker = new Walker(camera, renderer.domElement, colliders, { eye: 1.65, step: 0.25, radius: 0.3, sway: Number(params.get('kolysanie') ?? 1) });
 renderer.domElement.addEventListener('click', () => {
   if (!walker.active) walker.controls.lock();
 });
 // Pod dachem: dom i przybudówka (osie three: północ = −Z)
-const dzwiek = new Dzwiek((p) => p.z < 0 && p.z > -7.45 && p.x > 0 && p.x < (p.z > -2.75 ? 7.3 : 4.6));
+const wewnatrz = (p) => p.z < 0 && p.z > -7.45 && p.x > 0 && p.x < (p.z > -2.75 ? 7.3 : 4.6);
+const izba = (p) => (!wewnatrz(p) || p.x > 4.6 ? null : p.z > -3 ? 'kuchnia' : 'pokoj');
+// Jak bardzo słychać dwór: otwarte okna izby, a w sieni drzwi
+const otwarcie = (p) => {
+  const nazwy = { kuchnia: ['okno_W3_l', 'drzwi_kuchnia'], pokoj: ['okno_W1_l', 'okno_W2_l'] }[izba(p)] ?? ['drzwi_dwor'];
+  return Math.min(1, nazwy.reduce((s, n) => { const x = skrzydla.poz(n); return s + (x && skrzydla.otwarte(x) ? (n === 'drzwi_kuchnia' ? 0.25 : 0.6) : 0); }, 0));
+};
+const dzwiek = new Dzwiek(wewnatrz, otwarcie);
+const celownik = new Celownik(camera, skrzydla, colliders, swiatlo);
+for (const s of skrzydla.lista) for (const o of s.siatki) o.geometry.boundsTree ??= (o.geometry.computeBoundsTree(), o.geometry.boundsTree);
+
+// Stan światła: suma wariantów, ekspozycja, niebo, mokre powierzchnie, żarówki, ptaki
+const bazaEkspozycji = { adapt: Number(params.get('adapt') ?? 1.08) };
+swiatlo.poZmianie = () => {
+  const noc = swiatlo.pora === 'noc', pal = swiatlo.lampy.size > 0;
+  niebo.ustaw(swiatlo);
+  scene.background = null;
+  // Punkt odniesienia częściowej adaptacji: średnia jasność kadru na dworze (~połowa luminancji horyzontu) w pochmurny dzień
+  pipeline.reference = 0.35;
+  pipeline.adapt = noc ? 0.72 : swiatlo.pora === 'dzień' ? bazaEkspozycji.adapt : 0.95;
+  pipeline.mgla.color.copy(swiatlo.niebo.horyzont);
+  pipeline.mgla.density = { 'mgła': 0.055, deszcz: 0.007 }[swiatlo.pogoda] ?? 0;
+  mokrosc.value = swiatlo.pogoda === 'deszcz' ? 1 : 0;
+  droOdbarwienie.value = pal ? 0.08 : swiatlo.pogoda === 'słońce' && !noc ? 0.15 : 0.6;
+  for (const { lit } of materials.values()) {
+    const n = /^zarowka_(\w+)$/.exec(lit.name)?.[1];
+    if (n) { lit.emissive.setRGB(1, 0.62, 0.28); lit.emissiveIntensity = swiatlo.lampy.has(n) ? 14 : 0; }
+  }
+  dzwiek.nastroj(swiatlo.pora, swiatlo.pogoda);
+  applyMode();
+};
+const zmienSwiatlo = async (zmiany) => {
+  try { await swiatlo.ustaw(zmiany); } catch (e) { console.error(e); komunikat('brak tego wariantu światła w bake\'u'); }
+};
+const przelaczLampe = (n) => {
+  const l = new Set(swiatlo.lampy);
+  if (!l.delete(n)) l.add(n);
+  dzwiek.graj('drewno', { glosnosc: 0.12, wysokosc: 3.2 }); // pstryk
+  return zmienSwiatlo({ lampy: l });
+};
+const przelaczSkrzydlo = (s) => {
+  skrzydla.przelacz(s);
+  dzwiek.graj('drzwi', { glosnosc: s.typ === 'okno' ? 0.10 : 0.22, wysokosc: s.typ === 'okno' ? 1.5 : 0.95 + Math.random() * 0.1 });
+};
+const nastepny = (lista, x) => lista[(lista.indexOf(x) + 1) % lista.length];
 walker.controls.addEventListener('lock', () => { dzwiek.start(); applyMode(); });
 walker.controls.addEventListener('unlock', applyMode);
 
 const hud = document.getElementById('hud');
+const podpowiedz = document.getElementById('podpowiedz'), menu = document.getElementById('menu');
+let komunikatDo = 0;
+function komunikat(tekst) { podpowiedz.textContent = tekst; podpowiedz.hidden = false; komunikatDo = performance.now() + 1600; }
+// Menu przed wejściem: pora dnia, pogoda i żarówki
+const grupy = [['pora', 'Pora', PORY], ['pogoda', 'Pogoda', POGODY], ['lampy', 'Światło', LAMPY]];
+for (const [pole, nazwa, opcje] of grupy) {
+  const rzad = menu.appendChild(document.createElement('div'));
+  rzad.append(Object.assign(document.createElement('span'), { textContent: nazwa }));
+  for (const o of opcje) {
+    const b = rzad.appendChild(Object.assign(document.createElement('button'), { textContent: o === 'pokoj' ? 'pokój' : o, type: 'button' }));
+    Object.assign(b.dataset, { pole, o });
+    b.onclick = () => (pole === 'lampy' ? przelaczLampe(o) : zmienSwiatlo({ [pole]: o }));
+  }
+}
 let panel = params.get('hud') === '1'; // panel techniczny (klawisz H)
 const perf = document.createElement('div');
 perf.style.cssText = 'position:fixed;right:12px;top:10px;color:#eee;font:13px system-ui;background:rgba(0,0,0,.55);padding:6px 9px;border-radius:6px';
@@ -223,7 +244,10 @@ function applyMode() {
     if (!m) return;
     o.material = mode === 'irradiance' ? m.white : mode === 'mask' ? maskMaterial : m.lit;
   });
-  const opis = walker.active ? 'WASD chodzenie · Shift bieg · M dźwięk · H panel · Esc koniec' : 'kliknij, aby wejść (WASD, mysz, Shift bieg, M dźwięk, H panel)';
+  const opis = walker.active ? 'WASD chodzenie · Shift bieg · E drzwi, okna, światło · T pora · P pogoda · M dźwięk · H panel · Esc koniec'
+    : 'kliknij, aby wejść\nWASD i mysz, Shift bieg · E drzwi, okna, włączniki · L żarówka\nT pora dnia · P pogoda · M dźwięk · H panel · Esc koniec';
+  menu.hidden = walker.active || params.get('hud') === '0';
+  for (const b of menu.querySelectorAll('button')) b.setAttribute('aria-pressed', b.dataset.pole === 'lampy' ? swiatlo.lampy.has(b.dataset.o) : swiatlo[b.dataset.pole] === b.dataset.o);
   hud.textContent = !panel ? opis : `${MODE_LABEL[mode]}\n` +
     `bake: ${meta.width}×${meta.height}, ${meta.spp} spp, ${meta.bounces} odbić, ${meta.seconds} s\n` +
     `ekspozycja ${pipeline.ev >= 0 ? '+' : ''}${pipeline.ev.toFixed(2)} EV · 1 pełny · 2 irradiancja · 3 maska · [ ] EV · Q skala\n${opis}`;
@@ -243,11 +267,23 @@ addEventListener('keydown', (e) => {
     resizePipeline();
   }
   if (e.key === 'm') dzwiek.ustaw(!dzwiek.wlaczony);
+  if (!e.repeat && !e.ctrlKey && !e.metaKey) {
+    if (e.code === 'KeyT') zmienSwiatlo({ pora: nastepny(PORY, swiatlo.pora) }).then(() => komunikat(`${swiatlo.pora}, ${swiatlo.pogoda}`));
+    if (e.code === 'KeyP') zmienSwiatlo({ pogoda: nastepny(POGODY, swiatlo.pogoda) }).then(() => komunikat(`${swiatlo.pora}, ${swiatlo.pogoda}`));
+    if (e.code === 'KeyL' && izba(camera.position)) przelaczLampe(izba(camera.position));
+    if (e.code === 'KeyE') {
+      const c = celownik.sprawdz();
+      if (c?.izba) przelaczLampe(c.izba);
+      else if (c) przelaczSkrzydlo(c.skrzydlo);
+    }
+  }
   if (e.key === 'h') panel = !panel;
   if (i >= 0 || '[]h'.includes(e.key)) applyMode();
 });
 
 function setCamera(pos, target, fovDeg, up = [0, 1, 0]) {
+  walker.offset.set(0, 0, 0);
+  walker.roll = 0;
   camera.position.set(...pos);
   camera.up.set(...up);
   if (fovDeg) camera.fov = fovDeg;
@@ -259,7 +295,10 @@ function setCamera(pos, target, fovDeg, up = [0, 1, 0]) {
 const cam = params.get('cam')?.split(',').map(Number);
 if (cam?.length === 6) setCamera(cam.slice(0, 3), cam.slice(3));
 else setCamera(START.pos, START.target);
-applyMode();
+for (const n of params.get('ruch')?.split(',') ?? []) if (skrzydla.poz(n)) skrzydla.przelacz(skrzydla.poz(n), true);
+const zListy = (n, l, d) => (l.includes(params.get(n)) ? params.get(n) : d);
+await swiatlo.ustaw({ pora: zListy('pora', PORY, 'dzień'), pogoda: zListy('pogoda', POGODY, 'pochmurno'),
+  lampy: new Set((params.get('lampy') ?? '').split(',').filter((n) => LAMPY.includes(n))) });
 
 addEventListener('resize', () => {
   camera.aspect = innerWidth / innerHeight;
@@ -271,16 +310,28 @@ addEventListener('resize', () => {
 const timer = new THREE.Timer();
 const gpuTimer = new GpuTimer(renderer.getContext());
 window.__view = {
-  THREE, renderer, scene, camera, walker, pipeline, colliders, gpuTimer, meta, dzwiek, setCamera,
+  THREE, renderer, scene, camera, walker, pipeline, colliders, gpuTimer, meta, dzwiek, swiatlo, skrzydla, celownik, przelaczLampe, przelaczSkrzydlo, setCamera,
   resetExposure: () => { pipeline.reset = true; },
   zrzut: () => renderer.domElement.toDataURL('image/jpeg', 0.93),
 };
-let frameSum = 0, frameCount = 0, perfAt = 0, frames = 0;
+let frameSum = 0, frameCount = 0, perfAt = 0, frames = 0, celAt = 0;
 renderer.setAnimationLoop(() => {
   timer.update();
   const dt = Math.min(timer.getDelta(), 0.1);
   if (walker.active) walker.update(dt);
-  dzwiek.update(camera.position);
+  skrzydla.update(dt);
+  const dwor = skrzydla.poz('drzwi_dwor');
+  zamknietaSien.value = dwor ? dwor.t : 0;
+  niebo.update(dt);
+  dzwiek.update(camera.position, walker);
+  pipeline.wnetrze += ((wewnatrz(camera.position) ? 1 : 0) - pipeline.wnetrze) * (pipeline.reset ? 1 : 1 - Math.exp(-dt * 3));
+  const jasnaIzba = swiatlo.lampy.has(izba(camera.position)), noc = swiatlo.pora === 'noc' && !jasnaIzba ? 1 : 0; // przy żarówce oko widzi barwy
+  pipeline.noc += (noc - pipeline.noc) * (pipeline.reset ? 1 : 1 - Math.exp(-dt * 2));
+  if (walker.active && performance.now() - celAt > 90) {
+    celAt = performance.now();
+    const c = celownik.sprawdz();
+    if (performance.now() > komunikatDo) { podpowiedz.hidden = !c; if (c) podpowiedz.textContent = `E  ${c.opis}`; }
+  } else if (!walker.active && performance.now() > komunikatDo) podpowiedz.hidden = true;
   renderer.info.reset();
   gpuTimer.begin();
   if (mode === 'mask') renderer.render(scene, camera);

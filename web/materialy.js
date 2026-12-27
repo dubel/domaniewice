@@ -50,7 +50,7 @@ export async function wczytajDetale(renderer, base = '../build/tekstury') {
       before.call(material, shader, r);
       shader.uniforms.detal = { value: tex[name] };
       shader.vertexShader = shader.vertexShader.replace('void main() {', 'varying vec3 vDet;\nvoid main() {')
-        .replace('#include <project_vertex>', '#include <project_vertex>\nvDet = (modelMatrix * vec4(transformed, 1.0)).xyz;');
+        .replace('#include <project_vertex>', `#include <project_vertex>\nvDet = ${material.userData.ruch ? 'transformed' : '(modelMatrix * vec4(transformed, 1.0)).xyz'};`);
       shader.fragmentShader = shader.fragmentShader
         .replace('void main() {', 'uniform sampler2D detal;\nvarying vec3 vDet;\nvoid main() {')
         .replace('#include <map_fragment>', /* glsl */ `${boki ? BOKI(p, boki) : '#include <map_fragment>'}
@@ -59,7 +59,7 @@ export async function wczytajDetale(renderer, base = '../build/tekstury') {
         .replace('#include <normal_fragment_maps>', /* glsl */ `#include <normal_fragment_maps>
           normal = normalize(normal - (viewMatrix * vec4(${p.u} * det.g + ${p.v} * det.b, 0.0)).xyz * ${nor.toFixed(2)});`);
     };
-    material.customProgramCacheKey = () => `${key}|detal:${material.name}`;
+    material.customProgramCacheKey = () => `${key}|detal:${material.name}${material.userData.ruch ? ':ruch' : ''}`;
     material.needsUpdate = true;
   };
 }

@@ -1,0 +1,88 @@
+// Ruchome skrzydła drzwi i okien (build/dom/ruch.json) oraz włączniki: celownik na środku ekranu, klawisz E.
+import * as THREE from 'three';
+
+const NAZWA = { okno: ['otwórz okno', 'zamknij okno'], drzwi: ['otwórz drzwi', 'zamknij drzwi'] };
+const PION = new THREE.Vector3(0, 1, 0);
+// Włączniki na ścianach (wnetrze.py): izba, której żarówkę zapala, i miejsce w osiach three
+export const WLACZNIKI = [['kuchnia', new THREE.Vector3(4.42, 1.53, -2.17)], ['pokoj', new THREE.Vector3(1.46, 1.53, -3.02)]];
+
+export class Skrzydla {
+  // spis: ruch.json; siatki: siatki ruch_<nazwa>_<materiał> (nazwa w extras prymitywu) z geometrią w układzie świata w pozie z bake'u
+  constructor(spis, root) {
+    this.lista = spis.map((r) => {
+      const grupa = new THREE.Group();
+      grupa.matrixAutoUpdate = false;
+      root.add(grupa);
+      return { ...r, grupa, os: new THREE.Vector3(...r.os), t: 0, cel: 0, obrot: new THREE.Matrix3(), poza: { value: 0 }, siatki: [] };
+    });
+    const siatki = [];
+    root.traverse((o) => { if (o.isMesh && o.geometry.userData.nazwa?.startsWith('ruch_')) siatki.push(o); });
+    for (const o of siatki) {
+      const s = this.lista.find((x) => o.geometry.userData.nazwa.startsWith(`ruch_${x.nazwa}_`));
+      if (!s) continue;
+      s.grupa.add(o);
+      s.siatki.push(o);
+      o.userData.skrzydlo = s;
+    }
+  }
+
+  // Poza z bake'u nie zawsze znaczy „zamknięte”: okna wypalone zamknięte, drzwi otwarte
+  otwarte(s) { return s.typ === 'okno' ? s.cel === 1 : s.cel === 0; }
+
+  przelacz(s, natychmiast = false) {
+    const cel = s.cel ? 0 : 1;
+    for (const x of this.lista) if (x === s || (s.para && x.para === s.para)) { x.cel = cel; if (natychmiast) x.t = cel; }
+    if (natychmiast) this.update(0, true);
+  }
+
+  update(dt, wymus = false) {
+    let ruch = false;
+    for (const s of this.lista) {
+      if (s.t === s.cel && !wymus) continue;
+      s.t = THREE.MathUtils.clamp(s.t + Math.sign(s.cel - s.t) * dt / (s.typ === 'okno' ? 1.1 : 1.5), 0, 1);
+      if (Math.abs(s.t - s.cel) < 1e-3) s.t = s.cel;
+      const m = s.grupa.matrix.makeRotationAxis(PION, THREE.MathUtils.degToRad(s.kat) * THREE.MathUtils.smootherstep(s.t, 0, 1));
+      s.obrot.setFromMatrix4(m);
+      const c = s.os.clone().applyMatrix3(s.obrot);
+      m.setPosition(s.os.x - c.x, 0, s.os.z - c.z);
+      s.poza.value = s.t;
+      s.grupa.updateMatrixWorld(true);
+      ruch = true;
+    }
+    return ruch;
+  }
+
+  poz(nazwa) { return this.lista.find((s) => s.nazwa === nazwa); }
+}
+
+export class Celownik {
+  constructor(camera, skrzydla, przeszkody, swiatlo, zasieg = 2.3) {
+    Object.assign(this, { camera, skrzydla, przeszkody, swiatlo, zasieg, promien: new THREE.Raycaster(), cel: null });
+    this.promien.firstHitOnly = true;
+  }
+
+  // Co jest na środku ekranu: { opis, wykonaj: 'skrzydlo'|'lampa', ... } albo null
+  sprawdz() {
+    const o = this.camera.getWorldPosition(new THREE.Vector3()), k = this.camera.getWorldDirection(new THREE.Vector3());
+    let naj = null;
+    for (const [izba, p] of WLACZNIKI) {
+      const d = p.clone().sub(o), dl = d.length();
+      if (dl < this.zasieg && d.divideScalar(dl).dot(k) > Math.cos(Math.atan(0.13 / dl))) naj = { izba, dl, opis: this.swiatlo.lampy.has(izba) ? 'zgaś światło' : 'zapal światło' };
+    }
+    if (!naj) {
+      this.promien.set(o, k);
+      this.promien.far = this.zasieg;
+      const s = this.promien.intersectObjects(this.skrzydla.lista.flatMap((x) => x.siatki), false)[0];
+      if (s) {
+        const skrzydlo = s.object.userData.skrzydlo;
+        naj = { skrzydlo, dl: s.distance, opis: NAZWA[skrzydlo.typ][this.skrzydla.otwarte(skrzydlo) ? 1 : 0] };
+      }
+    }
+    if (naj) { // przez ścianę się nie da
+      this.promien.set(o, k);
+      this.promien.far = naj.dl - 0.12;
+      if (naj.dl > 0.2 && this.promien.intersectObjects(this.przeszkody.filter((x) => !x.userData.skrzydlo), false)[0]) naj = null;
+    }
+    return this.cel = naj;
+  }
+}

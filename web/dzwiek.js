@@ -1,35 +1,73 @@
-// Dźwięki otoczenia liczone na żywo w WebAudio (żadnych nagrań): wiatr, ptaki, kroki i skrzypienie podłogi.
+// Dźwięki spaceru: nagrania CC0 z build/dzwieki (narzedzia/dzwieki.py) i cichy wiatr z szumu liczony na żywo.
 // Startują po pierwszym kliknięciu (przeglądarka nie pozwala wcześniej), klawisz M wycisza.
+const los = (a, b) => a + Math.random() * (b - a);
+const wykladniczo = (srednio) => -Math.log(1 - Math.random()) * srednio;
+
+// Podjazd z wylewki (maska z narzedzia/grunt.py; x, y układu domu), reszta gruntu to trawa i ziemia
+const PODJAZD = [[-3.1, -0.55], [-1.2, -0.8], [3, -0.72], [6.5, -0.62], [8.8, -0.4], [9.3, 4.6], [13.5, 3.8], [17, 1], [15.5, -3], [13, -2.95], [-3, -3], [-5.6, -3.3], [-14, -4.4], [-14, -2.7], [-5, -1.5]];
+function naPodjezdzie(x, y) {
+  let w = false;
+  for (let i = 0, j = PODJAZD.length - 1; i < PODJAZD.length; j = i++) {
+    const [xi, yi] = PODJAZD[i], [xj, yj] = PODJAZD[j];
+    if ((yi > y) !== (yj > y) && x < ((xj - xi) * (y - yi)) / (yj - yi) + xi) w = !w;
+  }
+  return w;
+}
+
+// Podłoże pod stopami z materiału, na którym stoi walker
+export function podloze(trafienie) {
+  const m = trafienie?.object.material.name ?? '', p = trafienie?.point;
+  if (m === 'klepisko') return 'klepisko';
+  if (/^(podl_|chodnik|deski|drzwi_biale|orzech)/.test(m)) return 'drewno';
+  if (/beton|schodek|plyt/.test(m) || (m === 'grunt' && naPodjezdzie(p.x, -p.z))) return 'beton';
+  return 'trawa';
+}
+
+// głośność kroku, dolnoprzepust (chodnik na deskach tłumi górę), rozrzut wysokości
+const KROK = { drewno: [0.50, 6000, 0.07], beton: [0.34, 9000, 0.06], klepisko: [0.42, 2600, 0.08], trawa: [0.26, 7000, 0.12] };
+
 export class Dzwiek {
-  // wewnatrz(p): czy punkt jest pod dachem; tam wiatr i ptaki cichną i tracą górę pasma, a podłoga skrzypi
-  constructor(wewnatrz) {
-    this.wewnatrz = wewnatrz;
-    this.wlaczony = localStorage.getItem('dzwiek') !== '0';
-    this.droga = 0;
+  // wewnatrz(p): czy punkt jest pod dachem; otwarcie(): 0..1, jak bardzo dom jest otwarty na dwór
+  constructor(wewnatrz, otwarcie = () => 0, katalog = '../build/dzwieki') {
+    Object.assign(this, { wewnatrz, otwarcie, katalog, wlaczony: localStorage.getItem('dzwiek') !== '0', krokow: 0, dziennik: [], pora: 'dzień', pogoda: 'pochmurno' });
   }
 
-  start() {
+  async start() {
     if (this.ctx) return;
     const ctx = this.ctx = new AudioContext();
     this.wyjscie = new GainNode(ctx, { gain: 0 });
-    this.wyjscie.connect(ctx.destination);
-    this.dwor = new BiquadFilterNode(ctx, { type: 'lowpass', frequency: 9000 });
+    this.wyjscie.connect(new DynamicsCompressorNode(ctx, { threshold: -9, ratio: 6 })).connect(ctx.destination);
+    this.dwor = new BiquadFilterNode(ctx, { type: 'lowpass', frequency: 16000 });
     this.dworGlosnosc = new GainNode(ctx, { gain: 1 });
     this.dwor.connect(this.dworGlosnosc).connect(this.wyjscie);
+    this.wiatr();
+    this.ustaw(this.wlaczony);
 
-    // szum 8 s w pętli; brąz (całkowany) na wiatr, biały na trzaski i kroki
-    const n = ctx.sampleRate * 8, braz = ctx.createBuffer(2, n, ctx.sampleRate);
-    this.bialy = ctx.createBuffer(1, n, ctx.sampleRate);
-    const b = this.bialy.getChannelData(0);
-    for (let i = 0; i < n; i++) b[i] = Math.random() * 2 - 1;
+    const plik = async (n) => ctx.decodeAudioData(await fetch(`${this.katalog}/${n}.ogg`).then((r) => r.arrayBuffer()));
+    const [indeks, petla, deszcz, kroki, zdarzenia] = await Promise.all([fetch(`${this.katalog}/indeks.json`).then((r) => r.json()), ...['petla', 'deszcz', 'kroki', 'zdarzenia'].map(plik)]);
+    this.probki = {};
+    for (const [bufor, spis] of [[kroki, indeks.kroki], [zdarzenia, indeks.zdarzenia]]) for (const [n, l] of Object.entries(spis)) this.probki[n] = l.map(([od, ile]) => ({ bufor, od, ile }));
+    this.petle = Object.fromEntries([['ptaki', petla], ['deszcz', deszcz]].map(([n, buffer]) => {
+      const z = new AudioBufferSourceNode(ctx, { buffer, loop: true }), g = new GainNode(ctx, { gain: 0 });
+      z.connect(g).connect(this.dwor);
+      z.start(0, los(0, buffer.duration));
+      return [n, g];
+    }));
+    const t = ctx.currentTime; // pies po chwili, pociąg najwcześniej po paru minutach
+    this.plan = { pies: t + los(40, 120), kot: t + los(90, 240), pociag: t + los(180, 600), skrzyp: 0 };
+    this.nastroj();
+  }
+
+  // Wiatr: szum brązowy w dwóch pasmach z powolnymi podmuchami
+  wiatr() {
+    const { ctx } = this, n = ctx.sampleRate * 8, braz = ctx.createBuffer(2, n, ctx.sampleRate);
     for (let c = 0; c < 2; c++) {
       const d = braz.getChannelData(c);
       let v = 0;
       for (let i = 0; i < n; i++) d[i] = v = v * 0.985 + (Math.random() * 2 - 1) * 0.09;
       for (let i = 0; i < 4000; i++) d[n - 4000 + i] = d[n - 4000 + i] * (1 - i / 4000) + d[i] * (i / 4000); // styk pętli
     }
-    // dwie warstwy: niski pomruk i szelest gałęzi, każda z własnymi powolnymi podmuchami
-    for (const [typ, f, q, poziom, okres] of [['lowpass', 260, 0.4, 0.5, 11], ['bandpass', 1500, 0.5, 0.16, 7]]) {
+    for (const [typ, f, q, poziom, okres] of [['lowpass', 260, 0.4, 0.22, 11], ['bandpass', 1500, 0.5, 0.07, 7]]) {
       const zrodlo = new AudioBufferSourceNode(ctx, { buffer: braz, loop: true });
       const filtr = new BiquadFilterNode(ctx, { type: typ, frequency: f, Q: q }), g = new GainNode(ctx, { gain: poziom });
       for (const [k, sila] of [[1, 0.35], [2.7, 0.2]]) {
@@ -40,80 +78,74 @@ export class Dzwiek {
       zrodlo.connect(filtr).connect(g).connect(this.dwor);
       zrodlo.start();
     }
-    this.nastepnyPtak = ctx.currentTime + 1.5;
-    this.ustaw(this.wlaczony);
   }
 
   ustaw(wlaczony) {
     this.wlaczony = wlaczony;
     localStorage.setItem('dzwiek', wlaczony ? '1' : '0');
-    this.wyjscie?.gain.setTargetAtTime(wlaczony ? 0.55 : 0, this.ctx.currentTime, 0.25);
+    this.wyjscie?.gain.setTargetAtTime(wlaczony ? 0.8 : 0, this.ctx.currentTime, 0.25);
   }
 
-  // Świergot: kilka krótkich gwizdów z opadającą albo falującą wysokością, z losowego kierunku
-  ptak(t) {
-    const { ctx } = this, los = (a, b) => a + Math.random() * (b - a);
-    const pan = new StereoPannerNode(ctx, { pan: los(-0.9, 0.9) }), g = new GainNode(ctx, { gain: los(0.015, 0.06) });
-    g.connect(pan).connect(this.dwor);
-    const f0 = los(2600, 5200), ile = Math.round(los(2, 8)), krok = los(0.09, 0.22), opad = los(0.7, 1.25);
-    for (let i = 0; i < ile; i++) {
-      const s = t + i * krok * los(0.92, 1.08), d = krok * los(0.4, 0.75);
-      const o = new OscillatorNode(ctx, { type: 'sine', frequency: f0 }), e = new GainNode(ctx, { gain: 0 });
-      o.frequency.setValueAtTime(f0 * los(0.95, 1.1), s);
-      o.frequency.exponentialRampToValueAtTime(f0 * opad * los(0.9, 1.1), s + d);
-      e.gain.setValueAtTime(0, s);
-      e.gain.linearRampToValueAtTime(1, s + d * 0.2);
-      e.gain.exponentialRampToValueAtTime(0.001, s + d);
-      o.connect(e).connect(g);
-      o.start(s);
-      o.stop(s + d + 0.02);
-      if (i === ile - 1) o.onended = () => pan.disconnect();
-    }
+  // Pora i pogoda: ptaki śpiewają najgłośniej rano, milkną nocą i w deszczu
+  nastroj(pora = this.pora, pogoda = this.pogoda) {
+    Object.assign(this, { pora, pogoda });
+    if (!this.petle) return;
+    const t = this.ctx.currentTime;
+    const ptaki = { rano: 1.25, 'dzień': 1, 'wieczór': 0.7, noc: 0 }[pora] * ({ deszcz: 0.25, 'mgła': 0.6 }[pogoda] ?? 1);
+    this.petle.ptaki.gain.setTargetAtTime(ptaki, t, 1.5);
+    this.petle.deszcz.gain.setTargetAtTime(pogoda === 'deszcz' ? 1.6 : 0, t, 1.2);
   }
 
-  szum(t, czas, typ, f, q, poziom) {
-    const { ctx } = this, z = new AudioBufferSourceNode(ctx, { buffer: this.bialy }), e = new GainNode(ctx, { gain: 0 });
-    e.gain.setValueAtTime(poziom, t);
-    e.gain.exponentialRampToValueAtTime(0.0005, t + czas);
-    z.connect(new BiquadFilterNode(ctx, { type: typ, frequency: f, Q: q })).connect(e).connect(this.wyjscie);
-    z.start(t, Math.random() * 7, czas + 0.05);
+  // Jedna próbka; pasmo = dolnoprzepust [Hz], dwor = przez tłumienie ścian
+  graj(nazwa, { glosnosc = 1, wysokosc = 1, pasmo = 0, pan = 0, dwor = false } = {}) {
+    if (!this.probki) return null;
+    const lista = this.probki[nazwa];
+    let i = Math.floor(Math.random() * lista.length);
+    if (lista.length > 1 && lista[i] === this.ostatnia) i = (i + 1) % lista.length; // bez dwóch takich samych pod rząd
+    const { bufor, od, ile } = this.ostatnia = lista[i], { ctx } = this;
+    const z = new AudioBufferSourceNode(ctx, { buffer: bufor, playbackRate: wysokosc }), g = new GainNode(ctx, { gain: glosnosc }), p = new StereoPannerNode(ctx, { pan });
+    let wezel = z;
+    if (pasmo) wezel = wezel.connect(new BiquadFilterNode(ctx, { type: 'lowpass', frequency: pasmo, Q: 0.4 }));
+    wezel.connect(g).connect(p).connect(dwor ? this.dwor : this.wyjscie);
+    z.start(0, od, ile);
+    z.onended = () => p.disconnect();
+    this.dziennik.push(nazwa);
+    return ile / wysokosc;
   }
 
-  // Deska: rezonans drewna pobudzany seriami drobnych zacięć o zmiennym rytmie
-  skrzyp(t) {
-    const { ctx } = this, f = 320 + Math.random() * 380, czas = 0.2 + Math.random() * 0.35;
-    const o = new OscillatorNode(ctx, { type: 'sawtooth', frequency: 38 }), e = new GainNode(ctx, { gain: 0 });
-    o.frequency.setValueAtTime(30 + Math.random() * 25, t);
-    o.frequency.linearRampToValueAtTime(70 + Math.random() * 60, t + czas);
-    e.gain.setValueAtTime(0, t);
-    e.gain.linearRampToValueAtTime(0.05 + Math.random() * 0.05, t + czas * 0.4);
-    e.gain.linearRampToValueAtTime(0, t + czas);
-    for (const k of [1, 2.3]) o.connect(new BiquadFilterNode(ctx, { type: 'bandpass', frequency: f * k, Q: 9 })).connect(e);
-    e.connect(this.wyjscie);
-    o.start(t);
-    o.stop(t + czas + 0.02);
-  }
-
-  update(p) {
+  // walker: faza chodu i trafiona podłoga (web/walk.js)
+  update(p, walker) {
     if (!this.ctx) return;
-    const { ctx } = this, t = ctx.currentTime, w = this.wewnatrz(p);
-    if (w !== this.bylWewnatrz) {
-      this.dwor.frequency.setTargetAtTime(w ? 650 : 9000, t, 0.35);
-      this.dworGlosnosc.gain.setTargetAtTime(w ? 0.45 : 1, t, 0.35);
-      this.bylWewnatrz = w;
+    const t = this.ctx.currentTime, w = this.wewnatrz(p), otw = w ? this.otwarcie(p) : 1, stan = w ? 1 + otw : 0;
+    if (stan !== this.stan) {
+      this.dwor.frequency.setTargetAtTime(w ? 900 + 5000 * otw : 16000, t, 0.35);
+      this.dworGlosnosc.gain.setTargetAtTime(w ? 0.30 + 0.45 * otw : 1, t, 0.35);
+      this.stan = stan;
     }
-    if (t > this.nastepnyPtak) {
-      this.ptak(t + 0.05);
-      this.nastepnyPtak = t + 0.6 - Math.log(1 - Math.random()) * 3.2;
+    if (!this.probki) return;
+    const kroki = Math.floor(walker.phase / Math.PI);
+    if (kroki !== this.krokow) {
+      this.krokow = kroki;
+      const pod = podloze(walker.ground), [glosnosc, pasmo, rozrzut] = KROK[pod], dywan = walker.ground?.object.material.name === 'chodnik';
+      this.podloze = pod;
+      this.graj(pod, { glosnosc: glosnosc * los(0.75, 1) * (dywan ? 0.55 : 1) * (walker.running ? 1.3 : 1), wysokosc: los(1 - rozrzut, 1 + rozrzut), pasmo: dywan ? 1100 : pasmo, pan: kroki & 1 ? 0.07 : -0.07 });
+      if (pod === 'drewno' && t > this.plan.skrzyp && Math.random() < 0.12) {
+        this.graj('skrzyp', { glosnosc: los(0.05, 0.14), wysokosc: los(0.8, 1.15), pan: los(-0.2, 0.2) });
+        this.plan.skrzyp = t + 4;
+      }
     }
-    if (this.ostatni) this.droga += Math.min(Math.hypot(p.x - this.ostatni.x, p.z - this.ostatni.z), 0.5);
-    this.ostatni = { x: p.x, z: p.z };
-    if (this.droga > 0.72) {
-      this.droga = 0;
-      if (w) {
-        this.szum(t, 0.12, 'lowpass', 170, 0.8, 0.5);
-        if (Math.random() < 0.3) this.skrzyp(t + 0.03);
-      } else this.szum(t, 0.16, 'bandpass', 900 + Math.random() * 500, 0.6, 0.05);
+    // Rzadkie odgłosy okolicy, z losowego kierunku i z daleka
+    if (t > this.plan.pies) {
+      this.graj('pies', { glosnosc: los(0.05, 0.13), wysokosc: los(0.92, 1.05), pasmo: los(1300, 2600), pan: los(-0.8, 0.8), dwor: true });
+      this.plan.pies = t + (Math.random() < 0.35 ? los(3, 7) : 100 + wykladniczo(200)); // czasem odszczeka drugi raz
+    }
+    if (t > this.plan.kot) {
+      this.graj('kot', { glosnosc: los(0.05, 0.12), wysokosc: los(0.93, 1.07), pasmo: 4000, pan: los(-0.7, 0.7), dwor: true });
+      this.plan.kot = t + 240 + wykladniczo(300);
+    }
+    if (t > this.plan.pociag) {
+      this.graj('pociag', { glosnosc: los(0.14, 0.22), wysokosc: los(0.94, 1.02), pasmo: 700, pan: los(-0.5, 0.5), dwor: true });
+      this.plan.pociag = t + 900 + wykladniczo(900); // słabo uczęszczana linia: średnio co pół godziny
     }
   }
 }

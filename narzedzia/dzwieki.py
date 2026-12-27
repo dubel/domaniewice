@@ -1,0 +1,60 @@
+"""Dźwięki spaceru z BigSoundBank (Joseph Sardin, CC0): pobiera oryginały do build/dzwieki_src i tnie je do build/dzwieki.
+
+petla.ogg       wiejski świt z ptakami, zapętlony bez szwu (kwiecień)      deszcz.ogg   deszcz, pętla
+kroki.ogg       pojedyncze kroki i skrzypnięcia jeden za drugim              zdarzenia.ogg pies, koty, pociąg, drzwi
+indeks.json     {plik: {nazwa: [[początek, długość], ...]}}
+.venv/bin/python narzedzia/dzwieki.py"""
+import json, os, subprocess, urllib.request
+import numpy as np
+
+ROOT = os.path.abspath(os.path.join(os.path.dirname(__file__), '..')); SRC, OUT = (os.path.join(ROOT, 'build', d) for d in ('dzwieki_src', 'dzwieki')); [os.makedirs(d, exist_ok=True) for d in (SRC, OUT)]; SR = 48000
+
+
+def czytaj(nr, filtr='anull', kan=1):
+    p = os.path.join(SRC, nr + '.ogg')
+    if not os.path.exists(p): urllib.request.urlretrieve(f'https://bigsoundbank.com/UPLOAD/ogg/{nr}.ogg', p)
+    r = subprocess.run(['ffmpeg', '-v', 'error', '-i', p, '-af', filtr, '-ac', str(kan), '-ar', str(SR), '-f', 'f32le', '-'], capture_output=True, check=True).stdout
+    return np.frombuffer(r, np.float32).reshape(-1, kan).copy()
+
+
+def pisz(nazwa, a, q=4): subprocess.run(['ffmpeg', '-v', 'error', '-y', '-f', 'f32le', '-ar', str(SR), '-ac', str(a.shape[1]), '-i', '-', '-c:a', 'libvorbis', '-q:a', str(q), os.path.join(OUT, nazwa + '.ogg')], input=np.clip(a, -1, 1).astype(np.float32).tobytes(), check=True)
+def glosno(a, db): return a * 10 ** (db / 20) / max(1e-6, np.sqrt((a ** 2).mean()))
+def szczyt(a, v): return a * v / max(1e-6, np.abs(a).max())
+
+
+def brzegi(a, we=.004, wy=.05):
+    a = a.copy(); n, m = int(we * SR), int(min(wy, len(a) / SR / 2) * SR); a[:n] *= np.linspace(0, 1, n)[:, None]; a[-m:] *= np.linspace(1, 0, m)[:, None] ** 2; return a
+
+
+def petla(a, t0, t1, z=3.0):
+    """Wycinek zapętlony: ostatnie z sekund przenika się z początkiem (stała moc)."""
+    b = a[int(t0 * SR):int((t1 + z) * SR)]; n = int(z * SR); k = np.linspace(0, np.pi / 2, n)[:, None]; w = b[:len(b) - n].copy(); w[:n] = w[:n] * np.sin(k) + b[-n:] * np.cos(k); return w
+
+
+def kroki(a, ile, odst=.30, dl=.42, przed=.015):
+    """Początki kroków: skoki obwiedni; bierze te o głośności najbliższej medianie, żeby seria była równa."""
+    n = 240; e = np.sqrt((a[:len(a) // n * n, 0].reshape(-1, n) ** 2).mean(1)); e = np.convolve(e, np.ones(3) / 3, 'same'); prog = np.percentile(e, 82); t, ost = [], -9
+    for i in range(3, len(e) - int(dl * SR / n)):
+        if e[i] > prog and e[i] > 1.8 * e[i - 3] and (i * n / SR - ost) > odst: t.append(i * n / SR); ost = t[-1]
+    w = [a[int((x - przed) * SR):][:int(dl * SR)] for x in t if x > przed]; g = np.array([np.sqrt((x ** 2).mean()) for x in w]); o = np.argsort(np.abs(np.log(g / np.median(g))))[:ile]; return [w[i] for i in sorted(o)]
+
+
+def sklej(plik, grupy, kan=1):
+    poz, cale, idx = .05, [np.zeros((int(.05 * SR), kan), np.float32)], {}
+    for nazwa, lista in grupy.items():
+        for a in lista: idx.setdefault(nazwa, []).append([round(poz, 4), round(len(a) / SR, 4)]); cale += [a, np.zeros((int(.08 * SR), kan), np.float32)]; poz += (len(a) + int(.08 * SR)) / SR
+    pisz(plik, np.concatenate(cale)); return idx
+
+
+drewno = [brzegi(szczyt(x, .7)) for x in kroki(czytaj('0165', 'highpass=f=45,lowpass=f=5200'), 10)]
+beton = [brzegi(szczyt(x, .5)) for x in kroki(czytaj('0514', 'highpass=f=70,lowpass=f=7500'), 10, dl=.30)]
+trawa = [brzegi(szczyt(x, .35), .02, .12) for x in kroki(czytaj('0854', 'highpass=f=150'), 8, odst=.6, dl=.5, przed=.06)]
+zwir = kroki(czytaj('0085', 'highpass=f=900,lowpass=f=6000'), 8, odst=.25, dl=.30); tep = kroki(czytaj('0165', 'highpass=f=40,lowpass=f=420'), 8, dl=.30)
+gleba = [brzegi(szczyt(a, .6) + szczyt(zwir[i % len(zwir)], .10)) for i, a in enumerate(tep)]      # klepisko: głuche tąpnięcie bez rezonansu desek i odrobina ziaren
+skrzyp = [brzegi(szczyt(czytaj(n, 'highpass=f=120'), .4), .01, .08) for n in ('3051', '3054')]
+idx = {'kroki': sklej('kroki', dict(drewno=drewno, beton=beton, trawa=trawa, klepisko=gleba, skrzyp=skrzyp))}
+p = czytaj('2954', 'highpass=f=150'); d = [brzegi(szczyt(p[int(a * SR):int(b * SR)], .8), .01, .5) for a, b in ((.0, 2.4), (2.45, 5.0), (8.1, 10.9), (11.8, 14.6))]
+poc = brzegi(szczyt(czytaj('3341', 'highpass=f=50,lowpass=f=1500'), .8), 5, 7); koty = [brzegi(szczyt(czytaj(n, 'highpass=f=200'), .6), .02, .08) for n in ('0494', '1472', '1898')]; drzwi = [brzegi(szczyt(czytaj(n, 'highpass=f=100'), .6), .02, .15) for n in ('3205', '0302', '0305')]
+idx['zdarzenia'] = sklej('zdarzenia', dict(pies=d, kot=koty, pociag=[poc], drzwi=drzwi))
+pisz('petla', glosno(petla(czytaj('0999', 'highpass=f=320,highpass=f=320', 2), 8, 98), -27)); pisz('deszcz', glosno(petla(czytaj('1019', 'highpass=f=120', 2), 95, 135), -25))
+json.dump(idx, open(os.path.join(OUT, 'indeks.json'), 'w'), indent=1); print({k: {n: len(v) for n, v in g.items()} for k, g in idx.items()}); os.system(f'ls -la {OUT}')

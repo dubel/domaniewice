@@ -46,6 +46,7 @@ static void addNode(const cgltf_data* data, const cgltf_node* node, Scene& scene
       }
       if (!pos) continue;
       Primitive prim;
+      prim.name = node->name ? node->name : "";
       prim.material = src.material ? int(src.material - data->materials) : -1;
       prim.pos.resize(pos->count);
       prim.nrm.resize(pos->count);
@@ -249,8 +250,8 @@ bool writeGltf(const Scene& scene, const std::string& outDir, const std::string&
     if (p.vertexLit) lightmapUv = fmt(",\"_IRR\":%d", b.addVec(p.irr, false));
     int idx = b.addIndices(p.idx);
     prims.add(fmt("{\"attributes\":{\"POSITION\":%d,\"NORMAL\":%d,\"TEXCOORD_0\":%d%s},\"indices\":%d,"
-                  "\"material\":%d}",
-                  pos, nrm, uv0, lightmapUv.c_str(), idx, p.material));
+                  "\"material\":%d,\"extras\":{\"nazwa\":\"%s\"}}",
+                  pos, nrm, uv0, lightmapUv.c_str(), idx, p.material, esc(p.name).c_str()));
   }
 
   // One texture per source image; URIs point back at the source files (relative to outDir).

@@ -1,5 +1,6 @@
 // Paczka do przeglądarki: z wyniku bake'u robi jeden scene.glb (atrybuty skwantowane + meshopt, tekstury WebP)
-// i bezstratne WebP z lightmap. Użycie: node narzedzia/spakuj.mjs [build/bake/dom] [build/bake/paczka]
+// i bezstratne WebP z lightmap, do tego warianty światła z podkatalogów (narzedzia/warianty.sh): lightmapy, sondy, niebo
+// i irradiancja wierzchołków w kolejności scene.glb (irr.bin, RGB9E5). Użycie: node narzedzia/spakuj.mjs [build/bake/dom] [build/bake/paczka]
 import { execFileSync } from 'node:child_process';
 import fs from 'node:fs';
 import os from 'node:os';
@@ -28,6 +29,33 @@ const doc = (await io.readJSON({ json, resources })).setLogger(new Logger(Logger
 
 // Zera na końcu mantysy znikają w kompresji: irradiancja do 8 bitów mantysy (błąd < 0,4%), pozycje do wspólnego
 // rastra 1/16384 m. Zwykła kwantyzacja daje każdej siatce własny raster, a wtedy kafle przenikają się ze ścianą.
+const WARIANTY = ['rano', 'dzien', 'wieczor', 'kuchnia', 'pokoj'].filter((w) => fs.existsSync(path.join(src, w, 'bake.json')));
+const wierzcholkowe = doc.getRoot().listMeshes().flatMap((m) => m.listPrimitives()).filter((p) => p.getAttribute('_IRR'));
+const bufor = doc.getRoot().listBuffers()[0];
+function rgb9e5(v) {
+  const wy = new Uint32Array(v.length / 3);
+  for (let i = 0; i < wy.length; i++) {
+    const [r, g, b] = [v[i * 3], v[i * 3 + 1], v[i * 3 + 2]].map((x) => Math.min(Math.max(x, 0), 65408)), m = Math.max(r, g, b);
+    if (m < 1e-5) continue;
+    let e = Math.max(-16, Math.floor(Math.log2(m))) + 16;
+    if (Math.round(m / 2 ** (e - 24)) > 511) e++;
+    const s = 2 ** (e - 24);
+    wy[i] = (Math.round(r / s) | (Math.round(g / s) << 9) | (Math.round(b / s) << 18) | (e << 27)) >>> 0;
+  }
+  return wy;
+}
+// Irradiancja wariantów jedzie przez reorder jako dodatkowe atrybuty, żeby dostać tę samą kolejność wierzchołków
+for (const w of WARIANTY) {
+  const j = JSON.parse(fs.readFileSync(path.join(src, w, 'scene.gltf'), 'utf8')), bin = fs.readFileSync(path.join(src, w, 'scene.bin'));
+  const zrodla = j.meshes.flatMap((m) => m.primitives).filter((p) => p.attributes._IRR !== undefined);
+  if (zrodla.length !== wierzcholkowe.length) throw new Error(`${w}: inna scena niż w ${src}`);
+  zrodla.forEach((p, i) => {
+    const a = j.accessors[p.attributes._IRR], b = j.bufferViews[a.bufferView], od = bin.byteOffset + (b.byteOffset ?? 0) + (a.byteOffset ?? 0);
+    if (a.count !== wierzcholkowe[i].getAttribute('_IRR').getCount()) throw new Error(`${w}: inna liczba wierzchołków niż w ${src}`);
+    const v = new Float32Array(bin.buffer.slice(od, od + a.count * 12));
+    wierzcholkowe[i].setAttribute(`_W_${w.toUpperCase()}`, doc.createAccessor().setType('SCALAR').setArray(rgb9e5(v)).setBuffer(bufor));
+  });
+}
 const uzyte = (nazwa) => new Set(doc.getRoot().listMeshes().flatMap((m) => m.listPrimitives().map((p) => p.getAttribute(nazwa))).filter(Boolean));
 for (const a of uzyte('_IRR')) {
   const v = new Float32Array(a.getArray()), bity = new Uint32Array(v.buffer);
@@ -35,8 +63,14 @@ for (const a of uzyte('_IRR')) {
   a.setArray(v);
 }
 for (const a of uzyte('POSITION')) a.setArray(Float32Array.from(a.getArray(), (x) => Math.round(x * 16384) / 16384));
+await doc.transform(reorder({ encoder: MeshoptEncoder, target: 'size' }));
+for (const w of WARIANTY) {
+  const n = `_W_${w.toUpperCase()}`, czesci = wierzcholkowe.map((p) => Buffer.from(new Uint32Array(p.getAttribute(n).getArray()).buffer));
+  fs.mkdirSync(path.join(out, w), { recursive: true });
+  fs.writeFileSync(path.join(out, w, 'irr.bin'), Buffer.concat(czesci));
+  for (const p of wierzcholkowe) { const a = p.getAttribute(n); p.setAttribute(n, null); a.dispose(); }
+}
 await doc.transform(
-  reorder({ encoder: MeshoptEncoder, target: 'size' }),
   quantize({ pattern: /^(NORMAL|TEXCOORD_\d)$/, quantizeNormal: 8, quantizeTexcoord: 16 }),
 );
 doc.createExtension(EXTTextureWebP).setRequired(true);
@@ -48,15 +82,22 @@ for (const t of doc.getRoot().listTextures()) {
 doc.createExtension(EXTMeshoptCompression).setRequired(true).setEncoderOptions({ method: EXTMeshoptCompression.EncoderMethod.QUANTIZE });
 await io.write(path.join(out, 'scene.glb'), doc);
 
-const meta = JSON.parse(fs.readFileSync(path.join(src, 'bake.json'), 'utf8'));
-for (const n of ['lightmap-rgbm', 'lightmap-dir', 'lightmap-mask']) {
-  if (fs.existsSync(path.join(src, `${n}.png`))) fs.writeFileSync(path.join(out, `${n}.webp`), webp(path.join(src, `${n}.png`), ['-lossless', '-exact', '-z', '6']));
+// Kierunek światła zmienia się wolniej niż samo światło: w wariantach wystarcza pół rozdzielczości
+for (const w of ['', ...WARIANTY]) {
+  const we = path.join(src, w), wy = path.join(out, w), meta = JSON.parse(fs.readFileSync(path.join(we, 'bake.json'), 'utf8'));
+  const pol = w ? ['-resize', String(meta.width / 2), String(meta.height / 2)] : [];
+  fs.writeFileSync(path.join(wy, 'lightmap-rgbm.webp'), webp(path.join(we, 'lightmap-rgbm.png'), ['-lossless', '-exact', '-z', '6']));
+  fs.writeFileSync(path.join(wy, 'lightmap-dir.webp'), webp(path.join(we, 'lightmap-dir.png'), ['-lossless', '-exact', '-z', '6', ...pol]));
+  for (const n of [meta.probes.file, meta.environment.file]) fs.copyFileSync(path.join(we, n), path.join(wy, n));
+  if (!w) {
+    fs.writeFileSync(path.join(wy, 'lightmap-mask.webp'), webp(path.join(we, 'lightmap-mask.png'), ['-lossless', '-z', '6']));
+    fs.copyFileSync(path.join(we, 'ruch.json'), path.join(wy, 'ruch.json'));
+  }
+  meta.lightmapRGBM.file = 'lightmap-rgbm.webp';
+  Object.assign(meta, { paczka: true }, w ? {} : { warianty: WARIANTY });
+  fs.writeFileSync(path.join(wy, 'bake.json'), JSON.stringify(meta, null, 1));
 }
-for (const n of [meta.probes?.file, meta.environment?.file]) if (n) fs.copyFileSync(path.join(src, n), path.join(out, n));
-meta.lightmapRGBM.file = 'lightmap-rgbm.webp';
-meta.paczka = true;
-fs.writeFileSync(path.join(out, 'bake.json'), JSON.stringify(meta, null, 1));
 fs.rmSync(tmp, { recursive: true });
 let suma = 0;
-for (const n of fs.readdirSync(out)) { const s = fs.statSync(path.join(out, n)).size; suma += s; console.log(`${(s / 1e6).toFixed(1).padStart(7)} MB  ${n}`); }
+for (const n of fs.readdirSync(out, { recursive: true }).filter((n) => fs.statSync(path.join(out, n)).isFile())) { const s = fs.statSync(path.join(out, n)).size; suma += s; console.log(`${(s / 1e6).toFixed(1).padStart(7)} MB  ${n}`); }
 console.log(`${(suma / 1e6).toFixed(1).padStart(7)} MB  razem`);

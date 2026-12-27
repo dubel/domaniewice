@@ -79,7 +79,7 @@ def okno(Z, n):
     ram(-.048, x1, r['y0'], r['y1'], gl['z1'] + .045, gz['z0'])                                   # ślemię
     ms = (gl['y0'] + gp['y1']) / 2; zt = gl['z1'] + .045
     Z.box('szyba', (-.004, gz['y0'] - .004, gz['z0'] - .004), (-.001, gz['y1'] + .004, gz['z1'] + .004), bez=('+y', '-y', '+z', '-z'))
-    for i, (q, a, b, kat) in enumerate(((gl, ms + .004, r['y1'], 100), (gp, r['y0'], ms - .004, -100))):                     # skrzydła, otwierane na zewnątrz
+    for i, (q, a, b, kat) in enumerate(((gl, ms + .004, r['y1'], -100), (gp, r['y0'], ms - .004, 100))):                     # skrzydła, otwierane na zewnątrz
         with Z.ruchome(f'okno_{n}_{"lp"[i]}', (x0 - .004, b if i == 0 else a, r['z0']), kat, typ='okno', srodek=[-.0, (r['z0'] + zt) / 2, -(a + b) / 2], para=f'okno_{n}'):
             ram(x0 - .004, .03, a, q['y0'], r['z0'], zt); ram(x0 - .004, .03, q['y1'], b, r['z0'], zt); ram(x0 - .004, .03, q['y0'], q['y1'], q['z1'], zt); ram(x0 - .004, .03, q['y0'], q['y1'], r['z0'], q['z0'])
             if i == 0: Z.box(m, (-.046, ms - .018, r['z0'] + .01), (-.034, ms + .018, zt), uv=u, faza=.004)            # listwa przymykowa
@@ -204,8 +204,8 @@ def przybudowka(Z):
     # futryna turkusowa i drzwi
     for a, b, t1 in ((Sx(1505), xd0, 1.50), (xd1, Sx(1915), 1.62)): Z.box(ms, (a, -.055, zd0 - .05), (b, .0, t1), uv=us, faza=.006)
     Z.box(ms, (Sx(1505), -.05, zd1 - .02), (Sx(1915), 0, zd1 + .09), uv=us, faza=.006); Z.box('beton', (4.85, -.32, zd0 - .16), (5.85, .14, zd0), faza=.02); Z.box('beton', (4.95, -.82, zd0 - .28), (6.05, -.30, zd0 - .14), faza=.02)
-    R = rot((0, 0, 1), -112); o = (xd1, -.03, 0); d = np.random.default_rng(8); x = xd0 + .02                      # skrzydło otwarte na zewnątrz (jak w kadrze t=18 s)
-    with Z.ruchome('drzwi_dwor', o, 112, typ='drzwi', srodek=[o[0] + .4 * np.cos(np.radians(68)), .65, .03 + .4 * np.sin(np.radians(68))]):
+    R = rot((0, 0, 1), -112); o = (xd1, -.03, 0); d = np.random.default_rng(8); x = xd0 + .02                      # skrzydło otwarte do środka sieni (jak w kadrze t=18 s)
+    with Z.ruchome('drzwi_dwor', o, 112, typ='drzwi', srodek=[o[0] + .4 * np.cos(np.radians(68)), .65, .03 - .4 * np.sin(np.radians(68))]):
         while x < xd1 - .02: b = min(x + d.uniform(.09, .14), xd1 - .01); Z.box('turkus', (x + .002, -.045, zd0 + .02), (b - .002, -.018, zd1 - .03 - d.uniform(0, .015)), uv='drewno', faza=.004, R=R, o=o); x = b
         for zz in (.1, 1.1): Z.box('turkus', (xd0 + .03, -.018, zz), (xd1 - .02, .004, zz + .10), uv='drewno', faza=.004, R=R, o=o)
         Z.box('rdza', (xd0 + .06, -.06, .55), (xd0 + .10, -.045, .72), R=R, o=o, faza=.003)

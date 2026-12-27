@@ -288,6 +288,27 @@ struct Tracer {
     return light.sunColor * (light.sunIrradiance * c);
   }
 
+  // Direct irradiance from the lamps (one shadow ray each towards a random point of the sphere). `toLight` returns the
+  // luminance-weighted direction. n of length 0 = no cosine: the caller weights the direction itself.
+  V3 lampIrradiance(const V3& p, const V3& n, const V3& ng, Rng& rng, V3* toLight = nullptr) const {
+    V3 E;
+    for (const Lamp& q : light.lamps) {
+      V3 t, b, axis = normalize(q.p - p);
+      onb(axis, t, b);
+      const float r = q.radius * 0.8f * std::sqrt(rng.uniform()), phi = 2 * kPi * rng.uniform();
+      const V3 l = q.p + t * (r * std::cos(phi)) + b * (r * std::sin(phi)) - p;
+      const float d2 = dot(l, l), d = std::sqrt(d2);
+      const V3 u = l / d;
+      const float c = dot(n, u);
+      if (c <= 0 || dot(ng, u) <= 0 || d <= q.radius) continue;
+      if (occluded(p + ng * eps, u, d - q.radius)) continue;
+      const V3 e = q.intensity * (c / std::fmax(d2, 0.02f));
+      E += e;
+      if (toLight) *toLight += u * (e.x * 0.2126f + e.y * 0.7152f + e.z * 0.0722f);
+    }
+    return E;
+  }
+
   // Radiance arriving at the texel from direction d (cosine-sampled), with up to `bounces` diffuse bounces.
   V3 radiance(V3 o, V3 d, int bounces, Rng& rng, bool& firstBackface) const {
     V3 L, T(1, 1, 1);
@@ -304,7 +325,8 @@ struct Tracer {
       }
       V3 a = albedo(*h.tri, h.u, h.v);
       L += T * m.emissive;
-      L += T * a * sunIrradiance(h.p, h.n, h.ng, rng) * (1.0f / kPi);
+      if (light.sunIrradiance > 0) L += T * a * sunIrradiance(h.p, h.n, h.ng, rng) * (1.0f / kPi);
+      if (!light.lamps.empty()) L += T * a * lampIrradiance(h.p, h.n, h.ng, rng) * (1.0f / kPi);
       T *= a;
       if (depth >= 2) {  // Russian roulette
         float q = std::fmin(0.95f, std::fmax(0.05f, maxComp(T)));

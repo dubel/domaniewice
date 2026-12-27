@@ -21,7 +21,6 @@ export class HdrPipeline {
   // 0.6 = interiors stay ~2 EV darker than full adaptation, as the eye/film sees them coming from outside);
   // reference: luminance where partial adaptation matches full adaptation (outdoor average).
   // sun: DirectionalLight with a PCF shadow map, enables the shafts; density: scattering per metre.
-  // setProbes(grid) adds light from the surroundings scattered by the air (mean probe irradiance / pi).
   constructor(renderer, { key = 0.24, ev = 0, adaptRate = 1.5, bloom = 0.012, sun = null, density = 0.02,
     maxDistance = 40, adapt = 1, reference = 0.18 } = {}) {
     this.renderer = renderer;
@@ -33,6 +32,9 @@ export class HdrPipeline {
     this.density = density;
     this.adapt = adapt;
     this.reference = reference;
+    this.noc = 0;
+    this.wnetrze = 0; // 0 dwór, 1 izba: ile przygasić przepalone okna
+    this.mgla = { color: new THREE.Color(), density: 0 };
 
     this.sceneTarget = halfFloatTarget(1, 1, { depthBuffer: true, samples: 4 });
     this.sceneTarget.depthTexture = new THREE.DepthTexture(1, 1); // unsigned int: matches the 24-bit multisampled depth for the resolve blit
@@ -130,12 +132,17 @@ export class HdrPipeline {
         }`,
     }));
     this.composeQuad = new FullScreenQuad(new THREE.ShaderMaterial({
-      uniforms: { scene: { value: null }, air: { value: null }, useAir: { value: 0 } },
+      uniforms: { scene: { value: null }, air: { value: null }, useAir: { value: 0 }, depthTex: { value: null },
+        invProjection: { value: new THREE.Matrix4() }, mglaKolor: { value: this.mgla.color }, mglaGestosc: { value: 0 } },
       vertexShader: quadVertex,
       fragmentShader: /* glsl */ `
-        uniform sampler2D scene, air; uniform float useAir; varying vec2 vUv;
+        uniform sampler2D scene, air, depthTex; uniform float useAir, mglaGestosc; uniform mat4 invProjection; uniform vec3 mglaKolor; varying vec2 vUv;
         void main() {
           vec3 c = texture2D(scene, vUv).rgb;
+          if (mglaGestosc > 0.0) { // od 4 m, żeby nie wchodziła do izb
+            vec4 v = invProjection * vec4(vUv * 2.0 - 1.0, texture2D(depthTex, vUv).r * 2.0 - 1.0, 1.0);
+            c = mix(mglaKolor * 0.9, c, exp(-mglaGestosc * max(length(v.xyz / v.w) - 4.0, 0.0)));
+          }
           vec4 a = mix(vec4(0.0, 0.0, 0.0, 1.0), texture2D(air, vUv), useAir);
           gl_FragColor = vec4(c * a.a + a.rgb, 1.0);
         }`,
@@ -166,16 +173,27 @@ export class HdrPipeline {
         }`,
     }));
     this.exposeQuad = new FullScreenQuad(new THREE.ShaderMaterial({
+      defines: { PROG: '0.42', RAMIE: '0.085' },
       uniforms: { scene: { value: null }, adapted: { value: null }, key: { value: key }, compensation: { value: 1 },
-        adapt: { value: adapt }, reference: { value: reference } },
+        adapt: { value: adapt }, reference: { value: reference }, wnetrze: { value: 0 }, noc: { value: 0 } },
       vertexShader: quadVertex,
       fragmentShader: /* glsl */ `
-        uniform sampler2D scene, adapted; uniform float key, compensation, adapt, reference; varying vec2 vUv;
+        uniform sampler2D scene, adapted; uniform float key, compensation, adapt, reference, wnetrze, noc; varying vec2 vUv;
         void main() {
           float average = max(texture2D(adapted, vec2(0.5)).r, 1e-4);
           float metered = pow(average, adapt) * pow(max(reference, 1e-4), 1.0 - adapt);
           float exposure = clamp(key / metered, 0.25, 64.0) * compensation;
-          gl_FragColor = vec4(texture2D(scene, vUv).rgb * exposure, 1.0);
+          vec3 c = texture2D(scene, vUv).rgb * exposure;
+          // W izbie: logarytmiczne ramię powyżej bieli, żeby za oknem zostały drzewa i niebo zamiast plamy.
+          float l = dot(c, vec3(0.2126, 0.7152, 0.0722));
+          if (l > PROG) {
+            float k = PROG + RAMIE * log(1.0 + (l - PROG) / RAMIE);
+            vec3 stlumione = c * (k / l);
+            c = mix(c, mix(stlumione, vec3(k), 0.55 * smoothstep(PROG, 5.0 * PROG, l)), wnetrze); // przepalone traci też barwę
+          }
+          // Nocą oko widzi prawie bez barw, z przesunięciem w błękit; to, co oświetla żarówka, zostaje kolorowe.
+          c = mix(c, l * vec3(0.72, 0.95, 1.35), 0.8 * noc * (1.0 - smoothstep(0.06, 0.30, l)));
+          gl_FragColor = vec4(c, 1.0);
         }`,
     }));
     this.outputQuad = new FullScreenQuad(new THREE.ShaderMaterial({
@@ -192,15 +210,6 @@ export class HdrPipeline {
     }));
     // Bloom works on the exposed image, so its threshold means "brighter than display white".
     this.bloom = new UnrealBloomPass(new THREE.Vector2(1, 1), bloom, 0.2, 2.5);
-  }
-
-  setProbes(grid) {
-    const a = this.airQuad.material.uniforms;
-    a.probeMean.value = grid.meanTexture;
-    a.probeOrigin.value.copy(grid.origin);
-    a.probeExtent.value.copy(grid.extent);
-    a.probeDims.value.copy(grid.dims);
-    a.useProbes.value = 1;
   }
 
   // Debug readback of the adapted average luminance (stalls the GPU; not for every frame).
@@ -259,6 +268,9 @@ export class HdrPipeline {
     c.scene.value = this.sceneTarget.texture;
     c.air.value = this.airHistory[0].texture; // the target just resolved into
     c.useAir.value = useAir ? 1 : 0;
+    c.depthTex.value = this.sceneTarget.depthTexture;
+    c.invProjection.value.copy(camera.projectionMatrixInverse);
+    c.mglaGestosc.value = this.mgla.density;
     r.setRenderTarget(this.composed);
     this.composeQuad.render(r);
 
@@ -284,6 +296,8 @@ export class HdrPipeline {
     e.compensation.value = 2 ** this.ev;
     e.adapt.value = this.adapt;
     e.reference.value = this.reference;
+    e.wnetrze.value = this.wnetrze;
+    e.noc.value = this.noc;
     r.setRenderTarget(this.exposed);
     this.exposeQuad.render(r);
 

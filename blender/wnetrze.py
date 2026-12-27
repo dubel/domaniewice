@@ -115,9 +115,12 @@ def powloka(Z):
     oscieza(Z, 1, B.Y_DZ, B.T_DZ + .012, DP, HD); oscieza(Z, 0, B.D - B.T / 2, B.T + .05, DRZWI_SK, P0 + 1.80); okna_od_srodka(Z, 'drzwi_biale')
     deski(Z, 'podl_kuchnia', (YK0 - .02, YK1 + .06), (X0 - .02, X1 + .1), P0, 0, .19); deski(Z, 'podl_pokoj', (YP0 - .06, YP1 + .02), (X0 - .02, X1 + .02), P0, 0, .16); Z.box('ciemne', (X0 - .02, YK0 - .02, P0 - .1), (X1 + .1, YP1 + .02, P0 - .012))
     # sufity: deski wzdłuż Y na belkach; belki bielone, przy ścianie płn. widać tylko dół
-    for y0, y1 in ((YK0 - .02, YK1 + .02), (YP0 - .02, YP1 + .02)): deski(Z, 'sufit', (X0 - .02, X1 + .02), (y0, y1), SU + .02, 1, .17, .025, True); [Z.box('ciemne', (a, y0, SU + .035), (b, y1, SU + .06)) for a, b in ((X0 - .1, 3.9), (3.9, X1 + .1))]
+    xs = [X0 - .1, *np.linspace(3.5, X1 + .1, 12)]      # krótkie odcinki: spód dachu od tyłu ścina je w dom.py
+    for y0, y1 in ((YK0 - .02, YK1 + .02), (YP0 - .02, YP1 + .02)): deski(Z, 'sufit', (X0 - .02, X1 + .02), (y0, y1), SU + .02, 1, .17, .025, True); [Z.box('ciemne', (a, y0, SU + .035), (b, y1, SU + .06)) for a, b in zip(xs[:-1], xs[1:])]
     for y in (1.45, 4.35, 5.75, YP1 - .07): [Z.box('sufit', (a, y - .075, SU - .105), (b, y + .075, SU + .02), uv='drewno', faza=.012) for a, b in ((X0 - .01, 3.9), (3.9, X1 + .01))]
-    for y, s in ((YP0, 1), (YP1 - .145, -1)): Z.box('plast_czarny', (X0, min(y, y + s * .004), SU - .112), (X1, max(y, y + s * .004), SU - .106))
+    # pokój: bielony pas nad tapetą do dołu belek i czarny przewód pod nim, dookoła (kadry t0245.84, t0231.80)
+    for a, b in (((X0, YP0, 0), (X1, YP0 + .005, 0)), ((X0, YP1 - .005, 0), (X1, YP1, 0)), ((X0, YP0, 0), (X0 + .005, YP1, 0)), ((X1 - .005, YP0, 0), (X1, YP1, 0))):
+        Z.box('sufit', (*a[:2], SU - .106), (*b[:2], SU + .02), uv='drewno'); Z.box('plast_czarny', (*a[:2], SU - .112), (*b[:2], SU - .106))
     # listwy przypodłogowe
     for a, b in (((X0, YP1 - .018, P0), (X1, YP1, P0 + .07)), ((X0, YP0, P0), (X0 + .018, YP1, P0 + .07)), ((X1 - .018, YP0, P0), (X1, YP1, P0 + .07)), ((X0, YK0, P0), (X1, YK0 + .018, P0 + .06)), ((X1 - .018, YK0, P0), (X1, DRZWI_SK[0] - .09, P0 + .06))): Z.box('orzech', a, b, uv='drewno', faza=.004)
 
@@ -169,6 +172,7 @@ def pokoj(Z):
         bb((-.205, -.21, .42), (.205, .20, .455), faza=.01); bb((-.17, .195, .70), (.17, .215, .82), R_=None) if 0 else bb((-.17, .195, .70), (.17, .22, .82), faza=.006); bb((-.18, -.19, .37), (.18, -.17, .42)); bb((-.18, .165, .37), (.18, .185, .42)); return f, R, c
     krzeslo((2.02, 5.38), 104)
     krzeslo((2.72, 4.86), 100)
+    wlacznik(Z, (1.46, YP0, P0 + 1.42), (0, 1, 0), 2); wlacznik(Z, (X1, 2.17, P0 + 1.42), (-1, 0, 0))
     # szafa (trzydrzwiowa, środek otwarty) ustawiona skośnie do narożnika
     A, C = np.array([3.05, 6.86]), np.array([3.82, 5.30]); d = nrm(C - A); w = np.linalg.norm(C - A); kat = np.degrees(np.arctan2(d[1], d[0])); o = np.array([*A, P0]); Rs = rot((0, 0, 1), kat); bx = lambda m, lo, hi, **k: Z.box(m, o + lo, o + hi, R=Rs, o=o, uv=k.pop('uv', 'drewno'), **k); G, H = .46, 1.84; f = lambda p: np.array(p, float) @ Rs.T + o
     bx('orzech', (0, .02, 0), (.03, G, H)); bx('orzech', (w - .03, .02, 0), (w, G, H)); bx('orzech', (-.02, -.015, H), (w + .02, G + .02, H + .035), faza=.008); bx('orzech', (0, .0, 0), (w, G, .10), faza=.004); bx('orzech', (0, G - .012, .1), (w, G, H)); d1, d2 = (.30, .30 + .50), (w - .10 - .50, w - .10)
@@ -260,8 +264,8 @@ def kuchnia(Z):
     x0, x1, y0, y1, zt = X0 + .07, .86, 1.16, 2.18, .88; [Z.box('meblowe', (a, b, P0), (a + .05, b + .05, zt - .02), uv='drewno', faza=.004) for a in (x0 + .03, x1 - .08) for b in (y0 + .03, y1 - .08)]; Z.box('meblowe', (x0 + .03, y0 + .03, zt - .12), (x1 - .03, y1 - .03, zt - .003), uv='drewno'); zawin(Z, 'cerata', (x0, x1), (y0, y1), zt, .20, zao=.004, fala=.010, seed=7); naczynie(Z, 'emalia', (.62, 1.36, zt + .004), .032, .042, .085); naczynie(Z, 'szklo_waz', (.48, 1.75, zt + .004), .03, .036, .10); naczynie(Z, 'emalia', (.60, 1.88, zt + .004), .06, .115, .02)
     x0, x1, y0, y1, h = X0 + .06, .80, 2.30, 2.88, P0 + 1.24; Z.box('emalia', (x0, y0, P0 + .06), (x1, y1, h), faza=.03); Z.box('emalia', (x1 + .004, y0 + .008, P0 + .10), (x1 + .045, y1 - .008, h - .01), faza=.018); Z.box('chrom', (x1 + .045, y0 + .04, .96), (x1 + .072, y0 + .062, 1.20), faza=.006); Z.box('plast_czarny', (x0 + .03, y0 + .03, P0), (x1 - .03, y1 - .03, P0 + .07))
     c = np.array([.44, 2.60, h]); b_, l_ = np.meshgrid(lin(0, 1, 41), [-.215, -.209, .209, .215]); an = 2 * np.pi * b_ + np.pi / 4; e = (np.abs(np.cos(an)) ** 7 + np.abs(np.sin(an)) ** 7) ** (-1 / 7); s_ = np.where(np.abs(l_) > .21, .965, 1)
-    P = np.stack([c[0] + .092 * np.cos(an) * e * s_, c[1] + l_, c[2] + .122 + .110 * np.sin(an) * e * s_], -1); t_ = Z.kafel['plast_krem']; Z.siatka('plast_krem', P, uvs=np.stack([l_ / t_, b_ * .8 / t_], -1), na=None)
-    for q, sg in ((0, -1), (-1, 1)): R_ = P[q, :-1]; m = R_.mean(0); Z.faces('plast_krem', [np.array([m, R_[k], R_[(k + 1) % 40]][::sg]) for k in range(40)])
+    P = np.stack([c[0] + .092 * np.cos(an) * e * s_, c[1] + l_, c[2] + .122 + .110 * np.sin(an) * e * s_], -1); t_ = Z.kafel['plast_krem']; Z.siatka('plast_krem', P, uvs=np.stack([l_ / t_, b_ * .8 / t_], -1), odwroc=True)
+    for q, sg in ((0, 1), (-1, -1)): R_ = P[q, :-1]; m = R_.mean(0); Z.faces('plast_krem', [np.array([m, R_[k], R_[(k + 1) % 40]][::sg]) for k in range(40)])
     f = c[0] + .092; Z.box('orzech', (f - .010, c[1] - .195, h + .030), (f + .003, c[1] + .195, h + .214), uv='drewno', faza=.003); plat(Z, 'glosnik', (f + .0045, c[1] - .185, h + .040), (0, 1, 0), (0, 0, 1), .235, .164, (1, 0, 0)); plat(Z, 'skala', (f + .0045, c[1] + .062, h + .110), (0, 1, 0), (0, 0, 1), .120, .094, (1, 0, 0), uvs='pelne')
     Z.box('chrom', (f + .003, c[1] + .054, h + .038), (f + .007, c[1] + .058, h + .206), faza=.001); [Z.toczony('plast_krem', (f + .002, c[1] + a, h + .072), [(0, .024), (.012, .023), (.019, .021), (.021, .016), (.022, 0)], 28, rot((0, 1, 0), 90)) for a in (.090, .153)]
     for a in (-.17, .17): Z.box('plast_czarny', (c[0] - .07, c[1] + a - .015, h - .001), (c[0] + .07, c[1] + a + .015, h + .014))
@@ -270,6 +274,14 @@ def kuchnia(Z):
     for s in (-1, 1): Z.rurka('orzech', f([(s * .19, .19, 0), (s * .175, .18, .44)]), [.014, .02], 9, True); Z.rurka('orzech', f([(s * .20, -.23, 0), (s * .175, -.18, .44), (s * .17, -.22, .86)]), [.014, .02, .015], 9, True)
     for lo, hi in (((-.205, -.20, .42), (.205, .21, .455)), ((-.17, -.225, .74), (.17, -.20, .86)), ((-.17, -.215, .58), (.17, -.195, .63))): Z.box('orzech', c + lo, c + hi, R=R, o=c, uv='drewno', faza=.008)
     Z.rurka('plast_czarny', [(2.3, 1.45, SU - .1), (2.3, 1.45, SU - .30)], .003, 5); Z.toczony('plast_czarny', (2.3, 1.45, SU - .38), [(0, .09), (.012, .085), (.018, .05), (.018, 0)], 12); Z.toczony('zarowka_kuchnia', (2.3, 1.45, SU - .48), [(0, 0), (.022, .012), (.031, .04), (.024, .072), (.014, .10)], 14)
+
+
+def wlacznik(Z, o, na, klawisze=1):
+    """Natynkowy włącznik z rurką przewodu do sufitu (kadr t0220.68); o = środek na ścianie, na = normalna ściany (oś x albo y)."""
+    o, na = np.array(o, float), np.array(na, float); t = np.array([-na[1], na[0], 0.]); b = lambda c, w, h, g0, g1: np.sort([o + t * (c - w) + na * g0 - (0, 0, h), o + t * (c + w) + na * g1 + (0, 0, h)], 0)
+    Z.box('plast_krem', *b(0, .041, .046, 0, .020), faza=.007); Z.box('plast_czarny', *b(0, .021, .029, .019, .0205))
+    for k in range(klawisze): c = (k + .5) * .038 / klawisze - .019; Z.box('plast_krem', *b(c, .0185 / klawisze, .027, .018, .026), R=rot(t, 4 if k else -4), o=o + na * .02, faza=.002)
+    Z.rurka('plast_krem', [o + na * .008 + (0, 0, .045), o + na * .008 + (0, 0, SU - .10 - o[2])], .008, 8)
 
 
 def dach_sieni(x, y):

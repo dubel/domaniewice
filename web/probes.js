@@ -9,41 +9,39 @@
 //    with the same specular occlusion.
 import * as THREE from 'three';
 
-export async function loadProbeGrid(dir, info) {
-  const raw = new Float32Array(await fetch(`${dir}/${info.file}`).then((r) => r.arrayBuffer()));
+export async function loadProbeData(dir, info) {
+  return new Float32Array(await fetch(`${dir}/${info.file}`).then((r) => r.arrayBuffer()));
+}
+
+// Six 3D textures (+X -X +Y -Y +Z -Z), filled by updateProbeGrid.
+export function probeGrid(info) {
   const [nx, ny, nz] = info.dims;
-  const count = nx * ny * nz;
-  const toHalf = THREE.DataUtils.toHalfFloat;
-  const textures = [0, 1, 2, 3, 4, 5].map((face) => { // +X -X +Y -Y +Z -Z
-    const data = new Uint16Array(count * 4);
-    for (let i = 0; i < count; ++i) {
-      for (let k = 0; k < 3; ++k) data[i * 4 + k] = toHalf(raw[i * 18 + face * 3 + k]);
-      data[i * 4 + 3] = toHalf(1);
-    }
-    const tex = new THREE.Data3DTexture(data, nx, ny, nz);
-    Object.assign(tex, { type: THREE.HalfFloatType, format: THREE.RGBAFormat, minFilter: THREE.LinearFilter,
+  const textures = Array.from({ length: 6 }, () => {
+    const tex = new THREE.Data3DTexture(new Uint16Array(nx * ny * nz * 4), nx, ny, nz);
+    return Object.assign(tex, { type: THREE.HalfFloatType, format: THREE.RGBAFormat, minFilter: THREE.LinearFilter,
       magFilter: THREE.LinearFilter, wrapS: THREE.ClampToEdgeWrapping, wrapT: THREE.ClampToEdgeWrapping,
       wrapR: THREE.ClampToEdgeWrapping, unpackAlignment: 1 });
-    tex.needsUpdate = true;
-    return tex;
   });
-  // Per probe, the mean of its six faces: light scattered by the air around it (used by the shafts).
-  const meanData = new Uint16Array(count * 4);
-  for (let i = 0; i < count; ++i) {
-    for (let k = 0; k < 3; ++k) {
-      let sum = 0;
-      for (let face = 0; face < 6; ++face) sum += raw[i * 18 + face * 3 + k];
-      meanData[i * 4 + k] = toHalf(sum / 6);
-    }
-    meanData[i * 4 + 3] = toHalf(1);
-  }
-  const meanTexture = new THREE.Data3DTexture(meanData, nx, ny, nz);
-  Object.assign(meanTexture, { type: THREE.HalfFloatType, minFilter: THREE.LinearFilter, magFilter: THREE.LinearFilter,
-    wrapS: THREE.ClampToEdgeWrapping, wrapT: THREE.ClampToEdgeWrapping, wrapR: THREE.ClampToEdgeWrapping, unpackAlignment: 1 });
-  meanTexture.needsUpdate = true;
   const origin = new THREE.Vector3(...info.origin);
   const extent = new THREE.Vector3(nx - 1, ny - 1, nz - 1).multiplyScalar(info.spacing);
-  return { textures, meanTexture, origin, extent, dims: new THREE.Vector3(nx, ny, nz) };
+  return { textures, origin, extent, dims: new THREE.Vector3(nx, ny, nz) };
+}
+
+// parts: [[raw probe data, [r, g, b] gain], ...], summed.
+export function updateProbeGrid(grid, parts) {
+  const toHalf = THREE.DataUtils.toHalfFloat;
+  grid.textures.forEach((tex, face) => {
+    const data = tex.image.data;
+    for (let i = 0; i < data.length / 4; ++i) {
+      for (let k = 0; k < 3; ++k) {
+        let v = 0;
+        for (const [raw, gain] of parts) v += raw[i * 18 + face * 3 + k] * gain[k];
+        data[i * 4 + k] = toHalf(v);
+      }
+      data[i * 4 + 3] = toHalf(1);
+    }
+    tex.needsUpdate = true;
+  });
 }
 
 // Shared scale for probe lighting (the viewer's "sun only" mode sets it to 0, like lightMapIntensity).
@@ -54,7 +52,7 @@ export const directionalAmount = { value: 1 };
 const DIFFUSE_IBL = 'iblIrradiance += getIBLIrradiance( geometryNormal );';
 const SPECULAR_IBL = 'radiance += iblRadiance;';
 
-// probes: result of loadProbeGrid for materials without a lightmap (null for lightmapped ones);
+// probes: result of probeGrid for materials without a lightmap (null for lightmapped ones);
 // lightMapDir: the baker's lightmap-dir.png texture (UV1), rescales lightmap irradiance for the
 // normal-mapped normal: E * halfLambert(n, dir) / halfLambert(baked normal, dir).
 // mirror: { texture, matrix } of a three.js Reflector lying on this surface (wet floors): smooth parts
@@ -62,24 +60,20 @@ const SPECULAR_IBL = 'radiance += iblRadiance;';
 // box: { min, max, center } (Vector3 uniforms' values) turns on box projection of the reflection map:
 // the reflected ray is intersected with the room's box and looked up from where the map was captured,
 // so reflections stay put instead of sliding with the viewer.
-// rgbmRange > 0: the lightmap is RGBM (rgb * a * range), decoded here.
-// groups: [{ texture, range, gain }] lamp lightmaps (RGBM, UV1) added with a shared gain uniform each,
-// so flickering a lamp group also flickers the light it bounced into the room.
+// ruch: { probes, obrot, poza } for doors and window wings baked in their rest pose: away from it (poza > 0) the light comes
+// from the probes at the new place. Geometry is in rest-pose world space; obrot (Matrix3) is the turn, poza a { value } 0..1.
+// mokro: the surface gets wet in the rain (uniform `mokrosc`).
 export const droGamma = { value: 0.2 }; // 0 = fizycznie, wyżej = jaśniejsze cienie
-export function useBakedIndirect(material, { probes = null, lightMapDir = null, mirror = null, box = null, rgbmRange = 0,
-  groups = [], vertexIrr = false } = {}) {
+export const droOdbarwienie = { value: 0.6 }; // balans bieli cieni przy pochmurnym niebie; przy słońcu i żarówkach mniej
+export const mokrosc = { value: 0 }; // 0 sucho, 1 deszcz
+export const zamknietaSien = { value: 0 }; // 1 = zamknięte drzwi na dwór, w sieni ciemno
+const SIEN = 'step(4.6, p.x) * step(p.x, 7.32) * step(-2.74, p.z) * step(p.z, -0.06) * step(p.y, 2.4)';
+export function useBakedIndirect(material, { probes = null, lightMapDir = null, mirror = null, box = null,
+  ruch = null, mokro = false, vertexIrr = false } = {}) {
   material.onBeforeCompile = (shader) => {
-    groups.forEach((g, i) => {
-      shader.uniforms[`lampMap${i}`] = { value: g.texture };
-      shader.uniforms[`lampGain${i}`] = g.gain;
-    });
-    if (groups.length) {
-      shader.fragmentShader = shader.fragmentShader.replace('void main() {',
-        groups.map((_, i) => `uniform sampler2D lampMap${i};\nuniform float lampGain${i};`).join('\n') + '\nvoid main() {');
-    }
     // vertexIrr: irradiance baked per vertex (attribute _irr): vines, twigs, leaves, cloth
-    shader.uniforms.droGamma = droGamma;
-    shader.fragmentShader = shader.fragmentShader.replace('void main() {', 'uniform float droGamma;\nvoid main() {');
+    Object.assign(shader.uniforms, { droGamma, droOdbarwienie, mokrosc, zamknietaSien });
+    shader.fragmentShader = shader.fragmentShader.replace('void main() {', 'uniform float droGamma, droOdbarwienie, mokrosc, zamknietaSien;\nvoid main() {');
     if (vertexIrr) {
       shader.vertexShader = shader.vertexShader.replace('void main() {', 'attribute vec3 _irr;\ncentroid varying vec3 vIrr;\nvoid main() {\nvIrr = _irr;');
       shader.fragmentShader = shader.fragmentShader.replace('void main() {', 'centroid varying vec3 vIrr;\nvoid main() {');
@@ -118,15 +112,13 @@ export function useBakedIndirect(material, { probes = null, lightMapDir = null, 
     let indirect = THREE.ShaderChunk.lights_fragment_maps
       .replace(DIFFUSE_IBL, '')
       .replace('vec3 lightMapIrradiance = lightMapTexel.rgb * lightMapIntensity;', /* glsl */ `
-        vec3 lightMapIrradiance = lightMapTexel.rgb * lightMapIntensity${rgbmRange ? ` * lightMapTexel.a * ${rgbmRange.toFixed(1)}` : ''};
+        vec3 lightMapIrradiance = lightMapTexel.rgb * lightMapIntensity;
         ${lightMapDir ? `{
           vec4 lmDir = texture2D(lightMapDir, vLightMapUv);
           vec3 dominant = lmDir.xyz * 2.0 - 1.0;
-          float scale = (dot(inverseTransformDirection(normal, viewMatrix), dominant) * 0.5 + 0.5) / max(lmDir.w, 0.05);
+          float scale = (dot(${ruch ? 'inverseTransformDirection(normal, viewMatrix) * ruchObrot' : 'inverseTransformDirection(normal, viewMatrix)'}, dominant) * 0.5 + 0.5) / max(lmDir.w, 0.05);
           lightMapIrradiance *= mix(1.0, scale, directionalAmount);
-        }` : ''}
-        ${groups.map((g, i) => `{ vec4 lamp = texture2D(lampMap${i}, vLightMapUv);
-          lightMapIrradiance += lamp.rgb * lamp.a * ${g.range.toFixed(1)} * lampGain${i} * lightMapIntensity; }`).join('\n')}`)
+        }` : ''}`)
       .replace('#if defined( USE_ENVMAP ) && defined( RE_IndirectSpecular )', /* glsl */ `
         vec3 bakedIrradiance = vec3(0.0), fizyczna; // fizyczna: przed rozjaśnieniem cieni, do okluzji połysku
         #ifdef USE_LIGHTMAP
@@ -134,13 +126,24 @@ export function useBakedIndirect(material, { probes = null, lightMapDir = null, 
         #endif
         ${vertexIrr ? 'bakedIrradiance = vIrr;\nirradiance += bakedIrradiance;' : ''}
         ${probes ? 'bakedIrradiance = probeIrradiance(vProbePos, inverseTransformDirection(normal, viewMatrix));\nirradiance += bakedIrradiance;' : ''}
+        ${ruch ? `{ // przestawione skrzydło: światło z sond w nowym miejscu zamiast wypalonego w starym
+          vec3 przed = bakedIrradiance, nS = inverseTransformDirection(normal, viewMatrix), pS = vProbePos + inverseTransformDirection(nonPerturbedNormal, viewMatrix) * 0.3;
+          pS.y = clamp(pS.y, 0.6, 1.8); // sondy pod podłogą i w stropie nie widzą izby
+          bakedIrradiance = mix(bakedIrradiance, probeIrradiance(pS, nS), smoothstep(0.0, 0.35, ruchPoza));
+          irradiance += bakedIrradiance - przed;
+        }` : ''}
+        ${box ? `{
+          vec3 p = vBoxPos, przed = bakedIrradiance;
+          bakedIrradiance *= 1.0 - 0.75 * zamknietaSien * ${SIEN};
+          irradiance += bakedIrradiance - przed;
+        }` : ''}
         {
           // Jak kamera z nagrań: rozjaśnione cienie (DRO) i balans bieli. Działa na irradiancji, więc
           // wzór i kolor materiału zostaje nietknięty, a wnętrza tracą zielony odcień trawy zza okien.
           float eL = max(luminance(bakedIrradiance), 1e-4);
           fizyczna = bakedIrradiance;
           float ciemno = 1.0 - smoothstep(0.15, 1.6, eL);
-          vec3 dro = mix(bakedIrradiance, vec3(eL), 0.6 * ciemno) * pow(max(1.4 / eL, 1.0), droGamma);
+          vec3 dro = mix(bakedIrradiance, vec3(eL), droOdbarwienie * ciemno) * pow(max(1.4 / eL, 1.0), droGamma);
           irradiance += dro - bakedIrradiance;
           bakedIrradiance = dro;
         }
@@ -159,21 +162,24 @@ export function useBakedIndirect(material, { probes = null, lightMapDir = null, 
           float mirrorWeight = (1.0 - smoothstep(0.05, 0.45, material.roughness)) * smoothstep(0.85, 0.95, nW.y);
           radiance += mix(iblRadiance * specularOcclusion, mirrored, mirrorWeight);
         }` : 'radiance += iblRadiance * specularOcclusion;');
-    if (probes) {
+    const siatka = probes ?? ruch?.probes;
+    if (siatka) {
       Object.assign(shader.uniforms, {
-        probePX: { value: probes.textures[0] }, probeNX: { value: probes.textures[1] },
-        probePY: { value: probes.textures[2] }, probeNY: { value: probes.textures[3] },
-        probePZ: { value: probes.textures[4] }, probeNZ: { value: probes.textures[5] }, probeOrigin: { value: probes.origin },
-        probeExtent: { value: probes.extent }, probeDims: { value: probes.dims }, probeIntensity,
+        probePX: { value: siatka.textures[0] }, probeNX: { value: siatka.textures[1] },
+        probePY: { value: siatka.textures[2] }, probeNY: { value: siatka.textures[3] },
+        probePZ: { value: siatka.textures[4] }, probeNZ: { value: siatka.textures[5] }, probeOrigin: { value: siatka.origin },
+        probeExtent: { value: siatka.extent }, probeDims: { value: siatka.dims }, probeIntensity,
       });
       shader.vertexShader = shader.vertexShader
         .replace('void main() {', 'varying vec3 vProbePos;\nvoid main() {')
         .replace('#include <project_vertex>', '#include <project_vertex>\nvProbePos = (modelMatrix * vec4(transformed, 1.0)).xyz;');
+      if (ruch) Object.assign(shader.uniforms, { ruchObrot: { value: ruch.obrot }, ruchPoza: ruch.poza });
       shader.fragmentShader = shader.fragmentShader.replace('void main() {', /* glsl */ `
         uniform sampler3D probePX, probeNX, probePY, probeNY, probePZ, probeNZ;
         uniform vec3 probeOrigin, probeExtent, probeDims;
         uniform float probeIntensity;
         varying vec3 vProbePos;
+        ${ruch ? 'uniform mat3 ruchObrot; uniform float ruchPoza;' : ''}
         vec3 probeIrradiance(vec3 p, vec3 n) {
           vec3 t = clamp((p - probeOrigin) / probeExtent, 0.0, 1.0);
           vec3 uvw = (t * (probeDims - 1.0) + 0.5) / probeDims; // texel centres sit on the probes
@@ -185,10 +191,19 @@ export function useBakedIndirect(material, { probes = null, lightMapDir = null, 
         }
         void main() {`);
     }
+    if (mokro) {
+      // Mokre ciemnieje i zaczyna odbijać niebo; tylko to, na co pada z góry
+      shader.fragmentShader = shader.fragmentShader.replace('#include <metalnessmap_fragment>', /* glsl */ `#include <metalnessmap_fragment>
+        {
+          float gora = mokrosc * smoothstep(0.0, 0.8, inverseTransformDirection(normalize(vNormal), viewMatrix).y);
+          diffuseColor.rgb *= 1.0 - 0.45 * max(gora, 0.5 * mokrosc);
+          roughnessFactor = mix(roughnessFactor, 0.28, gora);
+        }`);
+    }
     shader.fragmentShader = shader.fragmentShader.replace('#include <lights_fragment_maps>', indirect);
   };
   material.customProgramCacheKey = () =>
     (vertexIrr ? 'baked-vertex' : probes ? 'baked-probes' : lightMapDir ? 'baked-lightmap-dir' : 'baked-lightmap') + (mirror ? '-mirror' : '') +
-    (box ? '-box' : '') + (rgbmRange ? '-rgbm' : '') + (groups.length ? `-lamps${groups.length}` : '');
+    (box ? '-box' : '') + (ruch ? '-ruch' : '') + (mokro ? '-mokro' : '');
   material.needsUpdate = true;
 }

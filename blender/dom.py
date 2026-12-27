@@ -29,7 +29,7 @@ for (strefa, mt), b in Z.d.items():
     if strefa.startswith(('otoczenie', 'pnacza', 'drzewo')) or not (mt in ('rdzen', 'ciemne', 'sufit') or mt.startswith(('tapeta', 'sien_'))): continue
     for P in b['V']:
         k = P[:, 0] > 3.6
-        if k.any(): P[k, 2] = np.minimum(P[k, 2], B.dach_z(P[k, 0], P[k, 1]) - (.045 if mt == 'ciemne' else .10))
+        if k.any(): P[k, 2] = np.minimum(P[k, 2], B.dach_z(P[k, 0], P[k, 1]) - {'ciemne': .045, 'sufit': .14}.get(mt, .10))
 tri = Z.pliki(materialy.mat)
 for ob in bpy.data.objects: print(f'  {ob.name:32s} {len(ob.data.polygons):8d}')
 os.makedirs(os.path.dirname(OUT), exist_ok=True)

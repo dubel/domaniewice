@@ -71,6 +71,7 @@ bool unwrapLightmapUvs(Scene& scene, int resolution) {
     out.material = p.material;
     out.baked = true;
     out.density = p.density;
+    out.name = p.name;
     out.pos.resize(mesh.vertexCount);
     out.nrm.resize(mesh.vertexCount);
     out.uv0.resize(mesh.vertexCount);

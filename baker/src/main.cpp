@@ -27,7 +27,7 @@ static void printUsage() {
       "  --sun-color R,G,B  (default 1,0.88,0.72)\n"
       "  --sky R,G,B        zenith radiance (default 0.22,0.34,0.62)\n"
       "  --horizon R,G,B    horizon radiance (default 0.55,0.55,0.52)\n"
-      "  --direct           also bake direct sun (default: sun direct stays real-time)\n"
+      "  --direct           also bake direct sun into texels, vertices and probes (default: it stays real-time)\n"
       "  --no-denoise       skip Open Image Denoise\n"
       "  --probes METRES    irradiance probe spacing for moving objects (default 1, 0 = no probes/env)\n"
       "  --probe-spp N      paths per probe (default 256)\n"
@@ -43,6 +43,8 @@ static void printUsage() {
       "  --vertex-spp N     paths per vertex (default 128)\n"
       "  --density M=F,...  lightmap texel density factor per material (default 1)\n"
       "  --probe-box X,Y,Z X,Y,Z  limit the probe grid to this box\n"
+      "  --ground R,G,B     radiance from below the horizon (default 0.12,0.11,0.10)\n"
+      "  --lamp P I         two X,Y,Z / R,G,B triples: bulb position and intensity, E = I cos / d^2 (repeatable)\n"
       "  --portal O U V LO HI  five X,Y,Z triples: opening O + a*U + b*V lighting the room box LO..HI (repeatable)\n"
       "  --translucent A,B  thin materials passing half of the diffuse light through\n"
       "  --keep-blend       trace BLEND materials as opaque (default: as alpha-tested at 0.5)\n"
@@ -104,6 +106,12 @@ int main(int argc, char** argv) {
     else if (a == "--sun-color") ok = parseV3(next(), light.sunColor);
     else if (a == "--sky") ok = parseV3(next(), light.skyZenith);
     else if (a == "--horizon") ok = parseV3(next(), light.skyHorizon);
+    else if (a == "--ground") ok = parseV3(next(), light.ground);
+    else if (a == "--lamp") {
+      Lamp q;
+      ok = parseV3(next(), q.p) && parseV3(next(), q.intensity);
+      light.lamps.push_back(q);
+    }
     else if (a == "--direct") opt.includeDirectSun = true;
     else if (a == "--no-denoise") opt.denoise = false;
     else if (a == "--probes") opt.probeSpacing = std::atof(next());

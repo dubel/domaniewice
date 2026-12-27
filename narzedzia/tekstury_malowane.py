@@ -64,7 +64,7 @@ def plast_krem():
 def emalia():
     """Emalia naczyń i lodówki: prawie gładka, z kurzem, otarciami i nielicznymi odpryskami do blachy."""
     S = 1024; r = np.random.default_rng(31); f = fbm(S, S, 6, 4, 31); q = fbm(S, S, 6, 26, 32); d = cv2.GaussianBlur(r.normal(0, 1, (S, S)).astype(np.float32), (0, 0), 5); d /= d.std(); ry = kl(rysy(S, S, 60, r, (20, 120), (.2, .5), .6)); o = kl((q + .2 * f - .955) * 22)
-    im = np.broadcast_to(np.array([.62, .63, .60], np.float32), (S, S, 3)) * (1 + .12 * (f - .5) * 2)[..., None]; im = im * (1 - .28 * kl((q - .5) * 3)[..., None] * np.array([.6, .85, 1.25], np.float32)); im = mix(im, L(96, 84, 70), .22 * ry); im = mix(im, L(44, 34, 30), o); save('emalia', kafluj(im), normal_from_height(kafluj(.10 * d - o * .8), 1), kafluj(kl(.17 + .3 * kl((q - .5) * 3) + .25 * ry + .5 * o)))
+    im = np.broadcast_to(np.array([.62, .63, .60], np.float32), (S, S, 3)) * (1 + .12 * (f - .5) * 2)[..., None]; im = im * (1 - .28 * kl((q - .5) * 3)[..., None] * np.array([.6, .85, 1.25], np.float32)); im = mix(im, L(96, 84, 70), .22 * ry); im = mix(im, L(44, 34, 30), o); save('emalia', kafluj(im), normal_from_height(kafluj(.03 * d - o * .8), 1), kafluj(kl(.17 + .3 * kl((q - .5) * 3) + .25 * ry + .5 * o)))
 
 
 def _splot(nazwa, S, n, kol, war=.18, krata=None, seed=41):

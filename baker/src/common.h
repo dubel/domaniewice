@@ -58,6 +58,7 @@ struct Material {
 
 // One glTF triangle primitive, already in world space. uv1 is filled by the unwrap.
 struct Primitive {
+  std::string name;  // source node, written to the primitive's extras (the viewer moves doors and windows by it)
   int material = -1;
   bool baked = true;  // false: written out without a lightmap channel and ignored by the tracer
   bool vertexLit = false;   // traced, but lit per vertex (attribute _IRR) instead of through the atlas
@@ -81,6 +82,12 @@ struct Portal {
   V3 o, u, v, lo, hi;  // rectangle o + a*u + b*v, a and b in 0..1
 };
 
+// Light bulb: a small sphere sampled directly. `intensity` is per channel, E = intensity * cos / d^2 (three.js PointLight).
+struct Lamp {
+  V3 p, intensity;
+  float radius = 0.06f;  // shadow rays stop at this distance, so the bulb's own mesh does not block it
+};
+
 // Lighting setup shared by the tracer and the viewer (written to bake.json).
 struct Lighting {
   V3 sunDir = normalize(V3(0.3f, 0.85f, 0.45f));  // towards the sun
@@ -91,6 +98,7 @@ struct Lighting {
   V3 skyHorizon{0.55f, 0.55f, 0.52f};
   V3 ground{0.12f, 0.11f, 0.10f};
   std::vector<Portal> portals;
+  std::vector<Lamp> lamps;
 };
 
 struct BakeOptions {

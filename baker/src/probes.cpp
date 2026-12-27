@@ -96,6 +96,23 @@ ProbeGrid bakeProbeGrid(const Scene& scene, const Lighting& light, const BakeOpt
       p = moved;
       ++relocated;
     }
+    for (const Lamp& q : light.lamps) {  // direct part of the bulbs, per axis
+      const V3 l = q.p - p;
+      const float d2 = dot(l, l), d = std::sqrt(d2);
+      if (d <= q.radius || tr.occluded(p, l / d, d - q.radius)) continue;
+      const V3 e = q.intensity * (float(spp) / (4 * kPi) / std::fmax(d2, 0.02f));  // cancels `norm` below
+      const V3 u = l / d;
+      E[u.x > 0 ? 0 : 1] += e * std::fabs(u.x);
+      E[u.y > 0 ? 2 : 3] += e * std::fabs(u.y);
+      E[u.z > 0 ? 4 : 5] += e * std::fabs(u.z);
+    }
+    if (opt.includeDirectSun && !tr.occluded(p, light.sunDir, std::numeric_limits<float>::infinity())) {
+      const V3 e = light.sunColor * (light.sunIrradiance * float(spp) / (4 * kPi));
+      const V3 u = light.sunDir;
+      E[u.x > 0 ? 0 : 1] += e * std::fabs(u.x);
+      E[u.y > 0 ? 2 : 3] += e * std::fabs(u.y);
+      E[u.z > 0 ? 4 : 5] += e * std::fabs(u.z);
+    }
     float norm = 4 * kPi / float(spp);  // uniform sphere pdf = 1 / 4pi
     float* out = &g.data[size_t(i) * 18];
     for (int f = 0; f < 6; ++f) {

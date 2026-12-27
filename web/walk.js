@@ -11,13 +11,19 @@ THREE.Mesh.prototype.raycast = acceleratedRaycast;
 const KEYS = { KeyW: 'f', KeyS: 'b', KeyA: 'l', KeyD: 'r', ArrowUp: 'f', ArrowDown: 'b', ArrowLeft: 'l', ArrowRight: 'r' };
 
 export class Walker {
-  constructor(camera, dom, colliders, { eye = 1.65, radius = 0.3, speed = 1.5, run = 3.5, step = 0.25 } = {}) {
-    Object.assign(this, { camera, colliders, eye, radius, speed, run, step });
+  constructor(camera, dom, colliders, { eye = 1.65, radius = 0.3, speed = 1.5, run = 3.5, step = 0.25, sway = 1 } = {}) {
+    Object.assign(this, { camera, colliders, eye, radius, speed, run, step, swayAmount: sway });
     for (const mesh of colliders) mesh.geometry.boundsTree ??= (mesh.geometry.computeBoundsTree(), mesh.geometry.boundsTree);
     this.controls = new PointerLockControls(camera, dom);
     this.held = new Set();
     this.running = false;
     this.feet = null; // floor height under the walker; null until placed
+    this.height = null; // smoothed floor height, so steps are climbed, not teleported
+    this.phase = 0; // gait: pi per step
+    this.sway = 0; // 0 standing .. 1 walking
+    this.offset = new THREE.Vector3();
+    this.roll = 0;
+    this.ground = null; // last floor hit, for the footstep surface
     this.ray = new THREE.Raycaster();
     this.ray.firstHitOnly = true;
     addEventListener('keydown', (e) => {
@@ -44,15 +50,19 @@ export class Walker {
 
   // Drops the walker onto the floor below the camera.
   place() {
+    this.unsway();
     const p = this.camera.position;
     const hit = this.cast(new THREE.Vector3(p.x, p.y + 0.2, p.z), new THREE.Vector3(0, -1, 0), 50);
-    this.feet = hit ? hit.point.y : p.y - this.eye;
+    this.feet = this.height = hit ? hit.point.y : p.y - this.eye;
+    this.ground = hit;
     p.y = this.feet + this.eye;
   }
 
   // Moves by the held keys; `force` lets tests drive it without a pointer lock.
   update(dt, force = false) {
     if (!(this.active || force) || this.feet === null) return;
+    this.unsway();
+    const before = this.camera.position.clone();
     const forward = new THREE.Vector3();
     this.camera.getWorldDirection(forward);
     forward.y = 0;
@@ -82,6 +92,27 @@ export class Walker {
       const target = hit.point.y;
       this.feet = target > this.feet ? target : Math.max(target, this.feet - 9.8 * dt * 0.6);
     }
-    p.y = this.feet + this.eye;
+    if (hit) this.ground = hit;
+    this.height += (this.feet - this.height) * (1 - Math.exp(-dt * 14));
+    p.y = this.height + this.eye;
+
+    // Gait: a slight bob and sway in step with the distance walked, fading out when standing.
+    const walked = Math.hypot(p.x - before.x, p.z - before.z), moving = walked > 0.2 * this.speed * dt;
+    this.phase += (walked / (this.running ? 1.05 : 0.68)) * Math.PI;
+    this.sway += ((moving ? 1 : 0) - this.sway) * (1 - Math.exp(-dt * (moving ? 5 : 7)));
+    const a = this.sway * this.swayAmount * (this.running ? 1.5 : 1);
+    this.offset.copy(right).multiplyScalar(0.0085 * a * Math.sin(this.phase));
+    this.offset.y = -0.013 * a * (0.5 + 0.5 * Math.cos(2 * this.phase)); // lowest when the foot lands
+    this.roll = 0.0016 * a * Math.sin(this.phase);
+    p.add(this.offset);
+    this.camera.rotateZ(this.roll);
+  }
+
+  // Takes last frame's sway off the camera, so that it never accumulates in position or mouse look.
+  unsway() {
+    this.camera.position.sub(this.offset);
+    this.camera.rotateZ(-this.roll);
+    this.offset.set(0, 0, 0);
+    this.roll = 0;
   }
 }

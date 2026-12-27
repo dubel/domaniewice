@@ -202,9 +202,8 @@ BakeResult bakeLightmap(const Scene& scene, const Lighting& light, const BakeOpt
         for (int s = 0; s < opt.spp; ++s) {
           float w;
           V3 d = tr.sampleDir(o, n, ng, rng, w);
-          if (w <= 0) continue;
           bool back = false;
-          V3 c = tr.radiance(o, d, opt.bounces, rng, back) * (kPi * w);  // E = pi * mean(L * w)
+          V3 c = w > 0 ? tr.radiance(o, d, opt.bounces, rng, back) * (kPi * w) : V3();  // E = pi * mean(L * w)
           E += c;
           dirSum += d * lum(c);
           weightSum += lum(c);
@@ -214,6 +213,11 @@ BakeResult bakeLightmap(const Scene& scene, const Lighting& light, const BakeOpt
             E += sun;
             dirSum += light.sunDir * lum(sun);
             weightSum += lum(sun);
+          }
+          if (!light.lamps.empty()) {
+            const V3 e = tr.lampIrradiance(samplePos, n, ng, rng, &dirSum);
+            E += e;
+            weightSum += lum(e);
           }
         }
         // A texel that mostly sees back faces is buried in geometry; let dilation overwrite it.
@@ -256,6 +260,20 @@ BakeResult bakeLightmap(const Scene& scene, const Lighting& light, const BakeOpt
   if (opt.denoise) {
     t0 = std::chrono::steady_clock::now();
     denoise(rgb, W, H);
+    // The dominant direction is as noisy as the light and shows as grain on smooth paint: filter it too.
+    std::vector<uint8_t> dv = valid;
+    dilate(dir, dv, W, H, 4, 4);
+    std::vector<float> part(rgb.size());
+    for (int pass = 0; pass < 2; ++pass) {
+      for (size_t i = 0; i < valid.size(); ++i)
+        for (int k = 0; k < 3; ++k) part[i * 3 + k] = pass ? dir[i * 4 + 3] : dir[i * 4 + k] * 0.5f + 0.5f;
+      denoise(part, W, H);
+      for (size_t i = 0; i < valid.size(); ++i)
+        for (int k = 0; k < (pass ? 1 : 3); ++k)
+          dir[i * 4 + (pass ? 3 : k)] = pass ? part[i * 3] : part[i * 3 + k] * 2 - 1;
+    }
+    for (size_t i = 0; i < valid.size(); ++i)
+      if (!valid[i]) dir[i * 4] = dir[i * 4 + 1] = dir[i * 4 + 2] = dir[i * 4 + 3] = 0;
     std::printf("  denoise %.1f s\n", seconds(t0));
   }
   for (size_t i = 0; i < valid.size(); ++i)
@@ -329,6 +347,8 @@ void bakeVertices(Scene& scene, const Lighting& light, const BakeOptions& opt) {
             float w;
             const V3 d = tr.sampleDir(o, n, n, rng, w);
             if (w > 0) E += tr.radiance(o, d, opt.bounces, rng, back) * (kPi * w);
+            if (!light.lamps.empty()) E += tr.lampIrradiance(p.pos[i], n, n, rng);
+            if (opt.includeDirectSun) E += tr.sunIrradiance(p.pos[i], n, n, rng);
           }
           p.irr[i] = E / float(spp);
         }
