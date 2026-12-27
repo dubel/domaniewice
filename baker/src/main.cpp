@@ -31,6 +31,7 @@ static void printUsage() {
       "  --no-denoise       skip Open Image Denoise\n"
       "  --probes METRES    irradiance probe spacing for moving objects (default 1, 0 = no probes/env)\n"
       "  --probe-spp N      paths per probe (default 256)\n"
+      "  --only-probes      rewrite probes.bin of an existing bake, nothing else\n"
       "  --env-pos X,Y,Z    reflection map position (default: centre, 2 m above the floor)\n"
       "  --env-spp N        paths per reflection map pixel (default 64)\n"
       "  --threads N        (default: all cores)\n"
@@ -116,6 +117,7 @@ int main(int argc, char** argv) {
     else if (a == "--no-denoise") opt.denoise = false;
     else if (a == "--probes") opt.probeSpacing = std::atof(next());
     else if (a == "--probe-spp") opt.probeSpp = std::atoi(next());
+    else if (a == "--only-probes") opt.onlyProbes = true;
     else if (a == "--env-spp") opt.envSpp = std::atoi(next());
     else if (a == "--env-pos") ok = opt.envPosSet = parseV3(next(), opt.envPos);
     else if (a == "--threads") opt.threads = std::atoi(next());
@@ -204,6 +206,17 @@ int main(int argc, char** argv) {
   if (dropped || notBaked) std::printf("  %zu primitives dropped, %zu kept without a lightmap\n", dropped, notBaked);
   loadTracedImages(scene);
 
+  const auto writeProbes = [&] {
+    ProbeGrid grid = bakeProbeGrid(scene, light, opt);
+    std::ofstream pf(fs::path(outDir) / "probes.bin", std::ios::binary);
+    pf.write(reinterpret_cast<const char*>(grid.data.data()), std::streamsize(grid.data.size() * sizeof(float)));
+    return grid;
+  };
+  if (opt.onlyProbes) {
+    writeProbes();
+    return 0;
+  }
+
   std::printf("unwrap\n");
   if (!unwrapLightmapUvs(scene, opt.resolution)) return 1;
 
@@ -255,9 +268,7 @@ int main(int argc, char** argv) {
   std::string probeJson;
   if (opt.probeSpacing > 0) {
     std::printf("probes\n");
-    ProbeGrid grid = bakeProbeGrid(scene, light, opt);
-    std::ofstream pf(fs::path(outDir) / "probes.bin", std::ios::binary);
-    pf.write(reinterpret_cast<const char*>(grid.data.data()), std::streamsize(grid.data.size() * sizeof(float)));
+    ProbeGrid grid = writeProbes();
     V3 lo(1e30f, 1e30f, 1e30f), hi(-1e30f, -1e30f, -1e30f);
     for (const auto& p : scene.prims)
       for (const auto& v : (p.baked ? p.pos : std::vector<V3>{})) {

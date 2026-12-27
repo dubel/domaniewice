@@ -102,7 +102,7 @@ const envBox = {
 
 // Szyby: baker zamienia BLEND na maskę alfa 0,5 (przepuszcza światło), w podglądzie wracają jako
 // półprzezroczyste. Rozpoznawane po nazwie materiału zawierającej "szyba" albo "glass".
-// Siatka ogrodzenia i koronkowe firanki: z maską alfa oczka znikają albo się zlewają, więc zostają półprzezroczyste.
+// Siatka ogrodzenia, koronkowe firanki i zacieki na tapecie: z maską alfa oczka znikają albo się zlewają, więc zostają półprzezroczyste.
 const isMesh = (m) => /^(siatka|firanka)/.test(m.name);
 const isGlass = (m) => /szyba|glass/i.test(m.name);
 const detal = await wczytajDetale(renderer);
@@ -118,9 +118,18 @@ const MOKRE = /^(grunt|ziemia|papa|orto_dach_tyl|beton|slup_beton|schodek|gruz_b
 const materials = new Map(); // materiał -> { lit, white }
 root.traverse((o) => {
   if (!o.isMesh || !(o.geometry.attributes.uv1 || o.geometry.attributes._irr)) return;
+  if (o.material.name === 'plamy') { // zacieki przyciemniają tapetę pod spodem, same nie mają światła
+    o.material = new THREE.ShaderMaterial({
+      name: 'plamy', uniforms: { map: { value: o.material.map } }, transparent: true, depthWrite: false, side: THREE.DoubleSide,
+      blending: THREE.CustomBlending, blendSrc: THREE.ZeroFactor, blendDst: THREE.SrcColorFactor,
+      vertexShader: 'varying vec2 vUv; void main() { vUv = uv; gl_Position = projectionMatrix * modelViewMatrix * vec4(position, 1.0); }',
+      fragmentShader: 'uniform sampler2D map; varying vec2 vUv; void main() { vec4 c = texture2D(map, vUv); gl_FragColor = vec4(mix(vec3(1.0), min(c.rgb * 6.0, 1.0), c.a), 1.0); }',
+    });
+    return;
+  }
   const vertexIrr = !!o.geometry.attributes._irr;
   // Skrzydła mają własne kopie materiałów (własny obrót w shaderze), program zostaje wspólny
-  const skrzydlo = o.userData.skrzydlo, ruch = skrzydlo ? { probes, obrot: skrzydlo.obrot, poza: skrzydlo.poza } : null;
+  const skrzydlo = o.userData.skrzydlo, ruch = skrzydlo ? { probes, obrot: skrzydlo.obrot, poza: skrzydlo.poza, srodek: skrzydlo.miejsce } : null;
   if (ruch) o.material = Object.assign(o.material.clone(), { userData: { ruch: true } });
   const lit = o.material;
   if (isGlass(lit) && !lit.userData.glass) {

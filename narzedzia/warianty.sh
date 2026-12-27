@@ -13,4 +13,4 @@ for w; do echo "== $w"; case $w in
   wieczor) slonce wieczor 3.2 -82 13 0.17,0.27,0.55 0.72,0.56,0.42 0.10,0.08,0.06 1.0,0.58,0.27 ;;
   kuchnia) lampa kuchnia 2.3,1.93,-1.45 ;;
   pokoj)   lampa pokoj 2.75,1.92,-3.95 ;;
-esac; done 2>&1 | grep -E "^==|rror|trace [0-9.]+ s|czas"
+esac; done 2>&1 | grep -E "^==|rror|trace [0-9.]+ s|probes|czas"

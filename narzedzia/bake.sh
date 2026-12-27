@@ -9,7 +9,8 @@ GEST=ziemia=0.15,grunt=0.45,kora=0.35,slup_beton=0.3,cegla=0.35,cegla_komin=0.4,
 # Otwory doświetlające izby (o, u, v prostokąta i pudło izby lo, hi; osie three): próbki GI idą też wprost przez nie.
 KU="0.13,0.1,-2.96 4.46,2.45,-0.15"; PO="0.13,0.1,-7.30 4.46,2.45,-3.0"; SI="4.62,-0.25,-2.72 7.30,2.3,-0.09"
 OTWORY="--portal 0.12,0.84,-2.21 0,0,0.93 0,1.30,0 $KU --portal 4.5,0.14,-2.0 0,0,0.84 0,1.8,0 $KU --portal 0.12,0.81,-4.32 0,0,0.88 0,1.29,0 $PO --portal 0.12,0.77,-6.43 0,0,0.86 0,1.29,0 $PO --portal 1.66,0.14,-2.98 0.84,0,0 0,1.84,0 $PO --portal 4.93,-0.21,0 0.79,0,0 0,1.71,0 $SI"
+[ -n "$SONDY" ] && set -- "$@" --only-probes      # SONDY=1: tylko nowe sondy w gotowym bake'u
 mkdir -p "$OUT"; cp "$(dirname "$SRC")/ruch.json" "$OUT/"; START=$(date +%s)
 CZAS=${CZAS:-1500} narzedzia/lim.sh build/baker/gi-baker "$SRC" "$OUT" --res "${RES:-4096}" --spp "$SPP" --bounces 8 --sun ${SUN:-0} --ground "${GROUND:-0.12,0.11,0.10}" --sky "${SKY:-0.95,0.98,1.02}" --horizon "${HORIZON:-0.70,0.71,0.70}" \
-  $OTWORY --translucent firanka,firanka_W1,firanka_W2,zaslona,folia --vertex-materials $WIERZCH --vertex-spp "${VSPP:-64}" --density "$GEST" --probes 0.6 --probe-spp 64 --probe-box -1,-0.6,-8 8,2.6,1 --env-spp 64 --env-pos "${ENV_POS:--3,1.6,-1}" "$@" 2>&1 | tee "$OUT/bake.log" | grep -vE "trace +[0-9]+%"
+  $OTWORY --translucent firanka,firanka_W1,firanka_W2,zaslona,folia --vertex-materials $WIERZCH --vertex-spp "${VSPP:-64}" --density "$GEST" --probes 0.6 --probe-spp 16384 --probe-box -1,-0.6,-8 8,2.6,1 --env-spp 64 --env-pos "${ENV_POS:--3,1.6,-1}" "$@" 2>&1 | tee "$OUT/bake.log" | grep -vE "trace +[0-9]+%"
 echo "czas: $(( $(date +%s) - START )) s" | tee -a "$OUT/bake.log"

@@ -13,7 +13,7 @@ export class Skrzydla {
       const grupa = new THREE.Group();
       grupa.matrixAutoUpdate = false;
       root.add(grupa);
-      return { ...r, grupa, os: new THREE.Vector3(...r.os), t: 0, cel: 0, obrot: new THREE.Matrix3(), poza: { value: 0 }, siatki: [] };
+      return { ...r, grupa, os: new THREE.Vector3(...r.os), t: 0, cel: 0, obrot: new THREE.Matrix3(), poza: { value: 0 }, miejsce: { value: new THREE.Vector3(...r.srodek) }, siatki: [] };
     });
     const siatki = [];
     root.traverse((o) => { if (o.isMesh && o.geometry.userData.nazwa?.startsWith('ruch_')) siatki.push(o); });
@@ -46,6 +46,7 @@ export class Skrzydla {
       const c = s.os.clone().applyMatrix3(s.obrot);
       m.setPosition(s.os.x - c.x, 0, s.os.z - c.z);
       s.poza.value = s.t;
+      s.miejsce.value.set(...s.srodek).applyMatrix4(m);
       s.grupa.updateMatrixWorld(true);
       ruch = true;
     }

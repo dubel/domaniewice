@@ -61,7 +61,7 @@ const SPECULAR_IBL = 'radiance += iblRadiance;';
 // the reflected ray is intersected with the room's box and looked up from where the map was captured,
 // so reflections stay put instead of sliding with the viewer.
 // ruch: { probes, obrot, poza } for doors and window wings baked in their rest pose: away from it (poza > 0) the light comes
-// from the probes at the new place. Geometry is in rest-pose world space; obrot (Matrix3) is the turn, poza a { value } 0..1.
+// from the probes at the new place. Geometry is in rest-pose world space; obrot (Matrix3) is the turn, poza a { value } 0..1, srodek a { value } with the wing's centre in the world.
 // mokro: the surface gets wet in the rain (uniform `mokrosc`).
 export const droGamma = { value: 0.2 }; // 0 = fizycznie, wyżej = jaśniejsze cienie
 export const droOdbarwienie = { value: 0.6 }; // balans bieli cieni przy pochmurnym niebie; przy słońcu i żarówkach mniej
@@ -127,9 +127,13 @@ export function useBakedIndirect(material, { probes = null, lightMapDir = null, 
         ${vertexIrr ? 'bakedIrradiance = vIrr;\nirradiance += bakedIrradiance;' : ''}
         ${probes ? 'bakedIrradiance = probeIrradiance(vProbePos, inverseTransformDirection(normal, viewMatrix));\nirradiance += bakedIrradiance;' : ''}
         ${ruch ? `{ // przestawione skrzydło: światło z sond w nowym miejscu zamiast wypalonego w starym
-          vec3 przed = bakedIrradiance, nS = inverseTransformDirection(normal, viewMatrix), pS = vProbePos + inverseTransformDirection(nonPerturbedNormal, viewMatrix) * 0.3;
-          pS.y = clamp(pS.y, 0.6, 1.8); // sondy pod podłogą i w stropie nie widzą izby
-          bakedIrradiance = mix(bakedIrradiance, probeIrradiance(pS, nS), smoothstep(0.0, 0.35, ruchPoza));
+          vec3 przed = bakedIrradiance, nP = inverseTransformDirection(nonPerturbedNormal, viewMatrix);
+          // Sześć kierunków sondy przesadza z reliefem: normalna osłabiona
+          vec3 nS = normalize(mix(nP, inverseTransformDirection(normal, viewMatrix), 0.35)), zSond = vec3(0.0);
+          // Kilka punktów przed skrzydłem i najjaśniejszy z nich: sonda zagrzebana w murze lub piecu tylko przyciemnia
+          for (int i = 0; i < 4; ++i) zSond = max(zSond, probeIrradiance(ruchSrodek + nP * (0.5 + 0.3 * float(i)), nS));
+          zSond = mix(zSond, vec3(dot(zSond, vec3(0.2126, 0.7152, 0.0722))), droOdbarwienie);
+          bakedIrradiance = mix(bakedIrradiance, zSond, smoothstep(0.0, 0.35, ruchPoza));
           irradiance += bakedIrradiance - przed;
         }` : ''}
         ${box ? `{
@@ -173,13 +177,13 @@ export function useBakedIndirect(material, { probes = null, lightMapDir = null, 
       shader.vertexShader = shader.vertexShader
         .replace('void main() {', 'varying vec3 vProbePos;\nvoid main() {')
         .replace('#include <project_vertex>', '#include <project_vertex>\nvProbePos = (modelMatrix * vec4(transformed, 1.0)).xyz;');
-      if (ruch) Object.assign(shader.uniforms, { ruchObrot: { value: ruch.obrot }, ruchPoza: ruch.poza });
+      if (ruch) Object.assign(shader.uniforms, { ruchObrot: { value: ruch.obrot }, ruchPoza: ruch.poza, ruchSrodek: ruch.srodek });
       shader.fragmentShader = shader.fragmentShader.replace('void main() {', /* glsl */ `
         uniform sampler3D probePX, probeNX, probePY, probeNY, probePZ, probeNZ;
         uniform vec3 probeOrigin, probeExtent, probeDims;
         uniform float probeIntensity;
         varying vec3 vProbePos;
-        ${ruch ? 'uniform mat3 ruchObrot; uniform float ruchPoza;' : ''}
+        ${ruch ? 'uniform mat3 ruchObrot; uniform float ruchPoza; uniform vec3 ruchSrodek;' : ''}
         vec3 probeIrradiance(vec3 p, vec3 n) {
           vec3 t = clamp((p - probeOrigin) / probeExtent, 0.0, 1.0);
           vec3 uvw = (t * (probeDims - 1.0) + 0.5) / probeDims; // texel centres sit on the probes

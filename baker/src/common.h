@@ -110,6 +110,7 @@ struct BakeOptions {
   int threads = 0;
   float probeSpacing = 1.0f;  // metres; 0 disables the probe grid and the environment map
   int probeSpp = 256;
+  bool onlyProbes = false;    // rewrite probes.bin of an existing bake and stop
   int envSpp = 64;
   bool envPosSet = false;
   int vertexSpp = 128;
