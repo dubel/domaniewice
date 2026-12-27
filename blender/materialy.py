@@ -6,7 +6,7 @@ from lib import TEXDIR
 
 # nazwa: (tekstura | None, kafel m, (kolor liniowy), szorstkość, metal, opcje)
 M = {
-    'orto_front': ('orto_front', 1, None, .92, 0, ''), 'orto_szczyt': ('orto_szczyt', 1, None, .92, 0, ''), 'orto_tyl': ('orto_tyl', 1, None, .92, 0, ''),
+    'orto_front': ('orto_front', 1, None, .92, 0, ''), 'orto_szczyt': ('orto_szczyt', 1, None, .92, 0, ''), 'orto_wejscie': ('orto_wejscie', 1, None, .92, 0, ''), 'orto_tyl': ('orto_tyl', 1, None, .92, 0, ''),
     'orto_dach_tyl': ('orto_dach_tyl', 1, None, .95, 0, ''), 'papa': ('papa', 2.6, None, .9, 0, ''), 'papa_tyl': ('papa_tyl', 2.6, None, .92, 0, ''), 'sciolka': ('sciolka', 1.8, None, .95, 0, ''),
     'mech': (None, 1, (.115, .165, .030), .95, 0, ''), 'ciemne': (None, 1, (.018, .016, .014), 1, 0, ''), 'rdzen': ('deski', 1.7, None, .95, 0, ''),
     'deski': ('deski', 1.7, None, .9, 0, ''), 'cegla': ('cegla_pojed', .5, None, .92, 0, ''), 'cegla_komin': ('cegla_komin', .5, None, .95, 0, ''), 'zaprawa': (None, 1, (.10, .095, .09), .95, 0, ''),

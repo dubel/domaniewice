@@ -21,7 +21,7 @@ def orto_uv(name, P):
         _ORTO[name] = json.load(open(os.path.join(ROOT, 'build', 'orto', name + '.json')))
     j = _ORTO[name]; P = np.asarray(P, float)
     if name == 'front': u, v = -P[..., 1], P[..., 2]
-    elif name == 'szczyt': u, v = P[..., 0], P[..., 2]
+    elif name in ('szczyt', 'wejscie'): u, v = P[..., 0], P[..., 2]
     elif name == 'tyl': u, v = P[..., 1], P[..., 2]
     else: raise KeyError(name)
     return np.stack([(u - j['u0']) / (j['u1'] - j['u0']), (v - j['v0']) / (j['v1'] - j['v0'])], -1)

@@ -34,7 +34,8 @@ def szczyt():
 
 
 def tyl():
-    im = cv2.imread(O + 'tyl.png')[..., :3]; L = lin(im / 255.); zapisz('orto_tyl', L * .80)
+    im = cv2.imread(O + 'tyl.png')[..., :3]; c = int(im.shape[1] * .0535); im[:, :c] = im[:, c:2 * c][:, ::-1]   # za narożnikiem było podwórko sąsiada
+    L = lin(im / 255.); zapisz('orto_tyl', L * .80)
 
 
 def dach():

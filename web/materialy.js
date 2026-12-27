@@ -13,6 +13,7 @@ const PLANES = {
 const DETAL = {
   orto_front: ['drewno', 'zachod', 1.1, 0.28, 0.6, 0.5],
   orto_szczyt: ['drewno', 'poludnie', 1.1, 0.28, 0.6, 0.5],
+  orto_wejscie: ['drewno', 'poludnie', 1.1, 0.28, 0.3, 0.35], // ujęcia z bliska, ok. 1 mm na piksel
   orto_tyl: ['drewno', 'zachod', 1.1, 0.28, 0.8, 0.6],
   orto_dach_tyl: ['ziemia', 'poziom', 0.9, 0.9, 0.8, 0.6],
   grunt: ['ziemia', 'poziom', 1.1, 1.1, 0.45, 0.35],
@@ -20,7 +21,7 @@ const DETAL = {
 
 // Ortofoto rzutowane na ścianki bocznych głębokości (ościeża okien, czoła belek) dałoby smugi. Tam, gdzie ścianka
 // stoi bokiem do płaszczyzny rzutu, współrzędna głębokości przesuwa odczyt po zdjęciu, więc widać drewno, nie smugi.
-const ROZMIAR = { orto_front: [8.3, 2.9], orto_szczyt: [8.15, 4.8] }; // szerokość i wysokość ortofoto w metrach
+const ROZMIAR = { orto_front: [8.3, 2.9], orto_szczyt: [8.15, 4.8], orto_wejscie: [5.12, 2.65] }; // szerokość i wysokość ortofoto w metrach
 const BOKI = (p, [w, h]) => /* glsl */ `
           #ifdef USE_MAP
           {

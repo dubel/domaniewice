@@ -21,7 +21,7 @@ MATERIALY = {
 def grunt(Z):
     X0, X1, Y0, Y1 = -14, 20, -12, 14; nx, ny = 103, 79; x, y = np.meshgrid(np.linspace(X0, X1, nx), np.linspace(Y1, Y0, ny)); z = B.grunt(x, y) + .035 * szum2(x * .8, y * .8, 4, 1, 4) * (np.hypot(np.clip(np.abs(x - 3.7) - 3.9, 0, 9), np.clip(np.abs(y - 3.7) - 3.9, 0, 9)) > .3)
     P = np.stack([x, y, z], -1); uv = np.stack([(x - X0) / (X1 - X0), (y - Y0) / (Y1 - Y0)], -1); i = np.arange(nx * ny).reshape(ny, nx); F = np.stack([i[1:, :-1], i[1:, 1:], i[:-1, 1:], i[:-1, :-1]], -1); c = (P[:-1, :-1] + P[1:, 1:]) / 2
-    k = ~((c[..., 0] > .6) & (c[..., 0] < np.where(c[..., 1] < 3.5, 6.9, 4.4)) & (c[..., 1] > .6) & (c[..., 1] < 6.9)); N = nrm(np.cross(np.gradient(P, axis=1), np.gradient(P, axis=0))); N[N[..., 2] < 0] *= -1; Z._put('grunt', P, N, uv, F[k])
+    k = ~((c[..., 0] > .6) & (c[..., 0] < np.where(c[..., 1] < 2.6, 6.9, 4.4)) & (c[..., 1] > .6) & (c[..., 1] < 6.9)); N = nrm(np.cross(np.gradient(P, axis=1), np.gradient(P, axis=0))); N[N[..., 2] < 0] *= -1; Z._put('grunt', P, N, uv, F[k])
     # podkład pod stykiem działki z polem: siatki mają różne podziały i bez niego widać szczelinę
     for x0, x1, y0, y1 in ((X0 - 1, X0 + 1, Y0 - 1, Y1 + 1), (X1 - 1, X1 + 4, Y0 - 1, Y1 + 1), (X0, X1, Y0 - 1, Y0 + 1), (X0, X1, Y1 - 1, Y1 + 1)):
         a, b = np.meshgrid(np.linspace(x0, x1, 40), np.linspace(y0, y1, 40)); Z.siatka('ziemia', np.stack([a, b, B.grunt(np.clip(a, X0, X1), np.clip(b, Y0, Y1)) - .09], -1), na=(0, 0, 1))

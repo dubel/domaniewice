@@ -1,6 +1,6 @@
 """Pobrane modele (Sketchfab CC BY 4.0 i Poly Haven CC0, autorzy w docs/CREDITS.md) w postaci dla wnetrze.py: części jako tablice numpy i przerobione tekstury.
 
-build/modele/{light_bulb,old_fridge,old_kettle_with_lid}.glb -> build/modele/{zarowka,lodowka,czajnik}.npz, build/tekstury/{lodowka_a,lodowka_b,lodowka_polka,czajnik,czajnik_pokr,zarowka,banka}_*
+build/modele/{light_bulb,old_fridge,old_kettle_with_lid,soviet_enamel_mug,old_wooden_chair}.glb -> build/modele/{zarowka,lodowka,czajnik,kubek,krzeslo}.npz, build/tekstury/{lodowka_a,lodowka_b,lodowka_polka,czajnik,czajnik_pokr,zarowka,banka}_*
 Osie modeli: +Z góra, front lodówki −Y. Jednostki: metry (czajnik jeszcze nieprzeskalowany).
 .venv/bin/python -I narzedzia/modele.py"""
 import json, os, struct
@@ -126,4 +126,21 @@ def poly_haven():
     for nazwa, m in (('lopata', 'rusted_spade_01'), ('opona', 'old_tyre')): g = Gltf(m); zapisz(nazwa, dict(korpus=g.siatki().popitem()[1])); k, a, n = g.mapy(); tekstura(nazwa, bgr(k), a, n)
 
 
-if __name__ == '__main__': lodowka(); czajnik(); zarowka(); poly_haven()
+def kubek():
+    """Biała emalia z czarnym brzegiem; odpryski zostają, wnętrze lekko przybrudzone. Zero modelu: środek dna."""
+    g = Glb('soviet_enamel_mug.glb'); V, N, U, F = g.siatki().popitem()[1]; r = np.ptp(V[:, 1]) / 2; zapisz('kubek', dict(korpus=((V - (V[:, 0].min() + r, 0, V[:, 2].min())) / np.ptp(V[:, 2]), N, U, F)))
+    kol, mr, nor = (mniej(g.obraz(i)[..., :3], 1024) for i in range(3)); c = s2l(kol.astype(np.float32) / 255)[..., ::-1]; l = c[..., 0] / np.percentile(c[..., 0], 80); czern = np.clip((.22 - l) / .15, 0, 1)[..., None]
+    czern[:, :230] = 0; brud = np.clip(l, 0, 1)[..., None] ** .25; wy = np.array([.66, .65, .61]) * (brud * (1 - czern)) + np.array([.016, .016, .020]) * czern; mr = mr.copy(); mr[..., 1] = 45 + 60 * czern[..., 0]; mr[..., 0] = 0; tekstura('kubek', bgr(wy), mr, nor)
+
+
+def krzeslo():
+    """Drewniane krzesło bez białej poduszki: jej siatka spłaszczona do siedziska, tekstura podmieniona na drewno siedziska."""
+    g = Glb('old_wooden_chair.glb'); V, N, U, F = g.siatki().popitem()[1]; V, N = V.copy(), N.copy(); T = [mniej(g.obraz(i)[..., :3], 2048) for i in range(3)]
+    p = (U[:, 0] > .535) & (U[:, 0] < .775) & (U[:, 1] > .55) & (U[:, 1] < .985) & (V[:, 2] > .47) & (V[:, 2] < .56) & (V[:, 1] < .2); q = (U[:, 0] > .77) & (U[:, 1] > .055) & (U[:, 1] < .52) & (V[:, 2] > .4); zs = np.median(V[q & (N[:, 2] > .7), 2]); print('poduszka', p.sum(), 'siedzisko z', zs, V[p, 2].min(), V[p, 2].max())
+    V[p, 2] = np.minimum(V[p, 2], zs + .001); N[p] = (0, 0, 1)
+    x0, x1, y0, y1 = (int(2048 * k) for k in (.548, .769, .52, .995)); x2, x3, y2, y3 = (int(2048 * k) for k in (.785, .985, .10, .47))
+    for t in T: t[y0:y1, x0:x1] = cv2.resize(t[y2:y3, x2:x3], (x1 - x0, y1 - y0), interpolation=cv2.INTER_CUBIC)
+    zapisz('krzeslo', dict(korpus=(V, N, U, F))); tekstura('krzeslo', *T)
+
+
+if __name__ == '__main__': lodowka(); czajnik(); zarowka(); kubek(); krzeslo(); poly_haven()

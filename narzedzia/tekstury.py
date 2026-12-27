@@ -67,14 +67,16 @@ def fbm(h, w, oct=5, base=8, seed=0):
     for o in range(oct):
         s = base * 2 ** o
         n = g.random((s, s)).astype(np.float32)
-        acc += amp * cv2.resize(n, (w, h), interpolation=cv2.INTER_CUBIC); tot += amp; amp *= 0.5
+        x, y = np.meshgrid((np.arange(w, dtype=np.float32) + .5) * s / w - .5, (np.arange(h, dtype=np.float32) + .5) * s / h - .5)
+        acc += amp * cv2.remap(np.pad(n, 2, mode='wrap'), x + 2, y + 2, cv2.INTER_CUBIC); tot += amp; amp *= 0.5      # okresowy: bez skoku na krawędzi kafla
     return acc / tot
 
 
 def normal_from_height(hgt, strength=2.0):
     hgt = np.asarray(hgt, np.float32)
-    gx = cv2.Sobel(hgt, cv2.CV_32F, 1, 0, ksize=3) * strength
-    gy = cv2.Sobel(hgt, cv2.CV_32F, 0, 1, ksize=3) * strength
+    p = np.pad(hgt, 2, mode='wrap')
+    gx = cv2.Sobel(p, cv2.CV_32F, 1, 0, ksize=3)[2:-2, 2:-2] * strength
+    gy = cv2.Sobel(p, cv2.CV_32F, 0, 1, ksize=3)[2:-2, 2:-2] * strength
     n = np.dstack([-gx, gy, np.ones_like(hgt)])
     n /= np.linalg.norm(n, axis=-1, keepdims=True)
     return ((n * 0.5 + 0.5) * 255).astype(np.uint8)[..., ::-1]
@@ -174,10 +176,10 @@ def _zuzycie(img, seed, sila=1.0):
 def tapeta_kuchnia():
     """Niebieskoturkusowa tapeta w białe kwiatki; pole 1,38 × 1,52 m (12 × 8 raportów) z jednym zużyciem."""
     if NAMES and 'tapeta_kuchnia' not in NAMES: return
-    k = cv2.resize(_wzor_kuchnia(4), (171, 256), interpolation=cv2.INTER_AREA); m = np.tile(k, (8, 12))[:2048, :2048]
+    k = cv2.resize(_wzor_kuchnia(4), (171, 256), interpolation=cv2.INTER_AREA); m = cv2.resize(np.tile(k, (8, 12)), (2048, 2048), interpolation=cv2.INTER_AREA)
     base = np.array(s2l(np.array([92, 109, 117]) / 255), np.float32); white = np.array(s2l(np.array([150, 172, 176]) / 255), np.float32)
     H, W_ = m.shape; fade = .42 + .3 * fbm(H, W_, 4, 6, 3); a = (m * fade)[..., None]
-    img = _zuzycie(base * (1 - a) + white * a, 5); paper = fbm(H, W_, 3, 256, 9)
+    img = _zuzycie(base * (1 - a) + white * a, 5, .5); paper = fbm(H, W_, 3, 256, 9)
     save('tapeta_kuchnia', img, normal_from_height(cv2.GaussianBlur(paper * .5 + m * .25, (0, 0), .8), 2.0), .72 + .14 * paper); print('tapeta_kuchnia', m.shape)
 
 
@@ -185,12 +187,13 @@ def tapeta_pokoj():
     """Żółta tapeta z prawdziwym raportem z kadru (narzedzia/raport_tapety.py); pole 2 bryty × 3 powtórzenia = 1,06 × 1,05 m."""
     if NAMES and 'tapeta_pokoj' not in NAMES: return
     k = cv2.imread(os.path.join(ROOT, 'build', 'tapety', 'pokoj_maska.png'), 0).astype(np.float32) / 255
+    # wzór ma przesunięcie o pół raportu, więc pas przy krawędzi kafla to ciągły środek przesunięty o pół szerokości i pół wysokości
+    kh, kw = k.shape; q = np.roll(k, (kh // 2, kw // 2), (0, 1)); x = np.arange(kw); d = np.minimum(x, kw - x); a = np.clip((d - 40) / 24, 0, 1)[None].astype(np.float32); k = k * a + q * (1 - a)
     k = cv2.resize(k, (1024, 682), interpolation=cv2.INTER_AREA); m = cv2.resize(np.tile(k, (3, 2)), (2048, 2048), interpolation=cv2.INTER_AREA)
     base = np.array(s2l(np.array([196, 184, 142]) / 255), np.float32); white = np.array(s2l(np.array([222, 219, 204]) / 255), np.float32)
     H, W_ = m.shape; fade = .55 + .45 * fbm(H, W_, 4, 5, 3); a = (m * fade)[..., None]
     img = base * (1 - a) + white * a
-    for sx in (0, 1024): img[:, sx:sx + 2] *= .8   # styk brytów
-    img = _zuzycie(img, 21); paper = fbm(H, W_, 3, 256, 13)
+    img = _zuzycie(img, 21, .45); paper = fbm(H, W_, 3, 256, 13)
     save('tapeta_pokoj', img, normal_from_height(cv2.GaussianBlur(paper * .5 + m * .5, (0, 0), .8), 2.0), .74 - .12 * m + .12 * paper); print('tapeta_pokoj', m.shape)
 
 

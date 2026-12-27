@@ -40,3 +40,7 @@ Plik do wznowienia pracy po utracie kontekstu. Potok: docs/POTOK.md, założenia
 - Otwór w rdzeniu ściany musi być większy niż ościeżnica, inaczej obie płaszczyzny się pokrywają i widać kratkę.
 - three mnoży odblask przez krycie: szyba wymaga premultiplikacji.
 - Dom oglądać też od strony pola: pod szczytem przy siatce i w oborze były dziury, których nie pokazywał żaden kadr z nagrania.
+- Tekstura kafelkowa musi być okresowa także w szumie i w mapie normalnych: `normal_from_height` bez zawijania rysuje linię na każdym styku kafli.
+- Falujące ściany nie stykają się w narożach i zostaje czarna szpara. `wnetrze.py: sciana` wygasza nierówność 24 cm przed narożem.
+- Ortofoto nadaje się tylko na płaszczyzny równoległe do elewacji. Na deskach rzuconych skośnie i na końcach bali daje smugi albo kolor tła (trawa), co wygląda jak przezroczystość; tam używać materiału `deski`.
+- Białą plamę w tyle domu wyjaśnia promień przez `dom.gltf`: brak trafienia oznacza dziurę w geometrii (tu wycięty grunt pod komórką).

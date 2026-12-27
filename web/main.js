@@ -123,7 +123,7 @@ function odblaskBezKrycia(m) {
   };
   m.customProgramCacheKey = () => `${klucz}|szyba`;
 }
-const MOKRE = /^(grunt|ziemia|papa|orto_dach_tyl|beton|slup_beton|schodek|gruz_beton|orto_szczyt|orto_front|orto_tyl|cegla|cegla_komin|pustak|blacha|sciolka)$/;
+const MOKRE = /^(grunt|ziemia|papa|orto_dach_tyl|beton|slup_beton|schodek|gruz_beton|orto_szczyt|orto_wejscie|orto_front|orto_tyl|cegla|cegla_komin|pustak|blacha|sciolka)$/;
 const firanki = new Firanki(skrzydla);
 const materials = new Map(); // materiał -> { lit, white }
 root.traverse((o) => {

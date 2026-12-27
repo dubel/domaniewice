@@ -30,13 +30,31 @@ def obraz_lodz():
 
 
 def obraz_mb():
-    a = rd('w_d3/t0238.92'); c = quad(a, [[470, -8], [1200, 0], [1163, 940], [437, 928]], 1024, 1320)
-    c = lin(c); L = c.mean(2)
-    # odbicie okna w szybie: wypełnij ciemnym otoczeniem
-    m = cv2.dilate((L > np.percentile(L, 80)).astype(np.uint8), np.ones((25, 25))); m[:, 420:] = 0; m[:500] = 0
-    u = np.clip(srgb(c), 0, 255).astype(np.uint8); u = cv2.inpaint(u, m, 9, cv2.INPAINT_TELEA).astype(np.float32)
-    n = cv2.GaussianBlur(np.random.default_rng(1).normal(0, 9, u.shape[:2]).astype(np.float32), (0, 0), 6)[..., None] * 5; u = np.where(m[..., None] > 0, cv2.GaussianBlur(u, (0, 0), 6) * .8 + n, u)
-    c = lin(u); c *= 0.30 / np.percentile(c[:, 300:].mean(2), 98); save('obraz_mb', srgb(c))
+    """Złożenie 39 klatek (dolny kwartyl po rejestracji: odbicie w szybie wędruje za kamerą, obraz nie); zostaje odbicie okna po lewej, zakryte zielenią z prawego dołu obrazu."""
+    import glob, subprocess
+    K = ROOT + '/build/obraz_mb/'; os.makedirs(K, exist_ok=True)
+    if not os.path.exists(K + 'm001.jpg'): subprocess.run(['ffmpeg', '-v', 'error', '-ss', '230', '-t', '10', '-i', ROOT + '/materialy/20130504153802.m2ts', '-vf', 'yadif,fps=12.5', '-q:v', '2', '-y', K + 'm%03d.jpg'], check=True)
+    pol = lambda i: cv2.resize(i, None, fx=.5, fy=.5, interpolation=cv2.INTER_AREA); sift = cv2.SIFT_create(2500, contrastThreshold=.006); g = lambda i: cv2.createCLAHE(4, (8, 8)).apply(cv2.cvtColor(i, 6)); cv2.setRNGSeed(1)
+    kr, dr = sift.detectAndCompute(g(pol(cv2.imread(K + 'm061.jpg'))), None); H0 = np.float32([[1.6, 0, 100], [0, 1.6, 260], [0, 0, 1]]); st = []
+    for f in sorted(glob.glob(K + 'm*.jpg'))[38:118:2]:
+        i = pol(cv2.imread(f)); k, d = sift.detectAndCompute(g(i), None); m = [a for a, b in cv2.BFMatcher().knnMatch(d, dr, k=2) if a.distance < .78 * b.distance]
+        if len(m) < 20: continue
+        h, q = cv2.findHomography(np.float32([k[a.queryIdx].pt for a in m]), np.float32([kr[a.trainIdx].pt for a in m]), cv2.USAC_MAGSAC, 2)
+        if h is not None and q.sum() >= 20: st.append(cv2.warpPerspective(i, H0 @ h, (1500, 1700), flags=cv2.INTER_CUBIC, borderValue=(0, 0, 0)))
+    A = np.stack(st).astype(np.int16); A[A.sum(-1) < 9] = 999; n = (A[..., 0] < 999).sum(0); A.sort(0); a = np.take_along_axis(A, np.clip((n * .25).astype(int), 0, len(st) - 1)[None, ..., None].repeat(3, -1), 0)[0].astype(np.uint8); print('obraz_mb: klatek', len(st))
+    c = lin(quad(a, [[318, 178], [1301, 222], [1293, 1521], [270, 1525]], 1024, 1320)); xm = 147
+    r = np.clip((xm - np.arange(1024)) / 10, 0, 1)[None, :, None] * np.clip((620 - abs(np.arange(1320) - 660)) / 30, 0, 1)[:, None, None]; c = c * (1 - r) + c[:, ::-1] * r                                       # lewa listwa i passe-partout = odbita prawa
+    for a, b in ((330, 364),): t = np.linspace(0, 1, b - a)[None, :, None]; pas = cv2.GaussianBlur(c.astype(np.float32), (0, 0), sigmaX=2, sigmaY=5); h = np.clip((430 - abs(np.arange(1320) - 745)) / 12, 0, 1)[:, None, None]; c[:, a:b] = c[:, a:b] * (1 - h) + (pas[:, a - 5:a - 4] * (1 - t) + pas[:, b + 4:b + 5] * t) * h      # ciemny pas odbicia ramy okna
+    # poświata okna: podkład (filtr zachowujący krawędzie) ściągnięty do jasności tła groty, rysunek zostaje
+    L = np.log(c.mean(2).astype(np.float32) + 1e-3); p = L.copy()
+    for _ in range(3): p = cv2.bilateralFilter(p, 25, .5, 14)
+    t = np.log(np.percentile(c[300:1150, 480:590].mean(2), 35) + 1e-3); x = np.arange(1024); w = np.clip((x - xm + 4) / 6, 0, 1) * np.clip((592 - x) / 55, 0, 1); w = w[None] * np.clip((1262 - 78 - np.arange(1320)) / 8, 0, 1)[:, None] * np.clip((np.arange(1320) - 138) / 8, 0, 1)[:, None]
+    hot = cv2.GaussianBlur(cv2.dilate((np.exp(L) > .20).astype(np.float32) * (w > .4), np.ones((21, 21))), (0, 0), 11)[..., None]; hot = np.clip(hot * 1.4, 0, 1) * (w[..., None] > 0)
+    k = np.exp(-w * np.clip(p - t, 0, None) * .88)[..., None]; g = c * k; sz = g.mean(2, keepdims=True); g = g * (1 - .45 * w[..., None]) + sz * np.array([.86, 1.06, .97]) * .45 * w[..., None]      # chłodny odcień szyby
+    z = c[940:1180, 680:866]; z = z / cv2.GaussianBlur(z, (0, 0), 40) ; z = cv2.resize(z.astype(np.float32), (330, 330), interpolation=cv2.INTER_CUBIC); pas = np.zeros((1320, 330, 3), np.float32)
+    for i, y in enumerate(range(380, 1320, 235)): q = np.roll(z[:, ::-1] if i % 2 else z, 90 * i, 1); n = min(330, 1320 - y); r = np.clip(np.arange(n) / 95, 0, 1)[:, None, None] if i else 1; pas[y:y + n] = pas[y:y + n] * (1 - r) + q[:n] * r
+    f = np.zeros_like(c); f[:, xm - 4:xm + 326] = pas ** .55 * np.exp(t) * np.array([.86, 1.07, .93]) * np.linspace(1.0, .75, 1320)[:, None, None]; c = g * (1 - hot) + f * hot
+    c *= 0.30 / np.percentile(c[:, 300:].mean(2), 98); save('obraz_mb', srgb(c))
 
 
 def kilim():

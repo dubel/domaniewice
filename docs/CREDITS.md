@@ -29,6 +29,8 @@ Pobrane ze Sketchfab na licencji [CC BY 4.0](https://creativecommons.org/license
 | [light bulb](https://sketchfab.com/3d-models/light-bulb-02618a49c8e44df98fa55f2ff2661501) | [White_sniper](https://sketchfab.com/White_sniper) | mniej trójkątów, żarnik i bańka jako osobne materiały |
 | [Old Fridge](https://sketchfab.com/3d-models/old-fridge-6b2862c241754f5d81690e8664e41091) | [sergeilihandristov](https://sketchfab.com/sergeilihandristov) | usunięte magnesy, drzwiczki oddzielone od korpusu, skala |
 | [Old Kettle with Lid](https://sketchfab.com/3d-models/old-kettle-with-lid-5c109d4cc69946b4add01824b9e8aed8) | [Odin Branigan](https://sketchfab.com/Odin.Branigan) | przemalowany na czerwoną emalię, mniej trójkątów |
+| [Soviet Enamel Mug](https://sketchfab.com/3d-models/soviet-enamel-mug-15418a900807467495ea46f574effd20) | [Rusty-exe](https://sketchfab.com/dustyrusty) | przemalowany na białą emalię, skala |
+| [Old Wooden Chair](https://sketchfab.com/3d-models/old-wooden-chair-24817a58147c4399a480d1f77c46f90f) | [MaX3Dd](https://sketchfab.com/MaX3Dd) | usunięta poduszka, skala |
 
 Z [Poly Haven](https://polyhaven.com) na licencji CC0; pobiera je `narzedzia/pobierz_modele.py`.
 
