@@ -14,7 +14,7 @@ Przeliczenie Blender → three: `(x, y, z) → (x, z, −y)`. Metry. Parametr `c
 ```bash
 npm install            # raz
 npm start              # serwer na 127.0.0.1:5191 i przeglądarka
-npm run wszystko       # dźwięki → scena (12 s) → bake finalny, 6 wariantów światła → paczka
+npm run wszystko       # dźwięki → scena (12 s) → bake finalny, 6 wariantów światła (ok. 37 min) → paczka (ok. 75 s)
 narzedzia/iteruj.sh    # pętla porównań: scena, bake próbny, kadry obok renderów (ok. 75 s)
 ```
 
@@ -39,6 +39,7 @@ Drzwi i okna są osobnymi strefami `ruch_<nazwa>` (`lib.py: ruchome`, opis w `ru
 ## Zmiany w bakerze względem gi-baker
 
 - **Lampy** (`--lamp`), kolor gruntu (`--ground`), nazwa obiektu w `extras` prymitywu, odszumianie mapy kierunku.
+- **Same sondy** (`--only-probes`): nowe `probes.bin` w gotowym bake'u, w skryptach `SONDY=1`.
 - **Portale** (`--portal`): próbkowanie wprost przez okna i drzwi. Przy 48 próbkach izby wychodzą lepiej niż przy 96 bez portali.
 - **Przeświecalność** (`--translucent`): firanki i zasłony przepuszczają światło; bez tego pokój jest czarny.
 - **Gęstość na materiał** (`--density`): ziemia i cegły dostają mniej tekseli.
@@ -69,5 +70,5 @@ Parametry URL są opisane na początku `web/main.js`. Klawisze: WASD lub strzał
 | `npm run trasa` | przejście podjazd → sień → kuchnia → pokój i próby wejścia w ściany |
 | `node narzedzia/dzwiek_test.mjs` | start dźwięku, głośność, podłoża kroków, pies, kot i pociąg, amplituda kołysania |
 | `node narzedzia/akcje_test.mjs` | drzwi, okna i włączniki klawiaturą, kolizja zamkniętych drzwi |
-| `node narzedzia/stany.mjs <katalog> "<query>" <stany.json>` | zrzuty wielu pór, pogód i lamp w jednej sesji |
+| `node narzedzia/stany.mjs <katalog> "<query>" narzedzia/stany.json` | zrzuty wielu pór, pogód i lamp w jednej sesji |
 | `sh narzedzia/koniec.sh` | paczka i wszystkie kontrole finału |

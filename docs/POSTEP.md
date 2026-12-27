@@ -7,15 +7,20 @@ Plik do wznowienia pracy po utracie kontekstu. Potok: docs/POTOK.md, założenia
 - [x] Etap 2: potok Blender → bake → spacer na prawdziwym domu, trasa podjazd → sień → kuchnia → pokój.
 - [x] Etap 3: wzorcowe fragmenty; kadry `w_front_5m`, `w_front_50cm`, `w_kilim_50cm` w `build/porownania/wlasne/`. Z 50 cm słoje na froncie są rozmyte (rozdzielczość nagrania).
 - [x] Etap 4: elewacje, dach, pnącza, wnętrza, otoczenie; tony zgodne z kadrami.
-- [ ] Etap 5: bake finalny 4096 / 512 próbek, paczka, pomiar GPU, trasa na finale, raport, test od zera.
+- [x] Etap 5: bake finalny (sześć wariantów, 4096), paczka 217 MB, GPU 12–12,5 ms, trasa i akcje na finale, raport, test z czystego klona.
+- [x] Uwagi zleceniodawcy: równe tekstury, bez pierzyn i torby, kroki, dźwięki otoczenia, kołysanie, żarówki, drzwi i okna, pora dnia i pogoda.
+- [ ] Dalej: punkt 7 w docs/RAPORT.md (sień, zdjęcia z bliska, nieregularności).
 
 ## Zasady
 - Ciężkie polecenia tylko przez `narzedzia/lim.sh` (24 GB, 900 s; `CZAS=` dla długich). Nigdy dwa naraz.
 - Iteracja: `RES=2048 SPP=48 VSPP=48 narzedzia/iteruj.sh` (~75 s: scena, bake próbny, kadry w przeglądarce, pary) → `build/porownania/web/para_*.jpg`; własne kadry w `build/porownania/wlasne/`.
 - Kształt bez światła: `narzedzia/szybko.sh workbench "<kamery>"` (~10 s).
-- Pełna jakość: `npm run bake` (w tle, ok. 13 min), potem `npm run paczka`. Spacer domyślnie czyta `build/bake/paczka`.
+- Pełna jakość: `npm run bake` (w tle, ok. 37 min; same sondy: `SONDY=1 narzedzia/warianty.sh`, 5 s na wariant), potem `npm run paczka`. Spacer domyślnie czyta `build/bake/paczka`.
 
 ## Wnioski
+- Paczka dzieli bufory indeksów między siatkami, a BVH domyślnie przestawia je w miejscu: ginęły kolizje. Dlatego `indirect: true` w `walk.js`. Test trasy robić na paczce, nie tylko na surowym bake'u.
+- Sondy we wnętrzach potrzebują tysięcy próbek (64 dawały sam szum); kosztują sekundy.
+- Plamy we wnętrzach w dzień to mała liczba próbek, nie błąd: przy 256 i więcej znikają.
 - Izby są ciemne w ścieżkowaniu bez pomocy: okna widać pod małym kątem. Portale w bakerze (`--portal`) dają przy 48 próbkach obraz lepszy niż 96 próbek bez nich.
 - Firany muszą przepuszczać światło (`--translucent`), inaczej pokój jest czarny.
 - Kadry mają automatyczną ekspozycję i przepalone okna; pomiar w `web/post.js` jest bliżej średniej logarytmicznej.

@@ -1,0 +1,12 @@
+[{"nazwa":"a_podjazd_chm","poz":[-1.9,-4.5,1.55],"cel":[3,0,1.35]},
+{"nazwa":"b_podjazd_dzien","poz":[-1.9,-4.5,1.55],"cel":[3,0,1.35],"pogoda":"słońce"},
+{"nazwa":"c_front_wieczor","poz":[-5,-1.2,1.3],"cel":[0,1.6,1.4],"pogoda":"słońce","pora":"wieczór"},
+{"nazwa":"d_podjazd_deszcz","poz":[-1.9,-4.5,1.55],"cel":[3,0,1.35],"pogoda":"deszcz"},
+{"nazwa":"e_podjazd_mgla","poz":[-1.9,-4.5,1.55],"cel":[3,0,1.35],"pogoda":"mgła","pora":"rano"},
+{"nazwa":"f_podjazd_noc","poz":[-1.9,-4.5,1.55],"cel":[3,0,1.35],"pogoda":"słońce","pora":"noc","lampy":["kuchnia","pokoj"]},
+{"nazwa":"g_kuchnia_chm","poz":[3.8,1.3,1.7],"cel":[0.2,2.0,1.1]},
+{"nazwa":"h_kuchnia_wiecz","poz":[3.8,1.3,1.7],"cel":[0.2,2.0,1.1],"pogoda":"słońce","pora":"wieczór"},
+{"nazwa":"i_kuchnia_noc","poz":[3.8,1.3,1.7],"cel":[0.2,2.0,1.1],"pora":"noc","lampy":["kuchnia"]},
+{"nazwa":"j_pokoj_rano","poz":[1.6,6.0,1.7],"cel":[3.4,3.2,1.0],"pogoda":"słońce","pora":"rano","ruch":["drzwi_pokoj"]},
+{"nazwa":"k_pokoj_okna","poz":[3.6,5.4,1.6],"cel":[0,5.0,1.2],"ruch":["okno_W1_l","okno_W1_p"]},
+{"nazwa":"l_front_okna","poz":[-3.5,2.5,1.4],"cel":[0,4.5,1.2],"ruch":["okno_W1_l","okno_W1_p","okno_W2_l","okno_W2_p"]}]
