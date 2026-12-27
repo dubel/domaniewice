@@ -79,7 +79,7 @@ for (const [nazwa, skad] of [['okno_W1_l', [1.5, 1.6, -5.9]], ['okno_W2_l', [1.5
   await page.keyboard.press('e');
   await page.waitForFunction(() => window.__view.ogien.moc === 1, { timeout: 15000 }).catch(() => {});
   const pali = await ogien();
-  proba('palenisko: E rozpala', pali.moc === 1 && pali.widac && pali.blask > 0.3, pali);
+  proba('palenisko: E rozpala', pali.moc === 1 && pali.widac && pali.blask > 0.15, pali);
   const d = await celuj(skad, await page.evaluate(() => window.__view.skrzydla.poz('palenisko').miejsce.value.toArray()));
   proba('palenisko: celownik na otwartych drzwiczkach', d?.opis === 'zgaś ogień', d);
   await page.keyboard.press('e');

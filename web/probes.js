@@ -164,11 +164,11 @@ export function useBakedIndirect(material, { probes = null, lightMapDir = null, 
         ${box ? `if (ogienKolor.r > 0.0) {
           vec3 o = vec3(0.5 * (ogienLo.xy + ogienHi.xy), ogienHi.z), d = o - vBoxPos;
           float r2 = dot(d, d), blask = 0.0;
-          if (all(greaterThan(vBoxPos, ogienLo - 0.012)) && all(lessThan(vBoxPos, ogienHi + 0.012))) blask = 9.0 * (1.15 - (vBoxPos.y - ogienLo.y) / (ogienHi.y - ogienLo.y));
+          if (all(greaterThan(vBoxPos, ogienLo - 0.012)) && all(lessThan(vBoxPos, ogienHi + 0.012))) blask = 0.2 * (1.15 - (vBoxPos.y - ogienLo.y) / (ogienHi.y - ogienLo.y));
           else if (vBoxPos.x > 0.15 && vBoxPos.x < 4.45 && vBoxPos.y < 2.45 && abs(vBoxPos.z + 1.565) < 1.415) { // tylko kuchnia: ściany zatrzymują
             vec3 l = d / sqrt(r2), g = ogienFajerka - vBoxPos, n = inverseTransformDirection(normal, viewMatrix);
             float g2 = dot(g, g) + 1e-4; vec3 h = g / sqrt(g2);
-            blask = max(-l.z, 0.0) * max(dot(n, l), 0.0) / (r2 + 0.02) + 0.05 * max(-h.y, 0.0) * max(dot(n, h) + 0.15, 0.0) / (g2 + 0.01) + 0.03; // otwór, szczeliny fajerek i 0,03: światło odbite w izbie (strumień otworu, 45 m² ścian, albedo 0,3)
+            blask = max(-l.z, 0.0) * max(dot(n, l), 0.0) / (r2 + 0.06) + 0.02 * max(-h.y, 0.0) * max(dot(n, h) + 0.15, 0.0) / (g2 + 0.01) + 0.03; // otwór, szczeliny fajerek i 0,03: światło odbite w izbie (strumień otworu, 45 m² ścian, albedo 0,3)
           }
           irradiance += ogienKolor * blask;
         }` : ''}

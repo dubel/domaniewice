@@ -20,7 +20,7 @@ export class Ogien {
     const [x0, y0, z0, x1, y1, z1] = skrzydlo.ogien; // komora w osiach three, otwór w płaszczyźnie z1
     ogien.lo.value.set(x0, y0, z0);
     ogien.hi.value.set(x1, y1, z1);
-    this.u = { czas: { value: 0 }, moc: { value: 0 } };
+    this.u = { czas: { value: 0 }, moc: { value: 0 }, jasnosc: { value: 0.05 } }; // jasnosc: luminancja żaru wobec światła w izbie; ma świecić, ale nie wypalać się do bieli
     this.grupa = new THREE.Group();
     this.grupa.visible = false;
     scene.add(this.grupa);
@@ -35,11 +35,11 @@ export class Ogien {
           vec4 w = modelMatrix * instanceMatrix * vec4(q, 1.0); vP = w.xyz;
           vN = normalize(mat3(instanceMatrix) * normal).y; gl_Position = projectionMatrix * viewMatrix * w;
         }`,
-      fragmentShader: /* glsl */ `${SZUM} uniform float czas, moc; varying vec3 vP; varying float vN;
+      fragmentShader: /* glsl */ `${SZUM} uniform float czas, moc, jasnosc; varying vec3 vP; varying float vN;
         void main() {
           float n = szum(vP * 95.0) * 0.6 + szum(vP * 210.0) * 0.4, tchnienie = szum(vec3(vP.xz * 16.0, czas * 0.55));
           float g = smoothstep(0.30, 0.85, n + 0.55 * (tchnienie - 0.5) + 0.15 * vN) * moc; // spękana skorupa popiołu nad żarem
-          gl_FragColor = vec4(vec3(0.012, 0.010, 0.009) + mix(vec3(0.75, 0.05, 0.004), vec3(3.4, 0.95, 0.16), g) * g, 1.0);
+          gl_FragColor = vec4(vec3(0.0006) + mix(vec3(0.75, 0.05, 0.004), vec3(3.4, 0.95, 0.16), g) * g * jasnosc * 0.21, 1.0);
         }` }), 58);
     for (let i = 0; i < zar.count; i++) {
       const r = los(0.008, 0.017);
@@ -56,7 +56,7 @@ export class Ogien {
           vUv = vec2(uv.x * 2.0 - 1.0, uv.y); vZ = dane.x;
           gl_Position = projectionMatrix * viewMatrix * vec4(o + vec3(b.x, 0.0, b.y) * position.x * dane.y + vec3(0.0, position.y * dane.z * (0.35 + 0.65 * moc), 0.0), 1.0);
         }`,
-      fragmentShader: /* glsl */ `${SZUM} uniform float czas, moc; varying vec2 vUv; varying float vZ;
+      fragmentShader: /* glsl */ `${SZUM} uniform float czas, moc, jasnosc; varying vec2 vUv; varying float vZ;
         void main() {
           float t = czas * (1.0 + 0.25 * fract(vZ * 3.7)), y = vUv.y;
           float skret = (szum(vec3(vUv.x * 1.2, y * 2.2 - t * 2.1, vZ)) - 0.5) * 1.5 * y; // języki wiją się ku górze
@@ -64,7 +64,7 @@ export class Ogien {
           float ksztalt = (1.0 - pow(abs(vUv.x + skret), 1.6) * (1.0 + 2.2 * y)) * (1.0 - y);
           float a = smoothstep(0.30, 0.95, ksztalt * 0.95 + (n - 0.42) * 1.15) * smoothstep(0.0, 0.10, y) * smoothstep(1.0, 0.75, abs(vUv.x)) * moc;
           vec3 c = mix(vec3(0.95, 0.10, 0.006), vec3(3.2, 1.30, 0.22), smoothstep(0.10, 0.75, a)) * a;
-          gl_FragColor = vec4(c, min(1.0, a * 3.0));
+          gl_FragColor = vec4(c * jasnosc * 0.24, min(1.0, a * 3.0));
         }` }), ile);
     for (let i = 0; i < ile; i++) {
       const f = i / (ile - 1);
@@ -80,7 +80,7 @@ export class Ogien {
       blendSrc: plomien.material.blendSrc, blendDst: plomien.material.blendDst, blendSrcAlpha: plomien.material.blendSrcAlpha, blendDstAlpha: plomien.material.blendDstAlpha,
       vertexShader: /* glsl */ `attribute float sila; varying vec3 vL, vK; varying float vS;
         void main() { vL = position; vS = sila; vec4 w = instanceMatrix * vec4(position, 1.0); vK = cameraPosition - w.xyz; gl_Position = projectionMatrix * viewMatrix * w; }`,
-      fragmentShader: /* glsl */ `${SZUM} uniform float czas, moc; varying vec3 vL, vK; varying float vS;
+      fragmentShader: /* glsl */ `${SZUM} uniform float czas, moc, jasnosc; varying vec3 vL, vK; varying float vS;
         const float R[${szczeliny.length}] = float[](${szczeliny.map((r) => r.toFixed(4)).join(', ')});
         void main() {
           float r = length(vL.xz), px = max(length(fwidth(vL.xz)), 1e-5), swiatlo = 0.0, aureola = 0.0;
@@ -96,7 +96,7 @@ export class Ogien {
           float skos = mix(0.35, 1.0, normalize(vK).y); // pod małym kątem widać ściankę kręgu, a nie żar
           vec3 c = mix(vec3(1.0, 0.09, 0.006), vec3(3.0, 0.85, 0.12), clamp(swiatlo, 0.0, 1.0)) * swiatlo * skos + vec3(0.36, 0.030, 0.003) * aureola;
           float a = vS * moc * smoothstep(0.0, 0.012, ${(szczeliny.at(-1) + 0.03).toFixed(4)} - r);
-          gl_FragColor = vec4(c * a, min(1.0, 2.0 * swiatlo * a));
+          gl_FragColor = vec4(c * a * jasnosc, min(1.0, 2.0 * swiatlo * a));
         }` }), fajerki.length);
     fajerki.forEach(([x, y, z], i) => plyta.setMatrixAt(i, m.makeTranslation(x, y + 0.0006, z)));
     ogien.fajerka.value.fromArray(fajerki[0]);
@@ -109,7 +109,9 @@ export class Ogien {
 
   get pali() { return this.skrzydlo.cel === 1; }
 
-  update(dt) {
+  // ciemno: noc bez żarówki, ekspozycja jest wtedy największa
+  update(dt, ciemno = false) {
+    this.u.jasnosc.value = ciemno ? 0.021 : 0.05;
     const s = this.skrzydlo, skok = s.t === 1 && this.dawne === 0; // przestawione od razu (ruch=palenisko, zrzuty)
     this.dawne = s.t;
     this.moc = THREE.MathUtils.clamp(skok ? 1 : this.moc + (this.pali && s.t > 0.35 ? dt / ROZPALANIE : this.pali ? 0 : -dt / GASNIECIE), 0, 1);
@@ -118,6 +120,6 @@ export class Ogien {
     const m = this.u.moc.value = THREE.MathUtils.smoothstep(this.moc, 0, 1), t = this.czas;
     const migot = 0.84 + 0.10 * Math.sin(t * 7.3 + 2 * Math.sin(t * 2.1)) + 0.06 * Math.sin(t * 17.9 + 1.7 * Math.sin(t * 5.3));
     // blask wychodzi otworem, więc uchylone drzwiczki go przysłaniają
-    ogien.kolor.value.setRGB(1, 0.40, 0.11).multiplyScalar(0.62 * m * migot * THREE.MathUtils.smoothstep(s.t, 0.1, 0.9));
+    ogien.kolor.value.setRGB(1, 0.40, 0.11).multiplyScalar(0.3 * m * migot * THREE.MathUtils.smoothstep(s.t, 0.1, 0.9));
   }
 }

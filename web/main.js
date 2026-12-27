@@ -404,12 +404,12 @@ renderer.setAnimationLoop(() => {
   kurz.update(dt, renderer.domElement.height);
   dzwiek.update(camera.position, walker);
   if (ogien) {
-    ogien.update(dt);
+    ogien.update(dt, swiatlo.pora === 'noc' && !swiatlo.lampy.has('kuchnia'));
     const piec = ogien.skrzydlo.miejsce.value;
     dzwiek.ogien(ogien.moc, camera.position.distanceTo(piec) * (izba(camera.position) === 'kuchnia' ? 1 : 2.5), kierunekPan(piec)); // zza ściany ciszej
   }
   pipeline.wnetrze += ((wewnatrz(camera.position) ? 1 : 0) - pipeline.wnetrze) * (pipeline.reset ? 1 : 1 - Math.exp(-dt * 3));
-  const jasnaIzba = swiatlo.lampy.has(izba(camera.position)), noc = swiatlo.pora === 'noc' && !jasnaIzba ? 1 : 0; // przy żarówce oko widzi barwy
+  const jasnaIzba = swiatlo.lampy.has(izba(camera.position)) || (ogien?.moc > 0.5 && izba(camera.position) === 'kuchnia'), noc = swiatlo.pora === 'noc' && !jasnaIzba ? 1 : 0; // przy żarówce i ogniu oko widzi barwy
   pipeline.noc += (noc - pipeline.noc) * (pipeline.reset ? 1 : 1 - Math.exp(-dt * 2));
   if (walker.active && performance.now() - celAt > 90) {
     celAt = performance.now();

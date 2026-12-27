@@ -91,7 +91,7 @@ def piec(Z):
     for x, w, k in ((2.93, .10, 3), (3.06, .07, -4), (3.27, .13, 2), (3.45, .10, 5)): Z.box('drewno_jasne2', (x - w / 2, ys + .016, zs + .006), (x + w / 2, ys + .054, zs + .030), R=Rz(k), uv='drewno', faza=.005)
     # rama i płyta z fajerkami
     for lo, hi in (((x0, y0 - .012, zk), (x1 + .010, y0 + .075, zt)), ((x0 - .012, y0 - .012, zk), (x0 + .045, YT - .004, zt)), ((x0 + .012, YT - .05, zk), (x0 + .045, ys, zt)), ((x1 - .035, y0 + .07, zk), (x1 + .010, YK1, zt))): Z.box('plyta_rama', lo, hi, faza=.005)
-    for a, b in ((x0 + .047, 3.235), (3.239, x1 - .037)): Z.box('zeliwo', (a, y0 + .077, zt - .02), (b, ys, zt - .002), faza=.002)
+    for a, b in ((x0 + .047, 3.235), (3.239, x1 - .037)): Z.box('plyta_kuchni', (a, y0 + .077, zt - .02), (b, ys, zt - .002), faza=.002)
     # fajerki: krążek z rowkiem na pogrzebacz i trzy kręgi różnej szerokości, wszystkie w jednej płaszczyźnie; szczeliny SZCZ prześwitują, gdy się pali (web/ogien.js)
     for c in FAJ:
         Z.toczony('sadza', (*c, zt - .0018), [(SZCZ[-1] + .002, 0), (0, .0002)], 48)
