@@ -22,6 +22,7 @@
 // window.__ready = true po wczytaniu i kilku klatkach.
 import * as THREE from 'three';
 import { GLTFLoader } from 'three/addons/loaders/GLTFLoader.js';
+import { MeshoptDecoder } from 'three/addons/libs/meshopt_decoder.module.js';
 import { HDRLoader } from 'three/addons/loaders/HDRLoader.js';
 import { FullScreenQuad } from 'three/addons/postprocessing/Pass.js';
 import { HdrPipeline } from './post.js';
@@ -40,8 +41,8 @@ const MODE_LABEL = {
   mask: 'maska tekseli: biały policzony, czerwony odrzucony, czarny poza atlasem',
 };
 let mode = MODES.includes(params.get('mode')) ? params.get('mode') : 'full';
-// Start: podjazd ~6 m na południe od turkusowych drzwi (x 4,93..5,72 na linii z=0), wzrok na szczyt domu.
-const START = { pos: [5.6, 1.5, 6.0], target: [4.2, 1.5, 0.0] };
+// Start: podjazd przed szczytem, tam skąd kręcono drabinę i turkusowe drzwi (kamera drzwi w build/kamery.json).
+const START = { pos: [-1.9, 1.55, 4.5], target: [3.0, 1.35, 0.0] };
 
 const renderer = new THREE.WebGLRenderer({ antialias: false, preserveDrawingBuffer: true });
 const SCALES = [1, 0.75, 0.5];
@@ -65,10 +66,10 @@ document.body.appendChild(renderer.domElement);
 const scene = new THREE.Scene();
 const camera = new THREE.PerspectiveCamera(Number(params.get('fov') ?? 65), innerWidth / innerHeight, 0.05, 300);
 
-const [meta, gltf] = await Promise.all([
-  fetch(`${bakeDir}/bake.json`).then((r) => r.json()),
-  new GLTFLoader().loadAsync(`${bakeDir}/scene.gltf`),
-]);
+// Katalog z narzedzia/spakuj.mjs ma scene.glb i lightmapy w WebP, surowy wynik bake'u scene.gltf i PNG.
+const meta = await fetch(`${bakeDir}/bake.json`).then((r) => r.json());
+const gltf = await new GLTFLoader().setMeshoptDecoder(MeshoptDecoder).loadAsync(`${bakeDir}/scene.${meta.paczka ? 'glb' : 'gltf'}`);
+const mapa = (n) => `${bakeDir}/${n}.${meta.paczka ? 'webp' : 'png'}`;
 // RGBM PNG (mniejszy) albo .hdr przy ?hdr. Bez premultiplikacji: alfa RGBM to mnożnik.
 // RGBM jest dekodowany raz na GPU do tekstury half-float: filtrowanie dwuliniowe zakodowanego RGBM
 // (osobno rgb i mnożnik) daje jasne linie wzdłuż progów mnożnika (np. E = 16/255 we wnętrzach).
@@ -110,12 +111,12 @@ pipeline.reference = 0.5 * (0.2126 * horizon.r + 0.7152 * horizon.g + 0.0722 * h
 const root = gltf.scene;
 scene.add(root);
 
-const maskTex = await new THREE.TextureLoader().loadAsync(`${bakeDir}/lightmap-mask.png`).catch(() => null);
+const maskTex = await new THREE.TextureLoader().loadAsync(mapa('lightmap-mask')).catch(() => null);
 if (maskTex) {
   Object.assign(maskTex, { flipY: false, channel: 1, magFilter: THREE.NearestFilter, minFilter: THREE.NearestFilter });
   maskTex.colorSpace = THREE.SRGBColorSpace;
 }
-const lightMapDir = await new THREE.TextureLoader().loadAsync(`${bakeDir}/lightmap-dir.png`).catch(() => null);
+const lightMapDir = await new THREE.TextureLoader().loadAsync(mapa('lightmap-dir')).catch(() => null);
 if (lightMapDir) {
   Object.assign(lightMapDir, { flipY: false, channel: 1, generateMipmaps: false, minFilter: THREE.LinearFilter });
   lightMapDir.colorSpace = THREE.NoColorSpace;

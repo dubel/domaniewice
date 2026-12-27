@@ -58,7 +58,10 @@ def buduj(Z):
             v.zwis(np.array([g.uniform(-.10, 0), y, float(B.okapF(y)) - g.uniform(.04, .14)]), W, min(g.gamma(3.2, .42) * (.5 if szyba else 1.35 if y < 3.3 else .8), 2.7), g.uniform(.01, .10), .0021 + .0075 * g.random() ** 3, dno=-.24, sw=1.3)
     for _ in range(420):                                                    # poziomy splot pod okapem frontu
         y = g.uniform(-.2, 5.2) if g.random() < .85 else g.uniform(4, 7); v.splot(np.array([-.13, y, float(B.okapF(y)) - .11]), (.05, .1, .045), g.uniform(.4, 1.1), g.uniform(.0015, .0035), (0, g.choice([-1, 1]), -.1))
-    def oddaj(cz): s0, Z.strefa = Z.strefa, 'pnacza_' + cz; v.rurki(Z); ile.append(len(v.p)); v.p = []; Z.strefa = s0   # osobne siatki: niewidoczna strona domu nie jest rysowana
+    def oddaj(cz):
+        # kręte pędy nie mogą wejść w ścianę (front: x < 0, szczyt: y < 0), bo wyszłyby na tapecie po drugiej stronie
+        for P, r in v.p if cz in ('front', 'szczyt') else (): k = 0 if cz == 'front' else 1; w = P[:, 1 - k] > -.02; P[w, k] = np.minimum(P[w, k], -.018 - r[w])
+        s0, Z.strefa = Z.strefa, 'pnacza_' + cz; v.rurki(Z); ile.append(len(v.p)); v.p = []; Z.strefa = s0   # osobne siatki: niewidoczna strona domu nie jest rysowana
     ile = []; oddaj('front')
     dachz = lambda x: float(B.dach_front(0., (x + .24) / (B.XK + .24))[2] if x < B.XK else (B.dach_tyl(0., (x - B.XK) / (5.37 - B.XK))[2] if x < 5.3 else np.interp(x, [5.3, 6.0, 7.9], [2.12, 2.02, 1.42])))
     # szczyt: gęsty zwis z linii, która w środku jest niżej (deski szczytu widać od góry)

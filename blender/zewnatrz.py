@@ -28,7 +28,8 @@ def pr(r): return dict(y0=Fy(r[1]), y1=Fy(r[0]), z0=Fz(r[3]), z1=Fz(r[2]))
 
 
 def rdzen_z_otworami(Z, mat, x0, x1, y0, y1, z0, z1, otw, wsch=False):
-    """Ściana x0..x1 z prostokątnymi otworami (y0,y1,z0,z1), z klocków."""
+    """Ściana x0..x1 z prostokątnymi otworami (y0,y1,z0,z1), z klocków. Otwór o 12 mm większy, żeby rdzeń nie leżał w jednej płaszczyźnie z ościeżnicą."""
+    otw = [(a - .012, b + .012, c - .012, d + .012) for a, b, c, d in otw]
     ys = sorted({y0, y1, *[o[0] for o in otw], *[o[1] for o in otw]})
     for a, b in zip(ys, ys[1:]):
         o = [q for q in otw if q[0] <= a + 1e-6 and q[1] >= b - 1e-6]; z = z0
@@ -151,7 +152,7 @@ def dach(Z):
 
 def komin(Z):
     g = np.random.default_rng(3); x0, x1, y0, y1 = 2.20, 2.66, 2.50, 2.91; z = 3.72; w = 0
-    Z.box('zaprawa', (x0 + .02, y0 + .02, 2.0), (x1 - .02, y1 - .02, 4.48))
+    Z.box('zaprawa', (x0 + .02, y0 + .02, 2.46), (x1 - .02, y1 - .02, 4.48))
     while z < 4.55:
         gr = .035 if z < 4.02 else 0; a0, a1, b0, b1 = x0 - gr, x1 + gr, y0 - gr, y1 + gr; h = .068
         def rzad(p, q, l0, l1, os, gl):
