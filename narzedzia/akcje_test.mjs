@@ -33,7 +33,7 @@ const idz = (od, dokad) => page.evaluate((a, b) => {
 }, od, dokad);
 
 // Drzwi: [nazwa, z którego miejsca, przejście od -> do]; środek otwartego skrzydła jest w ruch.json
-const DRZWI = [['drzwi_dwor', [5.3, 1.6, -0.9], [5.32, 1.2], [5.32, -1.0]], ['drzwi_kuchnia', [5.4, 1.6, -1.6], [5.4, -1.55], [3.4, -1.55]], ['drzwi_pokoj', [2.2, 1.6, -4.4], [2.0, -2.2], [2.0, -4.2]]];
+const DRZWI = [['drzwi_dwor', [5.3, 1.6, -0.9], [5.32, 1.2], [5.32, -1.0]], ['drzwi_kuchnia', [5.4, 1.6, -1.6], [5.4, -1.55], [3.4, -1.55]], ['drzwi_pokoj', [1.7, 1.6, -4.4], [1.84, -2.2], [1.84, -4.2]]];
 for (const [nazwa, skad, a, b] of DRZWI) {
   proba(`${nazwa}: otwarte przepuszczają`, await idz(a, b));
   const srodek = await page.evaluate((n) => window.__view.skrzydla.poz(n).srodek, nazwa);
@@ -64,12 +64,30 @@ for (const [nazwa, skad] of [['okno_W1_l', [1.5, 1.6, -5.9]], ['okno_W2_l', [1.5
   await page.keyboard.press('e');
   await spoczynek();
   proba('lodówka: E otwiera', (await stan()).skrzydla.lodowka.otwarte);
-  proba('lodówka: otwarta przepuszcza do pokoju', await idz([2.0, -2.2], [2.0, -4.2]));
+  proba('lodówka: otwarta przepuszcza do pokoju', await idz([1.84, -2.2], [1.84, -4.2]));
   const d = await celuj([1.9, 1.6, -2.0], await page.evaluate(() => window.__view.skrzydla.poz('lodowka').miejsce.value.toArray()));
   proba('lodówka: celownik na otwartych drzwiczkach', d?.opis === 'zamknij lodówkę', d);
   await page.keyboard.press('e');
   await spoczynek();
   proba('lodówka: E zamyka', !(await stan()).skrzydla.lodowka.otwarte);
+}
+// Palenisko: E otwiera drzwiczki i rozpala, żar i blask narastają, ponowne E gasi; przycisk w menu robi to samo
+{
+  const skad = [3.45, 1.55, -1.35], ogien = () => page.evaluate(() => { const o = window.__view.ogien; return { moc: +o.moc.toFixed(2), widac: o.grupa.visible, blask: +o.kolorBlasku().r.toFixed(3) }; });
+  const c = await celuj(skad, await page.evaluate(() => window.__view.skrzydla.poz('palenisko').srodek));
+  proba('palenisko: celownik', c?.co === 'palenisko' && c.opis === 'rozpal ogień w piecu', c);
+  await page.keyboard.press('e');
+  await page.waitForFunction(() => window.__view.ogien.moc === 1, { timeout: 15000 }).catch(() => {});
+  const pali = await ogien();
+  proba('palenisko: E rozpala', pali.moc === 1 && pali.widac && pali.blask > 0.3, pali);
+  const d = await celuj(skad, await page.evaluate(() => window.__view.skrzydla.poz('palenisko').miejsce.value.toArray()));
+  proba('palenisko: celownik na otwartych drzwiczkach', d?.opis === 'zgaś ogień', d);
+  await page.keyboard.press('e');
+  await page.waitForFunction(() => window.__view.ogien.moc === 0, { timeout: 15000 }).catch(() => {});
+  const gasnie = await ogien();
+  proba('palenisko: E gasi', gasnie.moc === 0 && !gasnie.widac && gasnie.blask === 0, gasnie);
+  const menu = await page.evaluate(() => { const b = document.querySelector('[data-pole=ogien]'), v = window.__view; b.click(); const w = v.ogien.pali && b.getAttribute('aria-pressed') === 'true'; b.click(); return w && !v.ogien.pali; });
+  proba('palenisko: przycisk w menu', menu);
 }
 // Firanki: przy otwartych oknach (otwarte wyżej) wiatr wydyma je mocniej niż przy zamkniętym
 {
@@ -85,7 +103,7 @@ for (const [nazwa, skad] of [['okno_W1_l', [1.5, 1.6, -5.9]], ['okno_W2_l', [1.5
   });
   proba('firanki: falują mocniej przy otwartym oknie', f.otwarte.every((x) => x > 0.03) && f.zamkniete_W2[1] < 0.012 && f.zamkniete_W2[0] > 0.03, f);
 }
-for (const [izba, skad, wl] of [['kuchnia', [3.3, 1.65, -2.17], [4.42, 1.53, -2.17]], ['pokoj', [1.46, 1.65, -4.2], [1.46, 1.53, -3.02]]]) {
+for (const [izba, skad, wl] of [['kuchnia', [3.3, 1.65, -1.2], [4.42, 1.56, -1.02]], ['pokoj', [1.46, 1.65, -4.6], [1.27, 1.56, -3.04]]]) {
   const c = await celuj(skad, wl);
   proba(`włącznik ${izba}: celownik`, c?.co === izba, c);
   await page.keyboard.press('e');

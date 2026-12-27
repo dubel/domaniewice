@@ -12,7 +12,7 @@ const [query = '', file] = process.argv.slice(2);
 const spec = file ? JSON.parse(fs.readFileSync(file, 'utf8')) : {
   // Podjazd -> turkusowe drzwi -> sień -> drzwi x=4,6 -> kuchnia -> drzwi y=2,98 -> żółty pokój.
   start: [5.3, 1.7, 5.0],
-  punkty: [[5.32, 0.8], [5.32, -1.1], [5.0, -1.55], [3.4, -1.55], [2.0, -1.95], [2.0, -3.5], [1.75, -4.6]],
+  punkty: [[5.32, 0.8], [5.32, -1.1], [5.0, -1.55], [3.4, -1.55], [1.86, -1.95], [1.86, -3.5], [1.75, -4.6]],
   sciany: [
     { nazwa: 'kuchnia -> ściana y=2,98 (za lodówką)', od: [1.2, -2.0], do: [1.2, -5.0] },
     { nazwa: 'kuchnia -> ściana płd.', od: [3.3, -1.5], do: [3.3, 3.0] },

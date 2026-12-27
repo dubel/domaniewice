@@ -72,6 +72,8 @@ for (const chunk of ['uv_pars_vertex', 'uv_pars_fragment'])
 export const droGamma = { value: 0.2 }; // 0 = fizycznie, wyżej = jaśniejsze cienie
 export const droOdbarwienie = { value: 0.6 }; // balans bieli cieni przy pochmurnym niebie; przy słońcu i żarówkach mniej
 export const mokrosc = { value: 0 }; // 0 sucho, 1 deszcz
+// Blask paleniska (web/ogien.js): kolor × natężenie [W/sr] otworu komory lo..hi, który świeci na południe (+z)
+export const ogien = { kolor: { value: new THREE.Color(0, 0, 0) }, lo: { value: new THREE.Vector3() }, hi: { value: new THREE.Vector3() } };
 export const zamknietaSien = { value: 0 }; // 1 = zamknięte drzwi na dwór, w sieni ciemno
 const SIEN = 'step(4.6, p.x) * step(p.x, 7.32) * step(-2.74, p.z) * step(p.z, -0.06) * step(p.y, 2.4)';
 export function useBakedIndirect(material, { probes = null, lightMapDir = null, mirror = null, box = null,
@@ -85,13 +87,13 @@ export function useBakedIndirect(material, { probes = null, lightMapDir = null, 
       shader.fragmentShader = shader.fragmentShader.replace('void main() {', 'centroid varying vec3 vIrr;\nvoid main() {');
     }
     if (box) {
-      Object.assign(shader.uniforms, { envBoxMin: { value: box.min }, envBoxMax: { value: box.max },
+      Object.assign(shader.uniforms, { ogienKolor: ogien.kolor, ogienLo: ogien.lo, ogienHi: ogien.hi, envBoxMin: { value: box.min }, envBoxMax: { value: box.max },
         envCapture: { value: box.center } });
       shader.vertexShader = shader.vertexShader
         .replace('void main() {', 'varying vec3 vBoxPos;\nvoid main() {')
         .replace('#include <project_vertex>', '#include <project_vertex>\nvBoxPos = (modelMatrix * vec4(transformed, 1.0)).xyz;');
       shader.fragmentShader = shader.fragmentShader.replace('#include <envmap_physical_pars_fragment>',
-        'uniform vec3 envBoxMin, envBoxMax, envCapture;\nvarying vec3 vBoxPos;\n' +
+        'uniform vec3 envBoxMin, envBoxMax, envCapture, ogienKolor, ogienLo, ogienHi;\nvarying vec3 vBoxPos;\n' +
         THREE.ShaderChunk.envmap_physical_pars_fragment.replace(
           'reflectVec = transformDirectionByInverseViewMatrix( reflectVec, viewMatrix );', /* glsl */ `
           reflectVec = transformDirectionByInverseViewMatrix( reflectVec, viewMatrix );
@@ -159,6 +161,16 @@ export function useBakedIndirect(material, { probes = null, lightMapDir = null, 
           irradiance += dro - bakedIrradiance;
           bakedIrradiance = dro;
         }
+        ${box ? `if (ogienKolor.r > 0.0) {
+          vec3 o = vec3(0.5 * (ogienLo.xy + ogienHi.xy), ogienHi.z), d = o - vBoxPos;
+          float r2 = dot(d, d), blask = 0.0;
+          if (all(greaterThan(vBoxPos, ogienLo - 0.012)) && all(lessThan(vBoxPos, ogienHi + 0.012))) blask = 9.0 * (1.15 - (vBoxPos.y - ogienLo.y) / (ogienHi.y - ogienLo.y));
+          else if (vBoxPos.x > 0.15 && vBoxPos.x < 4.45 && vBoxPos.y < 2.45 && vBoxPos.z < -0.15) { // tylko kuchnia: ściany zatrzymują
+            vec3 l = d / sqrt(r2);
+            blask = max(-l.z, 0.0) * (0.12 + 0.88 * max(dot(inverseTransformDirection(normal, viewMatrix), l), 0.0)) / (r2 + 0.02); // 0,12: odbicia od podłogi i ścian
+          }
+          irradiance += ogienKolor * blask;
+        }` : ''}
         #if defined( USE_ENVMAP ) && defined( RE_IndirectSpecular )
           float envIrradiance = luminance(getIBLIrradiance(geometryNormal));
           float specularOcclusion = clamp(luminance(fizyczna) / max(envIrradiance, 1e-4), 0.0, 1.0);

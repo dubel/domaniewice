@@ -29,30 +29,31 @@ def rysy(H, W, n, r, dl=(60, 500), gr=(.4, 1.3), kat=.02):
     return cv2.resize(m, (W, H), interpolation=cv2.INTER_AREA)
 
 
-def farba(nazwa, kol, spod, seed, H=1024, W=2048, prog=.80, pek=70, brud=.5, zolk=.25, ro=.42, sloj=.5, podklad=None):
+def farba(nazwa, kol, spod, seed, H=1024, W=2048, prog=.80, pek=70, brud=.5, zolk=.25, ro=.42, sloj=.5, podklad=None, wlos=1.0):
     """Lakier olejny na drewnie: ślady pędzla, prześwitujące słoje, pęknięcia, odpryski z podniesionym brzegiem, zacieki brudu."""
     r = np.random.default_rng(seed)
     pedz = sum(k * szum(H, W, kh, kw, r) for kh, kw, k in ((180, 6, .5), (420, 14, .35), (H, 40, .15))); pedz -= pedz.mean()                            # smugi włosia
     sl = .6 * szum(H, W, 70, 4, r) + .4 * szum(H, W, 260, 9, r); sl -= sl.mean(); por = cv2.GaussianBlur((szum(H, W, H, W // 40, r) > .95).astype(np.float32), (0, 0), .7)
     skor = cv2.GaussianBlur(r.normal(0, 1, (H, W)).astype(np.float32), (0, 0), 2.2); skor /= skor.std()                                                # skórka pomarańczy
     ry = kl(rysy(H, W, pek, r)); du = fbm(H, W, 6, 7, seed); dr = fbm(H, W, 5, 60, seed + 1); sm = szum(H, W, 160, 22, r)
+    pedz = pedz * wlos      # gładki lakier: włosie prawie nie zostawia śladów
     pole = .50 * du + .32 * dr + .30 * sm; pole = (pole - pole.mean()) / pole.std(); odp = kl((pole - prog * 3.6) * 5 + .0)                             # rzadkie, wydłużone odpryski
     odp = np.maximum(odp, kl((cv2.GaussianBlur(ry, (0, 0), 1.6) * 3 + .25 * pole - 1.15) * 3)); brz = kl(cv2.GaussianBlur(odp, (0, 0), 2.0) * 2.2 - odp)
     zn = fbm(H, W, 5, 4, seed + 5); kr = (r.random((H, W)) > .99985).astype(np.float32); kr = kl(cv2.GaussianBlur(kr, (0, 0), 1.3) * 7)                 # muszy brud
-    im = np.broadcast_to(kol, (H, W, 3)) * (1 + .10 * pedz + .07 * sloj * sl * 2 + .012 * skor - .10 * sloj * por + .22 * (zn - .5))[..., None]
+    im = np.broadcast_to(kol, (H, W, 3)) * (1 + .10 * pedz + .07 * sloj * sl * 2 + .012 * wlos * skor - .10 * sloj * por + .22 * (zn - .5))[..., None]
     im = im * (1 - kl((zn - .48) * 3)[..., None] * zolk * np.array([.10, .22, .50], np.float32)); im = im * (1 - brud * (.30 * kl((du - .5) * 3.2) + .10 * kl(-pedz * 2.4))[..., None] * np.array([.85, 1, 1.15], np.float32))
     dw = np.broadcast_to(spod, (H, W, 3)) * (1 + 1.6 * sl + .5 * pedz)[..., None]
     if podklad is not None: dw = mix(dw, np.broadcast_to(podklad, (H, W, 3)), kl((dr - .5) * 8 + .5))
     im = mix(im, dw, odp); im = mix(im, spod * .25, ry * .85); im = mix(im, L(52, 40, 28), kr * .8); im = im * (1 - .16 * brz)[..., None]
-    wys = .55 * pedz * 2 + .5 * sloj * sl + .05 * skor - 1.1 * odp + .25 * brz - 1.0 * ry - .25 * por * sloj
+    wys = .55 * pedz * 2 + .5 * sloj * sl + .05 * wlos * skor - 1.1 * odp + .25 * brz - 1.0 * ry - .25 * por * sloj
     save(nazwa, kafluj(np.maximum(im, 0)), normal_from_height(kafluj(wys), 1.15), kafluj(kl(ro + .10 * (du - .5) + .06 * pedz + .42 * odp + .3 * ry + .10 * kl((du - .5) * 3)))); print(nazwa)
 
 
-BIEL, KREM = L(208, 212, 206), L(203, 187, 153)
+BIEL, KREM = L(208, 212, 206), L(208, 190, 148)
 def drzwi_biale(): farba('drzwi_biale', BIEL, L(112, 98, 84), 3, prog=.84, pek=34, brud=.55, zolk=.35)
 def drzwi_biale_kr(): farba('drzwi_biale_kr', BIEL * .93, L(104, 88, 72), 5, prog=.46, pek=60, brud=.9, zolk=.5, ro=.5)
-def krem(): farba('krem', KREM, L(96, 72, 50), 11, prog=.90, pek=22, brud=.55, zolk=.45, ro=.36, sloj=.3, podklad=L(196, 192, 178))
-def krem_kr(): farba('krem_kr', KREM * .92, L(92, 66, 46), 13, prog=.40, pek=40, brud=.9, zolk=.5, ro=.48, sloj=.4, podklad=L(190, 186, 170))
+def krem(): farba('krem', KREM, L(96, 72, 50), 11, prog=.90, pek=22, brud=.45, zolk=.45, ro=.34, sloj=.06, wlos=.18, podklad=L(196, 192, 178))
+def krem_kr(): farba('krem_kr', KREM * .92, L(92, 66, 46), 13, prog=.40, pek=40, brud=.9, zolk=.5, ro=.48, sloj=.2, wlos=.3, podklad=L(190, 186, 170))
 
 
 def plast_krem():

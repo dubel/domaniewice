@@ -340,3 +340,35 @@ def roslinne():
 
 
 roslinne()
+
+
+def kuchnia_drobne():
+    """Pościel w różowe kwiatki, ręcznik w zielonobiałą kratę i niebieski wzór na dzbanku (kadry 153802: 206 s, 39 s, 50 s)."""
+    L = lambda *s: s2l(np.array(s) / 255).astype(np.float32); S = 1024; g = np.random.default_rng(6)
+    def kwiaty(n, r0, r1, gal):      # maska kwiatów i gałązek powtarzalna na kaflu
+        a = np.zeros((S, S), np.float32)
+        def kolo(x, y, r):
+            for dx in (-S, 0, S):
+                for dy in (-S, 0, S): cv2.circle(a, (int(x + dx), int(y + dy)), max(1, int(r)), 1, -1, cv2.LINE_AA)
+        for _ in range(n):
+            x, y = g.uniform(0, S, 2); r = g.uniform(r0, r1); f = g.uniform(0, 6.28)
+            for k in range(5): kolo(x + r * np.cos(f + k * 1.2566), y + r * np.sin(f + k * 1.2566), r * .62)
+            for k in range(gal): u = f + g.uniform(-1, 1); [kolo(x + (2 + q) * r * np.cos(u + q * .12), y + (2 + q) * r * np.sin(u + q * .12), r * .22) for q in np.linspace(0, 3, 12)]
+        return a
+    if not NAMES or 'posciel_roz' in NAMES:
+        m = cv2.GaussianBlur(kwiaty(150, 11, 19, 3), (0, 0), 1.2); t = fbm(S, S, 3, 256, 3); a = (m * (.55 + .35 * fbm(S, S, 4, 8, 2)))[..., None]; save('posciel_roz', L(206, 196, 202) * (1 - a) + L(188, 128, 152) * a, normal_from_height(t, 1.2), .92 + 0 * t)
+    if not NAMES or 'kratka' in NAMES:
+        x = np.arange(512) / 512; p = lambda x: np.select([x < .30, x < .36, x < .62, x < .68, x < .94], [0, 1, 0, 1, 2], 0); u, v = np.meshgrid(p(x), p(x)); c = np.ones((512, 512, 3), np.float32) * L(196, 206, 196); c *= np.where((u == 2)[..., None], L(112, 168, 128) / L(196, 206, 196), 1); c *= np.where((v == 2)[..., None], L(112, 168, 128) / L(196, 206, 196), 1); c *= np.where(((u == 1) | (v == 1))[..., None], .35, 1); save('kratka', c)
+    if not NAMES or 'wzor_nieb' in NAMES:
+        m = cv2.GaussianBlur(kwiaty(120, 14, 30, 4), (0, 0), 1.5) * (.5 + .5 * (fbm(S, S, 4, 16, 8) > .47)); a = m[..., None]; save('wzor_nieb', cv2.resize(L(222, 224, 226) * (1 - a) + L(34, 58, 132) * a, (512, 512), interpolation=cv2.INTER_AREA))
+    if not NAMES or 'linoleum' in NAMES:      # granatowoturkusowe, marmurkowe, starte do jaśniejszego
+        a, b, d = fbm(S, S, 6, 6, 21), fbm(S, S, 6, 20, 22), fbm(S, S, 4, 4, 23); k = np.clip((a - .5) * 4 + .5 + (b - .5) * 1.2, 0, 1)[..., None]; st = np.clip((d - .56) * 6, 0, 1)[..., None] * np.clip(b * 2 - .5, 0, 1)[..., None]; rys = np.zeros((S, S), np.float32)
+        for _ in range(170): x, y = g.uniform(0, S, 2); q = g.uniform(0, 3.14); r = g.uniform(10, 90); cv2.line(rys, (int(x), int(y)), (int(x + r * np.cos(q)), int(y + r * np.sin(q))), 1, 1, cv2.LINE_AA)
+        c = L(26, 62, 92) * (1 - k) + L(40, 92, 114) * k; c = c * (1 - .30 * st) + L(96, 140, 152) * .30 * st + .03 * rys[..., None]; save('linoleum', c, normal_from_height(cv2.GaussianBlur(a, (0, 0), 3) * .8 - .12 * rys, 1.5), .22 + .30 * st[..., 0] + .25 * rys)
+    if not NAMES or 'drzwiczki' in NAMES:      # żeliwo z brązową rdzą i łuszczącą się farbą
+        a, b = fbm(S, S, 6, 8, 31), fbm(S, S, 5, 40, 32); k = np.clip((a - .5) * 5 + .5, 0, 1)[..., None]; c = (L(68, 52, 47) * (1 - k) + L(82, 60, 52) * k) * (.85 + .3 * b[..., None]); save('drzwiczki', c, normal_from_height(.5 * a + .5 * b, 1.0), .68 + .2 * k[..., 0])
+    if not NAMES or 'blacha_ciemna' in NAMES:
+        a, b = fbm(S, S, 6, 5, 41), fbm(S, S, 5, 60, 42); k = np.clip((a - .54) * 5, 0, 1)[..., None]; c = L(70, 59, 55) * (.75 + .5 * b[..., None]) * (1 - k) + L(78, 68, 62) * k; save('blacha_ciemna', c, normal_from_height(a, 1.5), .62 + .3 * k[..., 0])
+
+
+kuchnia_drobne()

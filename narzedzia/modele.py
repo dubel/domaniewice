@@ -143,4 +143,37 @@ def krzeslo():
     zapisz('krzeslo', dict(korpus=(V, N, U, F))); tekstura('krzeslo', *T)
 
 
-if __name__ == '__main__': lodowka(); czajnik(); zarowka(); kubek(); krzeslo(); poly_haven()
+def _mapy(g, i, bok):
+    """Kolor (liniowe RGB), mr i normalna z trzech kolejnych obrazów."""
+    kol, mr, nor = (mniej(o[..., :3] if o.ndim == 3 else cv2.cvtColor(o, cv2.COLOR_GRAY2BGR), bok) for o in (g.obraz(i + k) for k in range(3))); return s2l(kol.astype(np.float32) / 255)[..., ::-1], mr.copy(), nor
+
+
+def stol_okragly():
+    """Stół okrągły: średnica 1, wysokość 1, zero na podłodze pośrodku; politura jaśniejsza i mniej czerwona, jak blat na kadrach pokoju."""
+    g = Glb('round_wooden_table_free_dl.glb'); V, N, U, F = g.siatki().popitem()[1]; lo, hi = V.min(0), V.max(0); k = np.array([np.ptp(V[:, 0]), np.ptp(V[:, 1]), np.ptp(V[:, 2])]); zapisz('stol_okragly', dict(korpus=((V - [*(lo + hi)[:2] / 2, lo[2]]) / k, N * k / np.linalg.norm(N * k, axis=1, keepdims=True), U, F)))
+    c, mr, nor = _mapy(g, 0, 1024); l = (c @ np.array([.2126, .7152, .0722], np.float32))[..., None]; tekstura('stol_okragly', bgr(np.clip((c * .6 + l * np.array([1.35, .95, .62]) * .4) * 1.35, 0, .8)), mr, nor)
+
+
+def misa():
+    """Miska: zielona emalia rozjaśniona do kremowobiałej, rdza i odpryski zostają. Średnica 1, zero pod dnem."""
+    g = Glb('bowl.glb'); V, N, U, F = g.siatki().popitem()[1]; zapisz('misa', dict(korpus=((V - (0, 0, V[:, 2].min())) / np.ptp(V[:, 0]), N, U, F)))
+    c, mr, nor = _mapy(g, 0, 1024); l = c @ np.array([.2126, .7152, .0722], np.float32); czysta = np.clip((c[..., 1] / c[..., 0].clip(1e-3) - .95) * 2.5, 0, 1)[..., None] * np.clip((l / np.median(l) - .35) * 2, 0, 1)[..., None]
+    wy = c * .8 * (1 - czysta) + np.array([.64, .62, .54]) * np.clip(l / np.percentile(l, 75), .4, 1.05)[..., None] ** .5 * czysta; mr[..., 1] = np.where(czysta[..., 0] > .5, mr[..., 1] * .45, mr[..., 1]); mr[..., 0] = 0; tekstura('misa', bgr(np.clip(wy, 0, .8)), mr, nor)
+
+
+def kanka():
+    g = Glb('old_metal_rusty_post-war_milk_can.glb'); zapisz('kanka', dict(korpus=polacz(*g.siatki().values()))); c, mr, nor = _mapy(g, 0, 1024); tekstura('kanka', bgr(np.clip(c * 1.25, 0, .8)), mr, nor)
+
+
+def wiadra():
+    """Dwa zardzewiałe wiadra: pierwsze bez zmian, drugie z czterech materiałów złożonych w jeden atlas 2×2 i postawione prosto."""
+    g = Glb('bucket.glb'); zapisz('wiadro_rdza', dict(korpus=polacz(*g.siatki().values()))); c, mr, nor = _mapy(g, 0, 1024); tekstura('wiadro_rdza', bgr(c), mr, nor)
+    g = Glb('old_rusted_bucket_v3.glb'); s = list(g.siatki(False).values()); wy = [np.zeros((1024, 1024, 3), np.uint8) for _ in range(3)]; czesci = []
+    for i, (V, N, U, F) in enumerate(s):
+        w, k = divmod(i, 2); c, mr, nor = _mapy(g, 3 * i, 512)
+        for a, b in zip(wy, (bgr(c), mr, nor)): a[w * 512:w * 512 + 512, k * 512:k * 512 + 512] = b
+        czesci.append((V, N, np.stack([(U[:, 0] + k) / 2, (U[:, 1] + 1 - w) / 2], 1), F))
+    V, N, U, F = polacz(*czesci); zapisz('wiadro_cynk', dict(korpus=((V - (0, 0, V[:, 2].min())) * (.30 / 3.5), N, U, F))); tekstura('wiadro_cynk', *wy)
+
+
+if __name__ == '__main__': lodowka(); czajnik(); zarowka(); kubek(); krzeslo(); poly_haven(); stol_okragly(); misa(); kanka(); wiadra()

@@ -76,6 +76,7 @@ def _forn(kol, ct=1.0, H=1024, W=2048):
 
 def orzech():
     a = _forn(L(88, 60, 50), .55); H, W = a.shape[:2]; save('orzech', a, normal_from_height(a.mean(2) * 6, .4), np.full((H, W), .38)); b = _forn(L(146, 96, 68), .45); save('meblowe', b, normal_from_height(b.mean(2) * 6, .3), np.full((H, W), .33))
+    b = _forn(L(134, 100, 80), .4); save('boazeria', b, normal_from_height(b.mean(2) * 6, .3), np.full((H, W), .4))
 
 
 def jodelka():
@@ -140,7 +141,7 @@ def kafle():
 
 
 def szklo_fakt():
-    W, H = 512, 1024; n = cv2.GaussianBlur(g.normal(0, 1, (H, W)).astype(np.float32), (0, 0), sigmaX=2.2, sigmaY=14); n = n / n.std(); im = L(62, 62, 56) * (1 + .5 * np.clip(n, -1, 2))[..., None]; save('szklo_fakt', im, normal_from_height(n * .6, 1.2), np.full((H, W), .15))
+    W, H = 512, 1024; n = cv2.GaussianBlur(g.normal(0, 1, (H, W)).astype(np.float32), (0, 0), sigmaX=2.2, sigmaY=14); n = n / n.std(); im = L(104, 107, 102) * (1 + .35 * np.clip(n, -1, 2))[..., None]; save('szklo_fakt', im, normal_from_height(n * .6, .5), np.full((H, W), .30))
 
 
 def panterka():

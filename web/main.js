@@ -17,11 +17,11 @@
 //   ukryj=<regex>                   bez materiałów o tej nazwie (profilowanie)
 //   dir=0                           lightmapa bez kierunku
 //   pora=rano|dzień|wieczór|złota godzina|noc     pogoda=pochmurno|słońce|deszcz|mgła     lampy=kuchnia,pokoj
-//   ruch=okno_W3_l,drzwi_dwor       skrzydła przestawione na starcie (nazwy z ruch.json)
+//   ruch=okno_W3_l,drzwi_dwor       skrzydła przestawione na starcie (nazwy z ruch.json); ruch=palenisko = ogień w piecu
 //   kolysanie=0..2                  siła kołysania kamery przy chodzeniu i oddechu w miejscu (domyślnie 1)
 //   taa=0                           bez wygładzania w czasie, za to MSAA 4× (porównania, profilowanie)
 //   film=0..1                       ziarno, winieta, rozszczepienie barw i poświata obiektywu (domyślnie 1, klawisz F)
-// Sterowanie: klik = chodzenie (pointer lock), WASD / strzałki, Shift bieg, C kucanie, Esc koniec; E drzwi, okna i włączniki,
+// Sterowanie: klik = chodzenie (pointer lock), WASD / strzałki, Shift bieg, C kucanie, Esc koniec; E drzwi, okna, włączniki i ogień w piecu,
 // L żarówka w izbie, T pora dnia, P pogoda, M dźwięk, F obraz filmowy/surowy, H panel, [ ] ekspozycja.
 // Pad Xbox: gałki chodzenie i rozglądanie, LT lub L3 bieg, A drzwi/okna/włączniki, B kucanie, X żarówka, Y pora dnia,
 // RB pogoda, LB dźwięk, krzyżak w górę obraz filmowy, View panel, Menu wejście i wyjście.
@@ -39,6 +39,7 @@ import { Niebo } from './niebo.js';
 import { Celownik, CZAS_RUCHU, Skrzydla } from './akcje.js';
 import { Firanki } from './firanki.js';
 import { Kurz } from './kurz.js';
+import { Ogien } from './ogien.js';
 import { Pad } from './pad.js';
 import { wczytajDetale } from './materialy.js';
 import { directionalAmount, droGamma, droOdbarwienie, mokrosc, probeIntensity, useBakedIndirect, zamknietaSien } from './probes.js';
@@ -222,6 +223,7 @@ const otwory = ['okno_W1', 'okno_W2', 'okno_W3'].map((para) => {
   b.min.x = b.max.x = 0;
   return b;
 });
+const ogien = skrzydla.poz('palenisko') ? new Ogien(scene, skrzydla.poz('palenisko')) : null; // brak w starszych bake'ach
 const kurz = new Kurz(scene, [...otwory, new THREE.Box3(new THREE.Vector3(4.93, -0.2, 0), new THREE.Vector3(5.72, 1.5, 0))]);
 
 // Stan światła: suma wariantów, ekspozycja, niebo, mokre powierzchnie, żarówki, ptaki
@@ -268,6 +270,7 @@ const przelaczLampe = (n) => {
 const przelaczSkrzydlo = (s) => {
   skrzydla.przelacz(s);
   dzwiek.skrzydlo(s.typ, !skrzydla.otwarte(s), CZAS_RUCHU[s.typ], kierunekPan(s.miejsce.value));
+  if (s.typ === 'piec') applyMode(); // przycisk w menu
 };
 const nastepny = (lista, x) => lista[(lista.indexOf(x) + 1) % lista.length];
 walker.onchange = () => { if (walker.active) dzwiek.start(); applyMode(); };
@@ -288,6 +291,11 @@ for (const [pole, nazwa, opcje] of grupy) {
     b.onclick = () => (pole === 'lampy' ? przelaczLampe(o) : zmienSwiatlo({ [pole]: o }));
   }
 }
+if (ogien) {
+  const b = menu.lastElementChild.appendChild(Object.assign(document.createElement('button'), { textContent: 'ogień w piecu', type: 'button' }));
+  b.dataset.pole = 'ogien';
+  b.onclick = () => przelaczSkrzydlo(ogien.skrzydlo);
+}
 let panel = params.get('hud') === '1'; // panel techniczny (klawisz H)
 const perf = document.createElement('div');
 perf.style.cssText = 'position:fixed;right:12px;top:10px;color:#eee;font:13px system-ui;background:rgba(0,0,0,.55);padding:6px 9px;border-radius:6px';
@@ -305,7 +313,7 @@ function applyMode() {
     : 'kliknij, aby wejść (na padzie: Menu)\nWASD i mysz, Shift bieg, C kucanie · E drzwi, okna, włączniki · L żarówka\nT pora dnia · P pogoda · M dźwięk · F obraz filmowy · H panel · Esc koniec\n' +
       'Pad: gałki, LT bieg, B kucanie · A drzwi, okna, włączniki · X żarówka\nY pora dnia · RB pogoda · LB dźwięk · View panel · Menu koniec';
   menu.hidden = walker.active || params.get('hud') === '0';
-  for (const b of menu.querySelectorAll('button')) b.setAttribute('aria-pressed', b.dataset.pole === 'lampy' ? swiatlo.lampy.has(b.dataset.o) : swiatlo[b.dataset.pole] === b.dataset.o);
+  for (const b of menu.querySelectorAll('button')) b.setAttribute('aria-pressed', b.dataset.pole === 'ogien' ? ogien.pali : b.dataset.pole === 'lampy' ? swiatlo.lampy.has(b.dataset.o) : swiatlo[b.dataset.pole] === b.dataset.o);
   hud.textContent = !panel ? opis : `${MODE_LABEL[mode]}\n` +
     `bake: ${meta.width}×${meta.height}, ${meta.spp} spp, ${meta.bounces} odbić, ${meta.seconds} s\n` +
     `ekspozycja ${pipeline.ev >= 0 ? '+' : ''}${pipeline.ev.toFixed(2)} EV · 1 pełny · 2 irradiancja · 3 maska · [ ] EV · Q skala\n${opis}`;
@@ -378,7 +386,7 @@ addEventListener('resize', () => {
 const timer = new THREE.Timer();
 const gpuTimer = new GpuTimer(renderer.getContext());
 window.__view = {
-  THREE, renderer, scene, camera, walker, pipeline, colliders, gpuTimer, meta, dzwiek, swiatlo, skrzydla, celownik, pad, kurz, firanki, zmienSwiatlo, przelaczLampe, przelaczSkrzydlo, setCamera,
+  THREE, renderer, scene, camera, walker, pipeline, colliders, gpuTimer, meta, dzwiek, swiatlo, skrzydla, celownik, pad, kurz, firanki, ogien, zmienSwiatlo, przelaczLampe, przelaczSkrzydlo, setCamera,
   resetExposure: () => { pipeline.reset = true; },
   zrzut: () => renderer.domElement.toDataURL('image/jpeg', 0.93),
 };
@@ -395,6 +403,11 @@ renderer.setAnimationLoop(() => {
   firanki.update(dt, swiatlo.pogoda);
   kurz.update(dt, renderer.domElement.height);
   dzwiek.update(camera.position, walker);
+  if (ogien) {
+    ogien.update(dt);
+    const piec = ogien.skrzydlo.miejsce.value;
+    dzwiek.ogien(ogien.moc, camera.position.distanceTo(piec) * (izba(camera.position) === 'kuchnia' ? 1 : 2.5), kierunekPan(piec)); // zza ściany ciszej
+  }
   pipeline.wnetrze += ((wewnatrz(camera.position) ? 1 : 0) - pipeline.wnetrze) * (pipeline.reset ? 1 : 1 - Math.exp(-dt * 3));
   const jasnaIzba = swiatlo.lampy.has(izba(camera.position)), noc = swiatlo.pora === 'noc' && !jasnaIzba ? 1 : 0; // przy żarówce oko widzi barwy
   pipeline.noc += (noc - pipeline.noc) * (pipeline.reset ? 1 : 1 - Math.exp(-dt * 2));

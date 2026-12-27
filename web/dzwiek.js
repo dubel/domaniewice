@@ -41,6 +41,7 @@ export class Dzwiek {
     this.dworGlosnosc = new GainNode(ctx, { gain: 1 });
     this.dwor.connect(this.dworGlosnosc).connect(this.wyjscie);
     this.wiatr();
+    this.ognisko();
     this.ustaw(this.wlaczony);
 
     const plik = async (n) => ctx.decodeAudioData(await fetch(`${this.katalog}/${n}.ogg`).then((r) => r.arrayBuffer()));
@@ -60,7 +61,7 @@ export class Dzwiek {
 
   // Wiatr: szum brązowy w dwóch pasmach z powolnymi podmuchami
   wiatr() {
-    const { ctx } = this, n = ctx.sampleRate * 8, braz = ctx.createBuffer(2, n, ctx.sampleRate);
+    const { ctx } = this, n = ctx.sampleRate * 8, braz = this.braz = ctx.createBuffer(2, n, ctx.sampleRate);
     for (let c = 0; c < 2; c++) {
       const d = braz.getChannelData(c);
       let v = 0;
@@ -78,6 +79,31 @@ export class Dzwiek {
       zrodlo.connect(filtr).connect(g).connect(this.dwor);
       zrodlo.start();
     }
+  }
+
+  // Ogień: niski szum paleniska; trzaski dokłada update()
+  ognisko() {
+    const { ctx } = this;
+    this.szumOgnia = new AudioBufferSourceNode(ctx, { buffer: this.braz, loop: true, playbackRate: 1.6 });
+    this.ogienPan = new StereoPannerNode(ctx);
+    this.ogienGlos = new GainNode(ctx, { gain: 0 });
+    this.szumOgnia.connect(new BiquadFilterNode(ctx, { type: 'bandpass', frequency: 210, Q: 0.5 })).connect(new GainNode(ctx, { gain: 0.5 })).connect(this.ogienGlos).connect(this.ogienPan).connect(this.wyjscie);
+    this.szumOgnia.start(0, 3);
+  }
+
+  // moc 0..1, dal [m] od paleniska
+  ogien(moc, dal, pan) {
+    if (!this.ctx) return;
+    const t = this.ctx.currentTime, g = moc / (1 + (dal / 1.3) ** 2);
+    if (Math.abs(g - (this.ogienBylo ?? 0)) > 0.004 || (!g && this.ogienBylo)) { this.ogienGlos.gain.setTargetAtTime(this.ogienBylo = g, t, 0.12); this.ogienPan.pan.setTargetAtTime(pan, t, 0.1); }
+    if (g < 0.01 || t < (this.trzask ?? 0)) return;
+    this.trzask = t + 0.03 + wykladniczo(0.22);
+    const mocny = Math.random() < 0.12, z = new AudioBufferSourceNode(this.ctx, { buffer: this.braz, playbackRate: los(3, 7) });
+    const f = new BiquadFilterNode(this.ctx, { type: 'bandpass', frequency: los(900, 4200), Q: los(1, 5) }), o = new GainNode(this.ctx, { gain: 0 });
+    o.gain.setValueAtTime(los(0.6, 1.6) * (mocny ? 3.2 : 1), t); o.gain.exponentialRampToValueAtTime(0.001, t + (mocny ? 0.06 : los(0.008, 0.03)));
+    z.connect(f).connect(o).connect(this.ogienGlos);
+    z.start(t, los(0, 7), 0.08);
+    z.onended = () => o.disconnect();
   }
 
   ustaw(wlaczony) {
@@ -119,6 +145,11 @@ export class Dzwiek {
   skrzydlo(typ, zamyka, czas, pan = 0) {
     if (typ === 'lodowka') { // uszczelka puszcza od razu, domyka się na końcu ruchu
       this.graj(zamyka ? 'lodowka_zam' : 'lodowka_otw', { glosnosc: los(0.75, 0.95), wysokosc: los(0.9, 1), pan, za: zamyka ? Math.max(0, czas * 0.95 - 0.3) : 0 });
+      return;
+    }
+    if (typ === 'piec') { // żeliwne drzwiczki: krótki, wysoki zgrzyt i stuk
+      this.graj('zawias', { glosnosc: 0.30, wysokosc: los(1.5, 1.8), pan, dlugosc: czas * 0.8 });
+      this.graj('drewno', { glosnosc: 0.24, wysokosc: los(2.3, 2.7), pan, za: zamyka ? czas * 0.93 : 0 });
       return;
     }
     const okno = typ === 'okno';

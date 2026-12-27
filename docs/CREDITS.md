@@ -31,6 +31,11 @@ Pobrane ze Sketchfab na licencji [CC BY 4.0](https://creativecommons.org/license
 | [Old Kettle with Lid](https://sketchfab.com/3d-models/old-kettle-with-lid-5c109d4cc69946b4add01824b9e8aed8) | [Odin Branigan](https://sketchfab.com/Odin.Branigan) | przemalowany na czerwoną emalię, mniej trójkątów |
 | [Soviet Enamel Mug](https://sketchfab.com/3d-models/soviet-enamel-mug-15418a900807467495ea46f574effd20) | [Rusty-exe](https://sketchfab.com/dustyrusty) | przemalowany na białą emalię, skala |
 | [Old Wooden Chair](https://sketchfab.com/3d-models/old-wooden-chair-24817a58147c4399a480d1f77c46f90f) | [MaX3Dd](https://sketchfab.com/MaX3Dd) | usunięta poduszka, skala |
+| [Round wooden table (FREE DL)](https://sketchfab.com/3d-models/round-wooden-table-free-dl-d010c154ccf64124a415fe601c37c324) | [Dokazvo](https://sketchfab.com/dokazvo) | jaśniejsza politura, skala |
+| [Bowl](https://sketchfab.com/3d-models/bowl-dd50cb0550ab4d64b83820009407fdec) | [Melon Polygons](https://sketchfab.com/Melonpolygons) | zielona emalia rozjaśniona do kremowej, skala |
+| [Old Metal Rusty Post-war Milk Can](https://sketchfab.com/3d-models/old-metal-rusty-post-war-milk-can-36b3b3d492bd420ba55d7575a1cd89db) | [milyubovaofficial](https://sketchfab.com/milyubovaofficial) | rozjaśniona, skala |
+| [Old Rusted Bucket v3](https://sketchfab.com/3d-models/old-rusted-bucket-v3-ca0755cc9e2d4dfd920e51b6ca9e1243) | [GameDev Nick](https://sketchfab.com/GameDevNick) | materiały złożone w jeden atlas, skala |
+| [Bucket](https://sketchfab.com/3d-models/bucket-213625e02be24d16944aa4aa458bff5a) | [AJAY DHUNGANA](https://sketchfab.com/ajay896) | skala |
 
 Z [Poly Haven](https://polyhaven.com) na licencji CC0; pobiera je `narzedzia/pobierz_modele.py`.
 
@@ -57,6 +62,6 @@ Wszystkie nagrania: Joseph Sardin, [BigSoundBank](https://bigsoundbank.com), [CC
 | Zawiasy okien | 1159, 1160, 0305 |
 | Lodówka | 1158 |
 
-Wiatr jest syntezowany w `web/dzwiek.js`.
+Wiatr i ogień w piecu są syntezowane w `web/dzwiek.js`.
 
 Wzory tapet, kilimu, obrazów, chodnika oraz ortofoto elewacji pochodzą z prywatnych nagrań rodziny. Nie są przeznaczone do publikacji; leżą wyłącznie w `build/` poza repozytorium.

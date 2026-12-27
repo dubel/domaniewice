@@ -19,10 +19,10 @@ Kształt pochodzi z rekonstrukcji SfM klatek nagrań (model frontu 108 klatek, t
 
 ## Rozbieżności
 - **Długość domu**: pamięć mówi 8 m, pomiary bliżej 7,45 m. Przyjęto pomiar. Zmiana skali to jedna stała w `narzedzia/sfm/uklad.py` i przebudowa.
-- **Drzwi z kuchni do pokoju**: dwie kamery modelu pokoju dają zgodnie otwór x 1,64–2,50 i krawędź otwartego skrzydła w (2,38; 3,85), model kuchni 1,2–2,0. Przyjęto model pokoju, bo ma więcej punktów i na ścianie północnej zgadza się do 2 cm. Kadry kuchni będą przez to przesunięte o 0,3–0,4 m przy tych drzwiach.
+- **Drzwi z kuchni do pokoju**: model pokoju daje otwór x 1,64–2,50, model kuchni 1,2–2,0. Przyjęto 1,44–2,28, czyli środek między nimi: między drzwiami a kuchnią mieści się wtedy trzon kominowy, który na kadrach kuchni stoi tuż przy ościeżnicy, a po stronie pokoju piec kaflowy.
 - **Model kuchni** ma skalę z niepewnością ok. 10%: kamera stała prawie w miejscu.
 - **Sufit sieni**: przyjęty jeden spadek na wschód od 1,99 do 1,40 m. W kadrze widać tylko fragment.
-- **Komin w kuchni nie wystaje ze ściany**, tak jest na kadrach; w pokoju przylega do niego piec z brązowych kafli.
+- **Trzon kominowy w kuchni** wystaje ze ściany o ok. 0,30 m i ma 0,46 m szerokości, tyle co komin nad dachem. Na jego licu, przy podłodze, jest wykuty i zamurowany otwór (prawdopodobnie wyczystka). W pokoju przylega do niego piec z brązowych kafli.
 
 ## Czego nagranie nie pokazuje (dorobione)
 - Północny szczyt domu: deski jak na froncie, bez okien.
@@ -34,11 +34,13 @@ Kształt pochodzi z rekonstrukcji SfM klatek nagrań (model frontu 108 klatek, t
 - Drzewa: pnie i główne konary tam, gdzie w kadrach, drobne gałęzie losowe (Ś).
 - Pędy pnączy: gęstość, grubość i kolor z kadrów, przebieg pojedynczych pędów losowy (Ś).
 - Dźwięki pochodzą z biblioteki CC0, nie z nagrań rodziny (N). Kroki: beton na podjeździe, trawa, klepisko w sieni, deski w izbach.
-- Żarówki na przewodzie w obu izbach i ich barwa (ok. 2600 K): przewód i włącznik pokoju widać na kadrze, miejsce włącznika w kuchni zgadnięte (N).
+- Żarówki na przewodzie w obu izbach i ich barwa (ok. 2600 K): przewód i włącznik pokoju widać na kadrze. Włącznik w kuchni jest po lewej od wejścia z sieni: informacja od zleceniodawcy (W).
 - Pory dnia i pogoda: nagranie jest z pochmurnego dnia i tylko ten stan porównano z kadrami. Położenie słońca jest geograficzne: 4.05.2013 o 7:00, 13:00, 18:00 i 19:15 (`narzedzia/slonce.py`). Strony świata w nazwach plików i kamer są umowne; naprawdę front z trzema oknami patrzy na południe (171°), szczyt z drabiną na wschód, a tył na północ. O złotej godzinie słońce stoi na zachodzie-północnym zachodzie, nad polem: oświetla szczyt przy siatce i bokiem tył domu, a front i szczyt z drabiną są w cieniu.
 - Kierunek otwierania okien (na zewnątrz) i drzwi zamkniętych: domysł (Ś).
+- Ogień w piecu kuchennym: na nagraniu piec jest zimny. Wnętrze paleniska i węgiel są dorobione (N).
+- Okrągły stół w pokoju: na kadrach zakrywa go pierzyna, więc kształt nóg pochodzi z modelu (N).
 - Celowo pominięte: osoby, samochód, zdjęcia rodzinne, dokumenty, WC.
-- Usunięte na prośbę zleceniodawcy, choć są na nagraniu: pierzyny, zielona torba i rolka papieru; to rzeczy ze sprzątania przed rozbiórką.
+- Usunięte na prośbę zleceniodawcy, choć są na nagraniu: pierzyny (poza tą na okrągłym stole), zielona torba i rolka papieru; to rzeczy ze sprzątania przed rozbiórką.
 - Podłoga sieni jako klepisko: informacja od zleceniodawcy (W).
 
 ## Pytania do rodziny
@@ -48,4 +50,4 @@ Kształt pochodzi z rekonstrukcji SfM klatek nagrań (model frontu 108 klatek, t
 4. Czy w północnym szczycie (od strony pola) było okienko na strych?
 5. Czy turkusowe drzwi otwierały się do środka sieni, czy na zewnątrz?
 6. Jakiego koloru była farba na podłodze pokoju: czerwonobrązowa czy ciemniejsza?
-7. Gdzie w kuchni był włącznik światła i czy żarówki wisiały gołe, bez kloszy?
+7. Czy żarówki wisiały gołe, bez kloszy?

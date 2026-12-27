@@ -27,11 +27,11 @@ Budowa bakera (raz): `cmake -S baker -B build/baker -G Ninja && cmake --build bu
 1. **Kamery** (`narzedzia/sfm/`): klatki → pycolmap → układ domu (`uklad.py`, tam też skala) → `build/kamery.json`. Osobne modele frontu, tyłu, pokoju i kuchni.
 2. **Ortofoto** (`narzedzia/sfm/orto.py`, `orto_tekstury.py`): elewacje, dach tylny i grunt prostowane z wielu klatek; są kolorem drewna i ziemi. Ściana przy wejściu ma osobną, ostrzejszą teksturę: `wejscie.py` (uruchamiać po `orto_tekstury.py`) składa ją z kilku ostrych klatek z bliska, 800 px/m, a granice bali bierze z `bale_wejscia.json`.
 3. **Tekstury** (`tekstury.py`, `tekstury_wnetrze.py`, `tekstury_malowane.py` (farba, emalia, klepisko), `grunt.py`, `detal.py`): materiały CC0 przebarwione do kadrów i wzory odczytane z klatek (tapety, kilim, chodnik, firanki). Specyfikacja: źródło, docelowe albedo sRGB, desaturacja (mała = przesycone), kontrast.
-   Gotowe modele (Sketchfab: lodówka, czajnik, żarówka, kubek, krzesło – pliki `.glb` pobiera się ręcznie do `build/modele/`, adresy w CREDITS.md; Poly Haven: garnek, termos, łopata, opona, pobiera je `pobierz_modele.py`) przerabia `modele.py`: robi siatki `.npz` i tekstury, które wstawia `lib.py: model`.
+   Gotowe modele (Sketchfab: lodówka, czajnik, żarówka, kubek, krzesło, okrągły stół, misa, kanka, dwa wiadra – pliki `.glb` pobiera się ręcznie do `build/modele/`, adresy w CREDITS.md; Poly Haven: garnek, termos, łopata, opona, pobiera je `pobierz_modele.py`) przerabia `modele.py`: robi siatki `.npz` i tekstury, które wstawia `lib.py: model`.
 4. **Scena** (`blender/dom.py`): `bryla.py` (wymiary, funkcje dachu i gruntu), `zewnatrz.py`, `wnetrze.py`, `otoczenie.py`, `drzewa.py`, `pnacza.py`, `materialy.py`. `lib.py` zbiera geometrię w numpy: jedna siatka na parę strefa i materiał. Osobna strefa oznacza osobne odrzucanie poza kadrem (każde drzewo, każda strona pnączy).
 5. **Bake** (`narzedzia/warianty.sh`, pojedynczy: `bake.sh`): kopia gi-bakera w `baker/`, 8 odbić, siedem wariantów tej samej sceny: pochmurne niebo (baza), słońce rano, w dzień, wieczorem i o złotej godzinie, żarówka w kuchni i w pokoju. Lightmapa kierunkowa dla ścian i mebli, irradiancja na wierzchołek dla roślin i tkanin (`WIERZCH`), sondy i mapa otoczenia dla połysku.
 6. **Paczka** (`narzedzia/spakuj.mjs`): jeden `scene.glb` (meshopt, WebP) i bezstratne WebP lightmap. Pozycje na wspólnym rastrze 1/16384 m; kwantyzacja na siatkę powodowała przenikanie kafli.
-7. **Spacer** (`web/`): `main.js`, `swiatlo.js` (suma wariantów), `probes.js` (światło z bake'u), `niebo.js` (kopuła, deszcz), `akcje.js` (skrzydła, włączniki), `materialy.js` (mikrodetal na ortofoto), `post.js` (TAA, ekspozycja, mgła), `walk.js` (chodzenie, kucanie, kołysanie), `pad.js` (pad Xbox), `kurz.js` (drobiny w smugach słońca), `firanki.js` (falowanie), `dzwiek.js`.
+7. **Spacer** (`web/`): `main.js`, `swiatlo.js` (suma wariantów), `probes.js` (światło z bake'u), `niebo.js` (kopuła, deszcz), `akcje.js` (skrzydła, włączniki), `materialy.js` (mikrodetal na ortofoto), `post.js` (TAA, ekspozycja, mgła), `walk.js` (chodzenie, kucanie, kołysanie), `pad.js` (pad Xbox), `kurz.js` (drobiny w smugach słońca), `firanki.js` (falowanie), `ogien.js` (palenisko), `dzwiek.js`.
 
 ## Światło addytywne
 
@@ -67,13 +67,19 @@ Drzwi i okna są osobnymi strefami `ruch_<nazwa>` (`lib.py: ruchome`, opis w `ru
 
 `firanki.js` przesuwa wierzchołki w shaderze; karnisz stoi, dół wychyla się o ok. 1 cm przy zamkniętym oknie i do ok. 30 cm przy otwartym w podmuchu. Światło na wierzchołkach nie zależy od normalnej, więc zostaje z bake'u. Wnętrze lodówki jest w bake'u czarne (drzwiczki zamknięte), dlatego po otwarciu bierze światło z sondy przed nią i ciemnieje w głąb (`probes.js: ruch.wneka`).
 
+## Piec kuchenny i ogień
+
+Meble i piec kuchni buduje `blender/kuchnia_meble.py`. Trzon kominowy z zamurowanym otworem ma teksturę wyprostowaną z kadru (`trzon.py`). Drzwiczki paleniska to zwykłe skrzydło `ruch_palenisko` typu `piec` z dodatkowym polem `ogien` w `ruch.json`: pudłem komory w osiach three.
+
+`ogien.js` rozpala po otwarciu drzwiczek (ok. 3 s) i gasi po zamknięciu. Żar i płomienie to dwie siatki instancjonowane bez tekstur, rysowane tylko wtedy, gdy się pali. Blask na kuchni nie jest wariantem bake'u, bo migocze: `probes.js` dodaje do światła z lightmapy jeden człon punktowy, ograniczony do pudła kuchni i półprzestrzeni przed licem pieca. Nie rzuca cieni.
+
 ## Obraz „jak z kamery”
 
 Wszystko w ostatnim przejściu `web/post.js`, siła `film=0..1` (klawisz F): ziarno zależne od jasności, winieta cos⁴, rozszczepienie barw tylko przy brzegach, cieplejsza i mocniejsza poświata okien. Do tego kurz w smugach słońca (`kurz.js`), szybsza adaptacja do jasnego niż do ciemnego i oddech kamery w miejscu (`walk.js`). Porównania z kadrami robi się z `film=0`, bo winieta zmienia tony.
 
 ## Parametry i klawisze
 
-Parametry URL są opisane na początku `web/main.js`. Klawisze: WASD lub strzałki, Shift bieg, C kucanie, F obraz filmowy lub surowy, E drzwi, okna i włączniki, L światło w izbie, T pora dnia, P pogoda, M dźwięk, H panel techniczny, Q skala renderowania, `[` `]` ekspozycja, 1–3 tryby podglądu światła, Esc koniec.
+Parametry URL są opisane na początku `web/main.js`. Klawisze: WASD lub strzałki, Shift bieg, C kucanie, F obraz filmowy lub surowy, E drzwi, okna, włączniki i ogień w piecu, L światło w izbie, T pora dnia, P pogoda, M dźwięk, H panel techniczny, Q skala renderowania, `[` `]` ekspozycja, 1–3 tryby podglądu światła, Esc koniec.
 
 ## Narzędzia kontrolne
 
@@ -88,6 +94,6 @@ Parametry URL są opisane na początku `web/main.js`. Klawisze: WASD lub strzał
 | `node narzedzia/shot.mjs --gpu "cam=…"` | czas GPU klatki w 1600×900; `ukryj=<regex>` pokazuje koszt materiału |
 | `npm run trasa` | przejście podjazd → sień → kuchnia → pokój i próby wejścia w ściany |
 | `node narzedzia/dzwiek_test.mjs` | start dźwięku, głośność, podłoża kroków, skrzypienie okien, pies, kot i pociąg, amplituda kołysania |
-| `node narzedzia/akcje_test.mjs` | drzwi, okna i włączniki klawiaturą, kolizja zamkniętych drzwi |
+| `node narzedzia/akcje_test.mjs` | drzwi, okna, włączniki i palenisko klawiaturą, kolizja zamkniętych drzwi |
 | `node narzedzia/stany.mjs <katalog> "<query>" narzedzia/stany.json` | zrzuty wielu pór, pogód i lamp w jednej sesji |
 | `sh narzedzia/koniec.sh` | paczka i wszystkie kontrole finału |

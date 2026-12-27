@@ -1,11 +1,11 @@
 // Ruchome skrzydła drzwi i okien (build/dom/ruch.json) oraz włączniki: celownik na środku ekranu, klawisz E.
 import * as THREE from 'three';
 
-const NAZWA = { okno: ['otwórz okno', 'zamknij okno'], drzwi: ['otwórz drzwi', 'zamknij drzwi'], lodowka: ['otwórz lodówkę', 'zamknij lodówkę'] };
-export const CZAS_RUCHU = { okno: 1.6, drzwi: 1.9, lodowka: 1.1 }, CZAS_PODMUCHU = 2.6; // sekundy, dopasowane do skrzypnięć
+const NAZWA = { okno: ['otwórz okno', 'zamknij okno'], drzwi: ['otwórz drzwi', 'zamknij drzwi'], lodowka: ['otwórz lodówkę', 'zamknij lodówkę'], piec: ['rozpal ogień w piecu', 'zgaś ogień'] };
+export const CZAS_RUCHU = { okno: 1.6, drzwi: 1.9, lodowka: 1.1, piec: 1.0 }, CZAS_PODMUCHU = 2.6; // sekundy, dopasowane do skrzypnięć
 const PION = new THREE.Vector3(0, 1, 0);
 // Włączniki na ścianach (wnetrze.py): izba, której żarówkę zapala, i miejsce w osiach three
-export const WLACZNIKI = [['kuchnia', new THREE.Vector3(4.42, 1.53, -2.17)], ['pokoj', new THREE.Vector3(1.46, 1.53, -3.02)]];
+export const WLACZNIKI = [['kuchnia', new THREE.Vector3(4.42, 1.56, -1.02)], ['pokoj', new THREE.Vector3(1.27, 1.56, -3.04)]];
 
 export class Skrzydla {
   // spis: ruch.json; siatki: siatki ruch_<nazwa>_<materiał> (nazwa w extras prymitywu) z geometrią w układzie świata w pozie z bake'u
