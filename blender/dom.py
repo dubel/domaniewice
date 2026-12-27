@@ -25,7 +25,7 @@ Z.kafel = {k: v[1] for k, v in materialy.M.items()}
 for n, m in moduly: Z.strefa = n; m.buduj(Z); print(f'  {n}: {time.time() - t0:.1f} s')
 # Tylna połać siadła niżej niż strop pokoju i rdzenie ścian: wszystko pod nią przyciąć do spodu dachu.
 for (strefa, mt), b in Z.d.items():
-    if strefa in ('otoczenie', 'pnacza') or not (mt in ('rdzen', 'ciemne', 'sufit') or mt.startswith(('tapeta', 'sien_'))): continue
+    if strefa.startswith(('otoczenie', 'pnacza', 'drzewo')) or not (mt in ('rdzen', 'ciemne', 'sufit') or mt.startswith(('tapeta', 'sien_'))): continue
     for P in b['V']:
         k = P[:, 0] > 3.6
         if k.any(): P[k, 2] = np.minimum(P[k, 2], B.dach_z(P[k, 0], P[k, 1]) - (.045 if mt == 'ciemne' else .10))

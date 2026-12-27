@@ -43,9 +43,9 @@ def rosliny(Z):
         V = np.stack([p - s, p + s, p + d * .3 + H * .6 - s * .7, p + d * .3 + H * .6 + s * .7, p + d + H - s * .08, p + d + H + s * .08], 1); N = nrm(np.cross(s, d * .3 + H * .6)); N = nrm(N + (0, 0, .9))[:, None].repeat(6, 1); u = np.broadcast_to(uv0[:, None], (n, 6)); v = np.broadcast_to(np.array([0, 0, .6, .6, 1, 1.0]) * .96 + .02, (n, 6))
         i = np.arange(n * 6).reshape(n, 6); Z._put('zdzbla', V, N, np.stack([u, v], -1), np.concatenate([i[:, [0, 1, 3, 2]], i[:, [2, 3, 5, 4]]]))
     # trawa: kępkami, najgęściej przy brzegach trawnika i podjazdu
-    for nm, n, hh, box in (('trawnik', 60000, .075, (-9, 9, -6.5, 5.2)), ('pas', 9000, .16, (-9, 14, 8.6, 11)), ('suche', 15000, .085, (9, 20, 0, 9.5)), ('zar', 7000, .05, (8, 16, -3, 4.6))):
+    for nm, n, hh, box in (('trawnik', 130000, .085, (-9, 9, -6.5, 5.2)), ('pas', 9000, .16, (-9, 14, 8.6, 11)), ('suche', 15000, .085, (9, 20, 0, 9.5)), ('zar', 7000, .05, (8, 16, -3, 4.6))):
         cx, cy = g.uniform(box[0], box[1], n // 6), g.uniform(box[2], box[3], n // 6); x, y = np.repeat(cx, 6) + g.normal(0, .035, n // 6 * 6), np.repeat(cy, 6) + g.normal(0, .035, n // 6 * 6); p = M(nm, x, y) * np.clip(1.5 - .11 * np.hypot(x + 1, y + 1), .18, 1); k = g.random(len(x)) < p; k &= ~((x > -.15) & (x < 7.5) & (y > -.15) & (y < 7.6)); x, y = x[k], y[k]
-        zdz(x, y, hh * g.uniform(.4, 1.5, len(x)), g.uniform(.0018, .0040, len(x)), g.uniform(.1, .9, len(x)), np.clip((g.normal(.62, .14, len(x)) if nm == 'suche' else g.normal(.25, .12, len(x))), .02, .98))
+        zdz(x, y, hh * g.uniform(.4, 1.5, len(x)), g.uniform(.0022, .0052, len(x)), g.uniform(.1, .9, len(x)), np.clip((g.normal(.62, .14, len(x)) if nm == 'suche' else g.normal(.25, .12, len(x))), .02, .98))
     # młode chwasty (podagrycznik) przed frontem: karty z listkami
     n = 11000; x, y = g.uniform(-4.4, -.15, n), g.uniform(.2, 6.8, n); k = (M('chwast', x, y) > .35) & (szum2(x * 2.2, y * 2.2, 8, 1, 3) > -.12); x, y = x[k], y[k]; n = len(x); h = g.uniform(.018, .050, n); a = g.uniform(0, 6.28, n)
     for da in (0, 1.9): U = np.stack([np.cos(a + da), np.sin(a + da), 0 * a], 1) * h[:, None] * .75; W = np.stack([g.normal(0, .35, n), g.normal(0, .35, n), np.ones(n)], 1) * h[:, None]; G = drzewa.Geo(); G.quads(np.stack([x, y, B.grunt(x, y) - .006], 1), U, W); Z._put('kielki', np.concatenate(G.V), nrm(np.concatenate(G.N) * .3 + (0, 0, 1)), np.concatenate(G.UV), np.concatenate(G.F))
@@ -54,9 +54,12 @@ def rosliny(Z):
 
 
 def rosnace(Z):
-    def dod(P, kora='kora'):
+    nr = iter(range(99))
+    def dod(P, kora='kora'):   # każde drzewo w osobnej strefie: poza kadrem nie jest rysowane
+        s0, Z.strefa = Z.strefa, f'drzewo{next(nr)}'
         for G, m in zip(P, (kora, 'galezie', 'liscie')):
             if G.n: V, N, UV, F = np.concatenate(G.V), np.concatenate(G.N), np.concatenate(G.UV), np.concatenate(G.F); Z._put(m, V, N, UV, F)
+        Z.strefa = s0
     gz = lambda x, y: float(B.grunt(x, y)); D = drzewa.drzewo
     dod(D('lipa', 5, (-2.25, 7.02, gz(-2.25, 7.0)), r=.44, h=19, lean=(.05, .02), blizniak=(-.40, .22, -.05, .03, .84), min_z=2.6, podstawa=1.2))       # A: podwójny
     dod(D('lipa', 8, (-5.20, 6.62, gz(-5.2, 6.6)), r=.36, h=17, lean=(.16, .01), min_z=3.2, podstawa=.75)); dod(D('lipa', 12, (-6.45, 8.85, gz(-6.45, 8.85)), r=.36, h=15, lean=(-.20, .0), min_z=3, gest=.8, podstawa=.6))

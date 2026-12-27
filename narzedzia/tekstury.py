@@ -256,8 +256,8 @@ def pojedyncze():
     """Jednorodne powierzchnie wycięte z pojedynczych desek/cegieł (bez fug), kafelkowane lustrzanie."""
     L = lambda *s: s2l(np.array(s) / 255)
     zad = {  # nazwa: (źródło, wycinek r0,r1,c0,c1 @2048, kolor, desat, kontrast)
-        'turkus': ('blue_painted_planks', (250, 560, 0, 2048), L(76, 104, 102), .75, 1.25), 'drabina': ('weathered_brown_planks', (250, 380, 0, 2048), L(112, 101, 90), .8, .7),
-        'wapno': ('weathered_brown_planks', (250, 560, 0, 2048), L(176, 172, 160), .9, .9), 'cegla_pojed': ('brick_4', None, L(96, 60, 50), .45, 1.2), 'cegla_komin': ('brick_4', None, L(64, 48, 45), .55, 1.3), 'pnacza': ('weathered_brown_planks', (720, 850, 0, 2048), L(98, 91, 95), .85, 1.3), 'drewno_jasne': ('weathered_planks', None, L(150, 118, 84), .4, .7)}
+        'turkus': ('blue_painted_planks', (250, 560, 0, 2048), L(76, 104, 102), .75, 1.25), 'drabina_bok': ('weathered_brown_planks', (250, 380, 0, 2048), L(66, 58, 53), .85, 1.0), 'drabina': ('weathered_brown_planks', (250, 380, 0, 2048), L(112, 101, 90), .8, .7),
+        'wapno': ('weathered_brown_planks', (250, 560, 0, 2048), L(176, 172, 160), .9, .9), 'cegla_pojed': ('brick_4', None, L(96, 60, 50), .45, 1.2), 'cegla_komin': ('brick_4', None, L(64, 48, 45), .55, 1.3), 'pnacza': ('weathered_brown_planks', (720, 850, 0, 2048), L(101, 92, 95), .9, 1.3), 'drewno_jasne': ('weathered_planks', None, L(150, 118, 84), .4, .7)}
     for n, (src, w, kol, ds, ct) in zad.items():
         if NAMES and n not in NAMES: continue
         c = s2l(load(src, 'kolor', 2048)[..., ::-1].astype(np.float32) / 255); r = load(src, 'szorstkosc', 2048).astype(np.float32) / 255; r = r[..., 0] if r.ndim == 3 else r
@@ -266,6 +266,7 @@ def pojedyncze():
         else: c = c[w[0]:w[1], w[2]:w[3]]; r = r[w[0]:w[1], w[2]:w[3]]
         c = np.vstack([c, c[::-1]]); r = np.vstack([r, r[::-1]]); m = c.mean((0, 1)); d = c / m; lum = d.mean(2, keepdims=True); d = d * (1 - ds) + lum * ds; d = np.maximum(d, 1e-3) ** ct; d /= d.mean((0, 1))
         H = max(256, 2 ** int(np.ceil(np.log2(c.shape[0])))); H = min(H, 1024); c = cv2.resize(d * kol.astype(np.float32), (2048 if n != 'cegla_pojed' else 1024, H)); g = cv2.resize(lum[..., 0], (c.shape[1], H))
+        if n == 'pnacza': c = c * np.interp(np.arange(H) / H, np.linspace(0, 1, 9), [.35, .8, 1.7, .55, 1.15, .45, 2.0, .7, .35])[:, None, None].astype(np.float32)   # wiersz tekstury = pęd: od prawie czarnych po jasnoszare
         save(n, c, normal_from_height(cv2.GaussianBlur(g, (0, 0), .8), 1.2), cv2.resize(r, (c.shape[1], H)) * .6 + .35); print(n, c.shape)
 
 
