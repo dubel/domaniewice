@@ -85,7 +85,7 @@ def zdjeciowe():
     L = lambda *s: tuple(float(v) for v in s2l(np.array(s) / 255))
     spec = {
         # nazwa: (źródło, albedo sRGB, desat, kontrast, rough_mul, rough_add, rozmiar)
-        'deski': ('weathered_brown_planks', L(92, 85, 80), 0.6, 0.75, 1.0, 0.05, 2048),
+        'deski': ('weathered_brown_planks', L(84, 77, 73), 0.6, 1.2, 1.0, 0.05, 2048),
         'deski_pion': ('weathered_planks', L(98, 92, 88), 0.5, 1.1, 1.0, 0.05, 2048),
         'podwalina': ('weathered_peeling_timber', L(78, 70, 64), 0.85, 0.9, 1.0, 0.1, 1024),
         'papa': ('bitumen', L(44, 44, 46), 0.9, 1.3, 1.0, 0.0, 1024),
@@ -250,8 +250,25 @@ def narzuta():
     save('narzuta', img, normal_from_height(fbm(S, S, 3, 256, 1), 1.5), np.full((S, S), 0.95)); print('narzuta')
 
 
+def pojedyncze():
+    """Jednorodne powierzchnie wycięte z pojedynczych desek/cegieł (bez fug), kafelkowane lustrzanie."""
+    L = lambda *s: s2l(np.array(s) / 255)
+    zad = {  # nazwa: (źródło, wycinek r0,r1,c0,c1 @2048, kolor, desat, kontrast)
+        'turkus': ('blue_painted_planks', (250, 560, 0, 2048), L(58, 104, 98), .25, 1.25), 'drabina': ('weathered_brown_planks', (250, 380, 0, 2048), L(126, 92, 68), .3, .9),
+        'cegla_pojed': ('brick_4', None, L(92, 52, 45), .3, 1.2), 'pnacza': ('weathered_brown_planks', (720, 850, 0, 2048), L(134, 120, 113), .8, 1.7), 'drewno_jasne': ('weathered_planks', None, L(150, 118, 84), .4, .7)}
+    for n, (src, w, kol, ds, ct) in zad.items():
+        if NAMES and n not in NAMES: continue
+        c = s2l(load(src, 'kolor', 2048)[..., ::-1].astype(np.float32) / 255); r = load(src, 'szorstkosc', 2048).astype(np.float32) / 255; r = r[..., 0] if r.ndim == 3 else r
+        if n == 'cegla_pojed': c = c[1500:1580, 250:450]; r = r[1500:1580, 250:450]; c = cv2.resize(c, (1024, 512), interpolation=cv2.INTER_CUBIC); r = cv2.resize(r, (1024, 512)); c = c * (.7 + .6 * fbm(512, 1024, 6, 8, 5))[..., None]
+        elif n == 'drewno_jasne': c = c[:, 140:320].transpose(1, 0, 2); r = r[:, 140:320].T
+        else: c = c[w[0]:w[1], w[2]:w[3]]; r = r[w[0]:w[1], w[2]:w[3]]
+        c = np.vstack([c, c[::-1]]); r = np.vstack([r, r[::-1]]); m = c.mean((0, 1)); d = c / m; lum = d.mean(2, keepdims=True); d = d * (1 - ds) + lum * ds; d = np.maximum(d, 1e-3) ** ct; d /= d.mean((0, 1))
+        H = max(256, 2 ** int(np.ceil(np.log2(c.shape[0])))); H = min(H, 1024); c = cv2.resize(d * kol.astype(np.float32), (2048 if n != 'cegla_pojed' else 1024, H)); g = cv2.resize(lum[..., 0], (c.shape[1], H))
+        save(n, c, normal_from_height(cv2.GaussianBlur(g, (0, 0), .8), 1.2), cv2.resize(r, (c.shape[1], H)) * .6 + .35); print(n, c.shape)
+
+
 NAMES = sys.argv[1:]
-zdjeciowe(); farba_biala(); tapeta_kuchnia(); tapeta_pokoj(); firanka(); chodnik(); narzuta()
+zdjeciowe(); pojedyncze(); farba_biala(); tapeta_kuchnia(); tapeta_pokoj(); firanka(); chodnik(); narzuta()
 
 
 def pnacza_karta():
