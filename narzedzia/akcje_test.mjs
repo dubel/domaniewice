@@ -211,6 +211,19 @@ const lustro = await page.evaluate(async () => {
   return wy;
 });
 proba('lustro: odbicie tylko w kadrze', lustro.przed && !lustro.tylem && !lustro.dwor, lustro);
+// Mapy odbić izb: każda ma własną treść, a żarówka rozjaśnia tylko swoją izbę i gaśnie do zera
+const odbicia = await page.evaluate(async () => {
+  const v = window.__view, { izby } = await import('/web/izby.js'), cel = v.swiatlo.mapyIzb.cel, b = new Uint16Array(4 * 64 * 32);
+  const srednia = (i) => { v.renderer.readRenderTargetPixels(cel, i * 512 + 1, 449, 62, 30, b); let s = 0; for (let k = 0; k < 62 * 30; k++) s += v.THREE.DataUtils.fromHalfFloat(b[k * 4 + 1]); return s / 62 / 30; };
+  const stan = async (z) => { await v.zmienSwiatlo(z); return [0, 1, 2].map(srednia); };
+  const wy = { wl: izby.izbyWl.value, dzien: await stan({ pora: 'dzień', pogoda: 'pochmurno', lampy: new Set() }) };
+  wy.noc = await stan({ pora: 'noc' });
+  wy.lampa = await stan({ lampy: new Set(['kuchnia']) }); wy.moc = izby.zarowkaMoc.value.map((x) => x.x > 0);
+  await stan({ pora: 'dzień', lampy: new Set() }); wy.po = izby.zarowkaMoc.value.every((x) => x.x === 0);
+  return wy;
+});
+proba('odbicia izb: idą za porą i żarówką', odbicia.wl === 1 && odbicia.dzien.every((x) => x > 0) && odbicia.noc.every((x, i) => x < 0.05 * odbicia.dzien[i]) && odbicia.lampa[0] > 20 * odbicia.noc[0]
+  && odbicia.lampa[0] > 5 * odbicia.lampa[1] && odbicia.moc[0] && !odbicia.moc[1] && odbicia.po, odbicia);
 // Pad: Menu wchodzi bez blokady wskaźnika, gałki ruszają i obracają, B kuca, A używa, Menu wychodzi
 const pad = await page.evaluate(async () => {
   const v = window.__view, { walker: w, camera } = v, g = { connected: true, mapping: 'standard', axes: [0, 0, 0, 0], buttons: Array.from({ length: 17 }, () => ({ pressed: false, value: 0 })) };

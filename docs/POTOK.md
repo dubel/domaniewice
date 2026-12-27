@@ -29,9 +29,9 @@ Budowa bakera (raz): `cmake -S baker -B build/baker -G Ninja && cmake --build bu
 3. **Tekstury** (`tekstury.py`, `tekstury_wnetrze.py`, `tekstury_malowane.py` (farba, emalia, klepisko), `grunt.py`, `detal.py`): materiały CC0 przebarwione do kadrów i wzory odczytane z klatek (tapety, kilim, chodnik, firanki). Specyfikacja: źródło, docelowe albedo sRGB, desaturacja (mała = przesycone), kontrast.
    Gotowe modele (Sketchfab: lodówka, czajnik, żarówka, kubek, krzesło, okrągły stół, misa, kanka, dwa wiadra, telewizor, lampa naftowa – pliki `.glb` pobiera się ręcznie do `build/modele/`, adresy w CREDITS.md; Poly Haven: garnek, termos, łopata, opona, pobiera je `pobierz_modele.py`) przerabia `modele.py`: robi siatki `.npz` i tekstury, które wstawia `lib.py: model`.
 4. **Scena** (`blender/dom.py`): `bryla.py` (wymiary, funkcje dachu i gruntu), `zewnatrz.py`, `wnetrze.py`, `otoczenie.py`, `drzewa.py`, `pnacza.py`, `materialy.py`. `lib.py` zbiera geometrię w numpy: jedna siatka na parę strefa i materiał. Osobna strefa oznacza osobne odrzucanie poza kadrem (każde drzewo, każda strona pnączy).
-5. **Bake** (`narzedzia/warianty.sh`, pojedynczy: `bake.sh`): kopia gi-bakera w `baker/`, 8 odbić, siedem wariantów tej samej sceny: pochmurne niebo (baza), słońce rano, w dzień, wieczorem i o złotej godzinie, żarówka w kuchni i w pokoju. Lightmapa kierunkowa dla ścian i mebli, irradiancja na wierzchołek dla roślin i tkanin (`WIERZCH`), sondy i mapa otoczenia dla połysku.
+5. **Bake** (`narzedzia/warianty.sh`, pojedynczy: `bake.sh`): kopia gi-bakera w `baker/`, 8 odbić, siedem wariantów tej samej sceny: pochmurne niebo (baza), słońce rano, w dzień, wieczorem i o złotej godzinie, żarówka w kuchni i w pokoju. Lightmapa kierunkowa dla ścian i mebli, irradiancja na wierzchołek dla roślin i tkanin (`WIERZCH`), sondy, mapa otoczenia podwórza i po jednej mapie odbić na izbę (`env-<izba>.hdr`, pozycje w `rooms.json`). Same mapy odbić w gotowym bake'u: `ODBICIA=1 narzedzia/warianty.sh build/bake/dom 128` (ok. 9 min na wszystkie warianty).
 6. **Paczka** (`narzedzia/spakuj.mjs`): jeden `scene.glb` (meshopt, WebP) i bezstratne WebP lightmap. Pozycje na wspólnym rastrze 1/16384 m; kwantyzacja na siatkę powodowała przenikanie kafli.
-7. **Spacer** (`web/`): `main.js`, `swiatlo.js` (suma wariantów), `probes.js` (światło z bake'u), `niebo.js` (kopuła, deszcz), `akcje.js` (skrzydła, włączniki), `materialy.js` (mikrodetal na ortofoto), `post.js` (TAA, ekspozycja, mgła), `walk.js` (chodzenie, kucanie, kołysanie), `pad.js` (pad Xbox), `kurz.js` (drobiny w smugach słońca), `firanki.js` (falowanie), `ogien.js` (palenisko), `burza.js` (pioruny i błysk), `lustro.js` (odbicie w pokoju), `dzwiek.js`.
+7. **Spacer** (`web/`): `main.js`, `swiatlo.js` (suma wariantów), `probes.js` (światło z bake'u), `niebo.js` (kopuła, deszcz), `akcje.js` (skrzydła, włączniki), `materialy.js` (mikrodetal na ortofoto), `post.js` (TAA, ekspozycja, mgła), `walk.js` (chodzenie, kucanie, kołysanie), `pad.js` (pad Xbox), `kurz.js` (drobiny w smugach słońca), `firanki.js` (falowanie), `ogien.js` (palenisko), `burza.js` (pioruny i błysk), `lustro.js` (odbicie w pokoju), `izby.js` (mapy odbić izb), `dzwiek.js`.
 
 ## Światło addytywne
 
@@ -41,6 +41,8 @@ Drzwi i okna są osobnymi strefami `ruch_<nazwa>` (`lib.py: ruchome`, opis w `ru
 
 Błysk pioruna nie jest wariantem światła: `burza.js` mnoży gotowy obraz po ekspozycji (`pipeline.blysk`), osobno rozjaśnia chmury w `niebo.js`, a zygzak to wstęga geometrii rysowana za wszystkim innym.
 
+Połysk (`izby.js`): mapa otoczenia z podwórza pasuje tylko na dworze, więc kuchnia, pokój i sień mają własne, zdjęte ze środka izby. Shader wybiera mapę dla każdego piksela po położeniu i rzutuje promień na ściany tej izby. Trzy mapy z pięcioma stopniami rozmycia leżą w jednym atlasie 1536×512, żeby nie przekroczyć 16 tekstur na materiał. Atlas jest sumą wariantów, jak lightmapa. Żarówka jest dla bakera punktem, więc jej odblask liczy się wprost, z zaciemnieniem odczytanym z lightmapy.
+
 Lustro (`lustro.js`) to druga kamera odbita za taflę, z ostrosłupem dociętym do jej brzegów. Rysuje tylko siatki z wnętrza domu, do bufora 448×1216 zmniejszanego razem z rozmiarem lustra na ekranie, i tylko gdy tafla jest w kadrze.
 
 ## Zmiany w bakerze względem gi-baker
@@ -49,6 +51,7 @@ Lustro (`lustro.js`) to druga kamera odbita za taflę, z ostrosłupem dociętym 
 - **Odszumianie płatów po wyrównaniu jasności** (`chartMeans`): płat z izby leży w atlasie obok płata z podwórza, setki razy jaśniejszego, i OIDN przelewał kolor przez granicę, osobno w każdym kanale. Dawało to tęczowe plamy na deskach sufitu, listwach i kaflach. Każdy płat jest teraz dzielony przez swoją średnią, a po filtrze mnożony z powrotem.
 - **RGBM z pierwiastkiem** (`power: 2`): liniowy zostawiał ciemnym izbom kilka–kilkadziesiąt poziomów na kanał.
 - **Lampy** (`--lamp`), kolor gruntu (`--ground`), nazwa obiektu w `extras` prymitywu, odszumianie mapy kierunku.
+- **Mapy odbić izb** (`--room NAZWA X,Y,Z`, `--room-spp`, `--only-rooms`): 1024 próbki na piksel i odszumianie, bo izby oświetla tylko światło z małych okien.
 - **Same sondy** (`--only-probes`): nowe `probes.bin` w gotowym bake'u, w skryptach `SONDY=1`.
 - **Portale** (`--portal`): próbkowanie wprost przez okna i drzwi. Przy 48 próbkach izby wychodzą lepiej niż przy 96 bez portali.
 - **Przeświecalność** (`--translucent`): firanki i zasłony przepuszczają światło; bez tego pokój jest czarny.

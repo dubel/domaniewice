@@ -4,6 +4,7 @@
 import * as THREE from 'three';
 import { HDRLoader } from 'three/addons/loaders/HDRLoader.js';
 import { FullScreenQuad } from 'three/addons/postprocessing/Pass.js';
+import { IZBY, MapyIzb, ZAROWKA, izby } from './izby.js';
 import { loadProbeData, probeGrid, updateProbeGrid } from './probes.js';
 
 export const PORY = ['rano', 'dzień', 'wieczór', 'złota godzina', 'noc'];
@@ -83,10 +84,14 @@ export class Swiatlo {
         gl_FragColor = s / w;
       }` }));
     this.pmrem = new THREE.PMREMGenerator(renderer);
+    this.mapyIzb = new MapyIzb(renderer);
   }
 
   // root: wczytana scena; siatki z _irr dostają własny bufor, do którego trafia suma wariantów
   async start(root, asocjacje) {
+    // Próbny bake może nie mieć map izb: wtedy połysk wszędzie bierze mapę z podwórza
+    this.pozycjeIzb = await fetch(`${this.katalog}/rooms.json`).then((r) => (r.ok ? r.json() : null));
+    if (this.pozycjeIzb) this.mapyIzb.wlacz(this.pozycjeIzb);
     const siatki = [];
     root.traverse((o) => { if (o.geometry?.attributes._irr) siatki.push(o); });
     const klucz = (o) => { const a = asocjacje.get(o); return a.meshes * 1e4 + (a.primitives ?? 0); };
@@ -106,13 +111,27 @@ export class Swiatlo {
 
   async wczytaj(nazwa, irr = null) {
     const kat = nazwa === 'chmury' ? this.katalog : `${this.katalog}/${nazwa}`, p = this.meta.paczka, roz = p ? 'webp' : 'png', niebo = !LAMPY.includes(nazwa);
-    const [meta, e, d, sondy, env, irrW] = await Promise.all([
+    const hdr = (plik) => new HDRLoader().setDataType(THREE.FloatType).loadAsync(`${kat}/${plik}`);
+    const [meta, e, d, sondy, env, irrW, ...envIzb] = await Promise.all([
       fetch(`${kat}/bake.json`).then((r) => r.json()),
       obraz(`${kat}/lightmap-rgbm.${roz}`, THREE.NearestFilter), obraz(`${kat}/lightmap-dir.${roz}`, THREE.LinearFilter),
-      loadProbeData(kat, this.meta.probes), niebo ? new HDRLoader().setDataType(THREE.FloatType).loadAsync(`${kat}/${this.meta.environment.file}`) : null,
+      loadProbeData(kat, this.meta.probes), niebo ? hdr(this.meta.environment.file) : null,
       irr ?? (p ? fetch(`${kat}/irr.bin`).then((r) => r.arrayBuffer()).then((b) => rozpakuj(new Uint32Array(b))) : irrSurowa(kat)),
+      ...(this.pozycjeIzb ? IZBY.map((n) => hdr(`env-${n}.hdr`)) : []),
     ]);
-    return { meta, e, d, sondy, env, irr: irrW };
+    return { meta, e, d, sondy, env, envIzb, irr: irrW };
+  }
+
+  // Suma map otoczenia [[mapa, wzmocnienie rgb], ...] rozmyta na stopnie szorstkości
+  rozmyta(mapy) {
+    const [[{ image: { data: { length }, width, height }, flipY }]] = mapy, env = new Float32Array(length).fill(1);
+    for (let i = 0; i < length; i += 4) for (let k = 0; k < 3; k++) { env[i + k] = 0; for (const [m, g] of mapy) env[i + k] += m.image.data[i + k] * g[k]; }
+    const tex = new THREE.DataTexture(env, width, height, THREE.RGBAFormat, THREE.FloatType, THREE.EquirectangularReflectionMapping,
+      THREE.ClampToEdgeWrapping, THREE.ClampToEdgeWrapping, THREE.LinearFilter, THREE.LinearFilter);
+    Object.assign(tex, { flipY, needsUpdate: true });
+    const wy = this.pmrem.fromEquirectangular(tex);
+    tex.dispose();
+    return wy;
   }
 
   // [wariant, wzmocnienie rgb] dla bieżącego stanu
@@ -153,15 +172,16 @@ export class Swiatlo {
     }
     updateProbeGrid(this.sondy, w.map(({ sondy, g }) => [sondy, g]));
 
-    const [niebo] = w, { data, width, height } = niebo.env.image, env = new Float32Array(data.length);
-    for (let i = 0; i < data.length; i += 4) { for (let k = 0; k < 3; k++) env[i + k] = data[i + k] * niebo.g[k]; env[i + 3] = 1; }
-    const tex = new THREE.DataTexture(env, width, height, THREE.RGBAFormat, THREE.FloatType, THREE.EquirectangularReflectionMapping,
-      THREE.ClampToEdgeWrapping, THREE.ClampToEdgeWrapping, THREE.LinearFilter, THREE.LinearFilter);
-    Object.assign(tex, { flipY: niebo.env.flipY, needsUpdate: true });
+    const [niebo] = w;
     this.otoczenie?.dispose();
-    this.otoczenie = this.pmrem.fromEquirectangular(tex);
+    this.otoczenie = this.rozmyta([[niebo.env, niebo.g]]);
     this.scene.environment = this.otoczenie.texture;
-    tex.dispose();
+    if (this.pozycjeIzb) IZBY.forEach((_, i) => {
+      const mapa = this.rozmyta(w.map(({ envIzb, g }) => [envIzb[i], g]));
+      this.mapyIzb.wstaw(i, mapa);
+      mapa.dispose();
+    });
+    LAMPY.forEach((n, i) => izby.zarowkaMoc.value[i].fromArray(this.lampy.has(n) ? ZAROWKA.map((v, k) => v * LAMPA[k]) : [0, 0, 0]));
 
     const mnoz = (v) => new THREE.Color(v[0] * niebo.g[0], v[1] * niebo.g[1], v[2] * niebo.g[2]), m = niebo.meta;
     this.niebo = { zenit: mnoz(m.skyZenith), horyzont: mnoz(m.skyHorizon), slonce: this.pogoda === 'słońce' && this.pora !== 'noc' ? m : null };

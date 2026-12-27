@@ -13,6 +13,7 @@ Plik do wznowienia pracy po utracie kontekstu. Potok: docs/POTOK.md, założenia
 - [x] Trzecia tura uwag: TAA, falujące firanki, złota godzina, model żarówki, lodówki (bez magnesów, otwierana, z dźwiękiem) i czerwonego czajnika.
 - [x] Czwarta tura uwag: kuchnia według kadrów (trzon z zamurowanym otworem, piec, szafki wiszące, kredens z linoleum), okrągły stół, ogień z żarem między fajerkami, nagrany dźwięk paleniska i włącznika.
 - [x] Piąta tura uwag: telewizor z gałkami, szczelny kredens, proste belki stropu, chlebak z lampą naftową na lodówce, szerszy zasięg interakcji, burza, odbicie w lustrze.
+- [x] Lokalne odbicia: osobna mapa otoczenia dla kuchni, pokoju i sieni, odblask żarówki.
 - [ ] Dalej: punkt 7 w docs/RAPORT.md (zdjęcia z bliska, nieregularności w izbach).
 
 ## Zasady
@@ -22,6 +23,7 @@ Plik do wznowienia pracy po utracie kontekstu. Potok: docs/POTOK.md, założenia
 - Pełna jakość: `npm run bake` (w tle, ok. 53 min; same sondy: `SONDY=1 narzedzia/warianty.sh`, 5 s na wariant), potem `npm run paczka`. Spacer domyślnie czyta `build/bake/paczka`.
 
 ## Wnioski
+- Jedna mapa odbić z podwórza dawała w izbach zgaszony, szary połysk bez kształtu: emalia, szkło i kineskop potrzebują jasnych okien na ciemnym tle. Mapa musi pochodzić z tej samej izby.
 - `dom.py` przycina wszystko, co wystaje ponad połać. Gdy połać jest za nisko, nie widać dziury, tylko wygięte belki i strop: najpierw sprawdzić zapas `dach_z` nad stropem.
 - Rysowanie do celu z `samples` i osobną kamerą przed główną klatką nie psuje TAA, ale materiał lustra musi mieć alfę poniżej 1, bo odbicie rusza się inaczej niż tafla.
 - Szczyt dźwięku sprawdzać za limiterem (`dzwiek.limiter`): przed nim pojedyncze krople deszczu przekraczają 1, a do głośników to nie dochodzi.

@@ -33,6 +33,9 @@ static void printUsage() {
       "  --probe-spp N      paths per probe (default 256)\n"
       "  --only-probes      rewrite probes.bin of an existing bake, nothing else\n"
       "  --env-pos X,Y,Z    reflection map position (default: centre, 2 m above the floor)\n"
+      "  --room NAME X,Y,Z  extra reflection map seen from inside a room, env-NAME.hdr (repeatable; positions in rooms.json)\n"
+      "  --room-spp N       paths per pixel of those (default 1024)\n"
+      "  --only-rooms       write the rooms' maps of an existing bake, nothing else\n"
       "  --env-spp N        paths per reflection map pixel (default 64)\n"
       "  --threads N        (default: all cores)\n"
       "  --drop NAMES       remove primitives with these materials (comma-separated names)\n"
@@ -119,6 +122,14 @@ int main(int argc, char** argv) {
     else if (a == "--probe-spp") opt.probeSpp = std::atoi(next());
     else if (a == "--only-probes") opt.onlyProbes = true;
     else if (a == "--env-spp") opt.envSpp = std::atoi(next());
+    else if (a == "--room") {
+      BakeOptions::Room r;
+      r.name = next();
+      ok = parseV3(next(), r.pos);
+      opt.rooms.push_back(r);
+    }
+    else if (a == "--room-spp") opt.roomSpp = std::atoi(next());
+    else if (a == "--only-rooms") opt.onlyRooms = true;
     else if (a == "--env-pos") ok = opt.envPosSet = parseV3(next(), opt.envPos);
     else if (a == "--threads") opt.threads = std::atoi(next());
     else if (a == "--drop") dropNames = splitNames(next());
@@ -212,8 +223,23 @@ int main(int argc, char** argv) {
     pf.write(reinterpret_cast<const char*>(grid.data.data()), std::streamsize(grid.data.size() * sizeof(float)));
     return grid;
   };
-  if (opt.onlyProbes) {
-    writeProbes();
+  // Rooms are lit through small windows, so their maps need many paths and a denoiser.
+  const auto writeRooms = [&] {
+    if (opt.rooms.empty()) return;
+    std::ofstream rj(fs::path(outDir) / "rooms.json");
+    rj << "{";
+    for (size_t i = 0; i < opt.rooms.size(); ++i) {
+      const auto& r = opt.rooms[i];
+      std::vector<float> env = bakeEnvironment(scene, light, r.pos, 512, 256, opt.roomSpp, opt.bounces, opt.threads);
+      if (opt.denoise) denoise(env, 512, 256);
+      stbi_write_hdr((fs::path(outDir) / ("env-" + r.name + ".hdr")).string().c_str(), 512, 256, 3, env.data());
+      rj << (i ? ", " : "") << "\"" << r.name << "\": [" << r.pos.x << ", " << r.pos.y << ", " << r.pos.z << "]";
+    }
+    rj << "}\n";
+  };
+  if (opt.onlyProbes || opt.onlyRooms) {
+    if (opt.onlyProbes) writeProbes();
+    if (opt.onlyRooms) writeRooms();
     return 0;
   }
 
@@ -290,6 +316,7 @@ int main(int argc, char** argv) {
                   envPos.y, envPos.z);
     probeJson = pj;
   }
+  writeRooms();
 
   if (!writeGltf(scene, outDir, "scene")) {
     std::fprintf(stderr, "cannot write glTF to %s\n", outDir.c_str());

@@ -167,6 +167,8 @@ void fillBuried(std::vector<float>& rgb, std::vector<float>& dir, std::vector<ui
   for (size_t i : open) valid[i] = 1;  // black, and closed to dilation
 }
 
+}  // namespace
+
 void denoise(std::vector<float>& rgb, int W, int H) {
   oidn::DeviceRef dev = oidn::newDevice(oidn::DeviceType::CPU);
   dev.commit();
@@ -185,6 +187,8 @@ void denoise(std::vector<float>& rgb, int W, int H) {
   }
   std::memcpy(rgb.data(), out.getData(), bytes);
 }
+
+namespace {
 
 // Mean light of every chart, per channel. Charts are packed regardless of place: a ceiling board a few texels wide can
 // touch the sunlit yard, hundreds of times brighter, and the filter then smears the neighbour across the gutter, each

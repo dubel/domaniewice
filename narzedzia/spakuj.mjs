@@ -89,6 +89,7 @@ for (const w of ['', ...WARIANTY]) {
   fs.writeFileSync(path.join(wy, 'lightmap-rgbm.webp'), webp(path.join(we, 'lightmap-rgbm.png'), ['-lossless', '-exact', '-z', '6']));
   fs.writeFileSync(path.join(wy, 'lightmap-dir.webp'), webp(path.join(we, 'lightmap-dir.png'), ['-lossless', '-exact', '-z', '6', ...pol]));
   for (const n of [meta.probes.file, meta.environment.file]) fs.copyFileSync(path.join(we, n), path.join(wy, n));
+  for (const n of fs.readdirSync(we).filter((n) => /^(env-.*\.hdr|rooms\.json)$/.test(n))) fs.copyFileSync(path.join(we, n), path.join(wy, n));
   if (!w) {
     fs.writeFileSync(path.join(wy, 'lightmap-mask.webp'), webp(path.join(we, 'lightmap-mask.png'), ['-lossless', '-z', '6']));
     fs.copyFileSync(path.join(we, 'ruch.json'), path.join(wy, 'ruch.json'));

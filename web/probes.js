@@ -8,6 +8,7 @@
 //    probe (irradiance along +-X, +-Y, +-Z, six 3D textures, trilinear), E(n) = sum n_i^2 E(+-axis_i),
 //    with the same specular occlusion.
 import * as THREE from 'three';
+import { izby, izbyGlsl } from './izby.js';
 
 export async function loadProbeData(dir, info) {
   return new Float32Array(await fetch(`${dir}/${info.file}`).then((r) => r.arrayBuffer()));
@@ -64,11 +65,12 @@ for (const chunk of ['uv_pars_vertex', 'uv_pars_fragment'])
 // (low roughness) reflect the planar mirror image instead of the reflection map.
 // box: { min, max, center } (Vector3 uniforms' values) turns on box projection of the reflection map:
 // the reflected ray is intersected with the room's box and looked up from where the map was captured,
-// so reflections stay put instead of sliding with the viewer.
+// so reflections stay put instead of sliding with the viewer. Inside the house the map and the box are the room's own (web/izby.js).
 // ruch: { probes, obrot, poza } for doors and window wings baked in their rest pose: away from it (poza > 0) the light comes
 // from the probes at the new place. Geometry is in rest-pose world space; obrot (Matrix3) is the turn, poza a { value } 0..1, srodek a { value } with the wing's centre in the world.
 // ruch.wneka: a cavity behind such a wing (the fridge): srodek is a point in front of its opening.
 // mokro: the surface gets wet in the rain (uniform `mokrosc`).
+
 export const droGamma = { value: 0.2 }; // 0 = fizycznie, wyżej = jaśniejsze cienie
 export const droOdbarwienie = { value: 0.6 }; // balans bieli cieni przy pochmurnym niebie; przy słońcu i żarówkach mniej
 export const mokrosc = { value: 0 }; // 0 sucho, 1 deszcz
@@ -88,19 +90,26 @@ export function useBakedIndirect(material, { probes = null, lightMapDir = null, 
     }
     if (box) {
       Object.assign(shader.uniforms, { ogienKolor: ogien.kolor, ogienLo: ogien.lo, ogienHi: ogien.hi, ogienFajerka: ogien.fajerka, envBoxMin: { value: box.min }, envBoxMax: { value: box.max },
-        envCapture: { value: box.center } });
+        envCapture: { value: box.center } }, izby);
       shader.vertexShader = shader.vertexShader
         .replace('void main() {', 'varying vec3 vBoxPos;\nvoid main() {')
         .replace('#include <project_vertex>', '#include <project_vertex>\nvBoxPos = (modelMatrix * vec4(transformed, 1.0)).xyz;');
       shader.fragmentShader = shader.fragmentShader.replace('#include <envmap_physical_pars_fragment>',
-        'uniform vec3 envBoxMin, envBoxMax, envCapture, ogienKolor, ogienLo, ogienHi, ogienFajerka;\nvarying vec3 vBoxPos;\n' +
-        THREE.ShaderChunk.envmap_physical_pars_fragment.replace(
+        'uniform vec3 envBoxMin, envBoxMax, envCapture, ogienKolor, ogienLo, ogienHi, ogienFajerka;\nvarying vec3 vBoxPos;\n' + izbyGlsl +
+        THREE.ShaderChunk.envmap_physical_pars_fragment.replace('vec4 envMapColor = textureLod( envMap, envMapRotation * worldNormal, ENVMAP_MAX_LOD );', /* glsl */ `
+          int nr = ktoraIzba(vBoxPos, normalize(cameraPosition - vBoxPos));
+          vec4 envMapColor = nr < 0 ? textureLod(envMap, envMapRotation * worldNormal, ENVMAP_MAX_LOD) : vec4(izbaOdbicie(nr, worldNormal, 1.0), 1.0);`)
+        .replace('vec4 envMapColor = textureLod( envMap, envMapRotation * reflectVec, roughnessToMip( roughness ) );', /* glsl */ `
+          vec4 envMapColor = nr < 0 ? textureLod(envMap, envMapRotation * reflectVec, roughnessToMip(roughness)) : vec4(izbaOdbicie(nr, reflectVec, roughness), 1.0);`)
+        .replace(
           'reflectVec = transformDirectionByInverseViewMatrix( reflectVec, viewMatrix );', /* glsl */ `
           reflectVec = transformDirectionByInverseViewMatrix( reflectVec, viewMatrix );
+          int nr = ktoraIzba(vBoxPos, normalize(cameraPosition - vBoxPos));
           {
-            vec3 far = max((envBoxMax - vBoxPos) / reflectVec, (envBoxMin - vBoxPos) / reflectVec);
+            vec3 lo = nr < 0 ? envBoxMin : izbaLo[nr], hi = nr < 0 ? envBoxMax : izbaHi[nr], p = nr < 0 ? vBoxPos : clamp(vBoxPos, lo + 0.01, hi - 0.01);
+            vec3 far = max((hi - p) / reflectVec, (lo - p) / reflectVec);
             float t = min(min(far.x, far.y), far.z);
-            reflectVec = normalize(vBoxPos + reflectVec * t - envCapture);
+            reflectVec = normalize(p + reflectVec * t - (nr < 0 ? envCapture : izbaSrodek[nr]));
           }`));
     }
     if (mirror) {
@@ -175,6 +184,15 @@ export function useBakedIndirect(material, { probes = null, lightMapDir = null, 
         #if defined( USE_ENVMAP ) && defined( RE_IndirectSpecular )
           float envIrradiance = luminance(getIBLIrradiance(geometryNormal));
           float specularOcclusion = clamp(luminance(fizyczna) / max(envIrradiance, 1e-4), 0.0, 1.0);
+          ${box ? `{ // odblask żarówki; w cieniu lightmapa jest ciemniejsza, niż dałaby sama żarówka
+            int nr = ktoraIzba(vBoxPos, normalize(cameraPosition - vBoxPos));
+            if ((nr == 0 || nr == 1) && zarowkaMoc[nr].r > 0.0) {
+              vec3 d = zarowkaPoz[nr] - vBoxPos;
+              float d2 = dot(d, d);
+              vec3 l = normalize((viewMatrix * vec4(d, 0.0)).xyz), e = zarowkaMoc[nr] * max(dot(geometryNormal, l), 0.0) / max(d2, 0.02);
+              reflectedLight.directSpecular += e * smoothstep(0.4, 0.9, luminance(fizyczna) / max(luminance(e), 1e-6)) * BRDF_GGX(l, geometryViewDir, geometryNormal, material);
+            }
+          }` : ''}
         #endif
         #if defined( USE_ENVMAP ) && defined( RE_IndirectSpecular )`)
       .replace(SPECULAR_IBL, mirror ? /* glsl */ `

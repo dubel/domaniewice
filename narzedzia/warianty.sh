@@ -14,4 +14,4 @@ for w; do echo "== $w"; case $w in
   zlota)   slonce zlota 3.4 154.1 6.8 0.17,0.25,0.46 0.80,0.56,0.36 0.10,0.07,0.05 1.0,0.46,0.15 ;;
   kuchnia) lampa kuchnia 2.3,1.93,-1.45 ;;
   pokoj)   lampa pokoj 2.75,1.92,-3.95 ;;
-esac; done 2>&1 | grep -E "^==|rror|trace [0-9.]+ s|probes|czas"
+esac; done 2>&1 | grep -E "^==|rror|trace [0-9.]+ s|probes|environment|czas"

@@ -116,6 +116,10 @@ struct BakeOptions {
   int probeSpp = 256;
   bool onlyProbes = false;    // rewrite probes.bin of an existing bake and stop
   int envSpp = 64;
+  struct Room { std::string name; V3 pos; };
+  std::vector<Room> rooms;    // extra reflection maps, one per room
+  int roomSpp = 1024;
+  bool onlyRooms = false;     // write the rooms' maps of an existing bake and stop
   bool envPosSet = false;
   int vertexSpp = 128;
   bool probeBoxSet = false;
@@ -142,6 +146,9 @@ struct BakeResult {
 };
 // Leaves its first pass in light.gather, so the vertex and probe bakes that follow use it too.
 BakeResult bakeLightmap(const Scene& scene, Lighting& light, const BakeOptions& opt);
+
+// Open Image Denoise on a linear HDR image, in place.
+void denoise(std::vector<float>& rgb, int W, int H);
 
 // probes.cpp
 struct ProbeGrid {

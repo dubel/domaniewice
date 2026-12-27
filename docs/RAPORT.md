@@ -59,16 +59,20 @@ Radeon 860M, 1600×900, profil zasilania „balanced”, mediana:
 | --- | --- |
 | Podjazd (start), pochmurno, obraz surowy | 9,0 |
 | Podjazd (start), pochmurno, obraz filmowy (domyślny) | 9,0 |
-| Podjazd, deszcz / burza | 9,7 / 9,8 |
+| Podjazd, deszcz / burza | 9,8 / 9,7 |
 | Podjazd, złota godzina | 9,5 |
-| Tył domu, złota godzina | 8,4 |
-| Kuchnia | 8,3 |
-| Kuchnia z ogniem w piecu, dzień / noc | 8,3 / 8,3 |
-| Otwarte palenisko z bliska | 7,6 |
-| Kuchnia, słoneczny wieczór z kurzem w smugach | 7,8 |
-| Pokój | 8,8 |
-| Lustro w pokoju z 1 m / z 2,6 m (bez odbicia z 1 m: 7,7) | 9,1 / 8,4 |
-| Sień | 8,5 |
+| Tył domu, złota godzina | 8,9 |
+| Kuchnia | 8,6 |
+| Kuchnia z ogniem w piecu, dzień / noc * | 8,3 / 8,3 |
+| Otwarte palenisko z bliska * | 7,6 |
+| Kuchnia, słoneczny wieczór z kurzem w smugach | 8,3 |
+| Pokój | 9,5 |
+| Lustro w pokoju z 1 m / z 2,6 m (bez odbicia z 1 m *: 7,7) | 9,3 / 9,1 |
+| Sień | 9,1 |
+
+\* Zmierzone przed dodaniem lokalnych odbić, które kosztują we wnętrzach 0,3–0,7 ms.
+
+Przy obciążonym laptopie zdarzały się chwilowe skoki do 14–18 ms, także w widoku startowym. Po odczekaniu wracały wartości z tabeli.
 
 Poprzednia wersja miała 11,5–12,6 ms. Różnicę daje TAA z MSAA 2× zamiast samego MSAA 4×.
 
@@ -86,9 +90,12 @@ Położenie słońca jest policzone dla Domaniewic i 4.05.2013. Front patrzy na 
 
 **Burza** (pogoda w menu, klawisz P): ulewa, silniejszy wiatr, ciemniejsze chmury i co kilkanaście sekund piorun na horyzoncie albo sam błysk za chmurami. Grzmot przychodzi z opóźnieniem 3 s na kilometr, a z daleka zostaje z niego pomruk.
 
+**Połysk** w kuchni, pokoju i sieni pochodzi z map zdjętych w tych izbach. Kineskop, szkło, emalia czajnika, szyby kredensu i politura szafy odbijają teraz okna swojej izby, a wieczorem żarówkę. Wcześniej wszystko odbijało podwórze.
+
 **Lustro w pokoju** pokazuje prawdziwe odbicie izby, bez postaci. Kosztuje tylko wtedy, gdy jest w kadrze.
 
 **Prowizoryczne:**
+- Odbicia izb są przybliżone: mapa jest z jednego punktu, więc rzeczy stojące blisko połyskliwej powierzchni odbijają się przesunięte. Ognia z pieca w odbiciach nie ma.
 - Błysk pioruna rozjaśnia cały obraz równomiernie, bez cieni; w izbie z zapaloną żarówką jest słaby.
 - Blask ognia nie rzuca cieni i kończy się na ścianach kuchni, także przy otwartych drzwiach.
 - Nagrania pieca węglowego na jasnej licencji nie znalazłem: dźwięk to ciąg kotła na drewno zmieszany z trzaskami kominka.
