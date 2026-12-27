@@ -28,7 +28,7 @@ await page.waitForFunction('!!window.__view.dzwiek.probki', { timeout: 15000 });
 // Chód w miejscach o znanym podłożu: [x, z, oczekiwane podłoże]
 const kroki = await page.evaluate(() => {
   const { walker: w, camera, dzwiek: d, setCamera } = window.__view, wy = [];
-  for (const [x, z, pod] of [[5.0, 2.0, 'beton'], [2.0, 6.5, 'trawa'], [5.9, -1.5, 'klepisko'], [3.0, -1.5, 'drewno'], [2.2, -5.0, 'drewno']]) {
+  for (const [x, z, pod] of [[5.0, 2.0, 'beton'], [2.0, 6.5, 'trawa'], [5.9, -1.5, 'klepisko'], [3.0, -1.5, 'drewno'], [1.5, -4.9, 'drewno']]) {
     setCamera([x, 1.7, z], [x, 1.7, z - 1]);
     w.place();
     let dol = 9, gora = -9, bok = 0;
