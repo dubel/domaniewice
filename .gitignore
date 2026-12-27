@@ -7,3 +7,4 @@ docs/postep/
 node_modules/
 .venv/
 __pycache__/
+INSTRUKCJA.md

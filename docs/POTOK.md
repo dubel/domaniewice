@@ -104,3 +104,7 @@ Parametry URL są opisane na początku `web/main.js`. Klawisze: WASD lub strzał
 | `node narzedzia/akcje_test.mjs` | drzwi, okna, włączniki i palenisko klawiaturą, kolizja zamkniętych drzwi |
 | `node narzedzia/stany.mjs <katalog> "<query>" narzedzia/stany.json` | zrzuty wielu pór, pogód i lamp w jednej sesji |
 | `sh narzedzia/koniec.sh` | paczka i wszystkie kontrole finału |
+
+## Publikacja
+
+`narzedzia/strona.sh` składa w `build/strona` samą stronę (kod web, paczka, dźwięki, biblioteki), a `narzedzia/strona.sh wyslij` publikuje ją na gałęzi `gh-pages`, z której GitHub Pages podaje https://dubel.dev/domaniewice/. Pierwsze wczytanie to ok. 180 MB, reszta wariantów światła dociąga się przy zmianie pory lub lampy.

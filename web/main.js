@@ -303,6 +303,8 @@ if (ogien) {
   b.dataset.pole = 'ogien';
   b.onclick = () => przelaczSkrzydlo(ogien.skrzydlo);
 }
+menu.appendChild(document.createElement('div')).append(Object.assign(document.createElement('a'), {
+  textContent: 'autorzy modeli, dźwięków i licencje', href: 'https://github.com/dubel/domaniewice/blob/master/docs/CREDITS.md', target: '_blank', rel: 'noopener' }));
 let panel = params.get('hud') === '1'; // panel techniczny (klawisz H)
 const perf = document.createElement('div');
 perf.style.cssText = 'position:fixed;right:12px;top:10px;color:#eee;font:13px system-ui;background:rgba(0,0,0,.55);padding:6px 9px;border-radius:6px';

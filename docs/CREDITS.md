@@ -69,4 +69,4 @@ Wszystkie nagrania: Joseph Sardin (grzmoty 3179, 3180 i 3182 razem z Axeline T.)
 
 Wiatr jest syntezowany w `web/dzwiek.js`.
 
-Wzory tapet, kilimu, obrazów, chodnika oraz ortofoto elewacji pochodzą z prywatnych nagrań rodziny. Nie są przeznaczone do publikacji; leżą wyłącznie w `build/` poza repozytorium.
+Wzory tapet, kilimu, obrazów, chodnika oraz ortofoto elewacji pochodzą z prywatnych nagrań rodziny. Są publikowane wyłącznie jako część spaceru na https://dubel.dev/domaniewice/ i nie są objęte żadną licencją do dalszego użytku. W kodzie (gałąź `master`) ich nie ma.
