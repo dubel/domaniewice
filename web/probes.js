@@ -128,7 +128,7 @@ export function useBakedIndirect(material, { probes = null, lightMapDir = null, 
         ${groups.map((g, i) => `{ vec4 lamp = texture2D(lampMap${i}, vLightMapUv);
           lightMapIrradiance += lamp.rgb * lamp.a * ${g.range.toFixed(1)} * lampGain${i} * lightMapIntensity; }`).join('\n')}`)
       .replace('#if defined( USE_ENVMAP ) && defined( RE_IndirectSpecular )', /* glsl */ `
-        vec3 bakedIrradiance = vec3(0.0);
+        vec3 bakedIrradiance = vec3(0.0), fizyczna; // fizyczna: przed rozjaśnieniem cieni, do okluzji połysku
         #ifdef USE_LIGHTMAP
           bakedIrradiance = lightMapIrradiance;
         #endif
@@ -138,6 +138,7 @@ export function useBakedIndirect(material, { probes = null, lightMapDir = null, 
           // Jak kamera z nagrań: rozjaśnione cienie (DRO) i balans bieli. Działa na irradiancji, więc
           // wzór i kolor materiału zostaje nietknięty, a wnętrza tracą zielony odcień trawy zza okien.
           float eL = max(luminance(bakedIrradiance), 1e-4);
+          fizyczna = bakedIrradiance;
           float ciemno = 1.0 - smoothstep(0.15, 1.6, eL);
           vec3 dro = mix(bakedIrradiance, vec3(eL), 0.6 * ciemno) * pow(max(1.4 / eL, 1.0), droGamma);
           irradiance += dro - bakedIrradiance;
@@ -145,7 +146,7 @@ export function useBakedIndirect(material, { probes = null, lightMapDir = null, 
         }
         #if defined( USE_ENVMAP ) && defined( RE_IndirectSpecular )
           float envIrradiance = luminance(getIBLIrradiance(geometryNormal));
-          float specularOcclusion = clamp(luminance(bakedIrradiance) / max(envIrradiance, 1e-4), 0.0, 1.0);
+          float specularOcclusion = clamp(luminance(fizyczna) / max(envIrradiance, 1e-4), 0.0, 1.0);
         #endif
         #if defined( USE_ENVMAP ) && defined( RE_IndirectSpecular )`)
       .replace(SPECULAR_IBL, mirror ? /* glsl */ `

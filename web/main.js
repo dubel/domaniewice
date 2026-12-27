@@ -7,7 +7,7 @@
 //   bake=<katalog względem web/>   wynik bake'u (domyślnie ../build/bake/dom)
 //   cam=x,y,z,tx,ty,tz              kamera w osiach three (+X wschód, +Y góra, -Z północ); bez tego start na podjeździe
 //   fov=<stopnie>                   pionowy kąt widzenia (domyślnie 65)
-//   hud=0                           bez napisów
+//   hud=0|1                         bez napisów | z panelem technicznym (klawisz H)
 //   ev=<przysłony>                  korekta auto-ekspozycji
 //   adapt=0..1                      jak mocno ekspozycja nadąża za jasnością kadru (1 = w pełni;
 //                                   domyślnie 1.08: percentyle jasności jak w kadrach, narzedzia/tony.py)
@@ -16,7 +16,7 @@
 //   dro=0..0.5                      rozjaśnienie cieni jak w kamerze (domyślnie 0.2)
 //   detal=0                         bez mikrodetalu na ortofoto (web/materialy.js)
 //   dir=0                           lightmapa bez kierunku; hdr: lightmapa z .hdr zamiast RGBM
-// Sterowanie: klik = chodzenie (pointer lock), WASD / strzałki, Shift bieg, Esc koniec; [ ] ekspozycja.
+// Sterowanie: klik = chodzenie (pointer lock), WASD / strzałki, Shift bieg, Esc koniec; M dźwięk, H panel, [ ] ekspozycja.
 // window.__view: kamera, walker, pipeline, setCamera(pos, target, fovDeg), resetExposure() (zrzuty, testy).
 // window.__ready = true po wczytaniu i kilku klatkach.
 import * as THREE from 'three';
@@ -26,6 +26,7 @@ import { FullScreenQuad } from 'three/addons/postprocessing/Pass.js';
 import { HdrPipeline } from './post.js';
 import { Walker } from './walk.js';
 import { GpuTimer } from './gputimer.js';
+import { Dzwiek } from './dzwiek.js';
 import { wczytajDetale } from './materialy.js';
 import { directionalAmount, droGamma, loadProbeGrid, probeIntensity, useBakedIndirect } from './probes.js';
 
@@ -181,10 +182,16 @@ const walker = new Walker(camera, renderer.domElement, colliders, { eye: 1.65, s
 renderer.domElement.addEventListener('click', () => {
   if (!walker.active) walker.controls.lock();
 });
-walker.controls.addEventListener('lock', applyMode);
+// Pod dachem: dom i przybudówka (osie three: północ = −Z)
+const dzwiek = new Dzwiek((p) => p.z < 0 && p.z > -7.45 && p.x > 0 && p.x < (p.z > -2.75 ? 7.3 : 4.6));
+walker.controls.addEventListener('lock', () => { dzwiek.start(); applyMode(); });
 walker.controls.addEventListener('unlock', applyMode);
 
 const hud = document.getElementById('hud');
+let panel = params.get('hud') === '1'; // panel techniczny (klawisz H)
+const perf = document.createElement('div');
+perf.style.cssText = 'position:fixed;right:12px;top:10px;color:#eee;font:13px system-ui;background:rgba(0,0,0,.55);padding:6px 9px;border-radius:6px';
+document.body.appendChild(perf);
 function applyMode() {
   probeIntensity.value = 1;
   root.traverse((o) => {
@@ -194,11 +201,12 @@ function applyMode() {
     if (!m) return;
     o.material = mode === 'irradiance' ? m.white : mode === 'mask' ? maskMaterial : m.lit;
   });
-  hud.textContent =
-    `${MODE_LABEL[mode]}\n` +
+  const opis = walker.active ? 'WASD chodzenie · Shift bieg · M dźwięk · H panel · Esc koniec' : 'kliknij, aby wejść (WASD, mysz, Shift bieg, M dźwięk, H panel)';
+  hud.textContent = !panel ? opis : `${MODE_LABEL[mode]}\n` +
     `bake: ${meta.width}×${meta.height}, ${meta.spp} spp, ${meta.bounces} odbić, ${meta.seconds} s\n` +
-    `auto-ekspozycja ${pipeline.ev >= 0 ? '+' : ''}${pipeline.ev} EV · 1 pełny · 2 irradiancja · 3 maska · [ ] EV · Q skala\n` +
-    (walker.active ? 'WASD chodzenie · Shift bieg · Esc koniec' : 'klik: chodzenie (WASD, Shift bieg)');
+    `ekspozycja ${pipeline.ev >= 0 ? '+' : ''}${pipeline.ev.toFixed(2)} EV · 1 pełny · 2 irradiancja · 3 maska · [ ] EV · Q skala\n${opis}`;
+  perf.style.display = panel ? '' : 'none';
+  hud.style.display = params.get('hud') === '0' || (walker.active && !panel) ? 'none' : '';
 }
 
 addEventListener('keydown', (e) => {
@@ -212,7 +220,9 @@ addEventListener('keydown', (e) => {
     renderer.setSize(innerWidth, innerHeight);
     resizePipeline();
   }
-  if (i >= 0 || '[]'.includes(e.key)) applyMode();
+  if (e.key === 'm') dzwiek.ustaw(!dzwiek.wlaczony);
+  if (e.key === 'h') panel = !panel;
+  if (i >= 0 || '[]h'.includes(e.key)) applyMode();
 });
 
 function setCamera(pos, target, fovDeg, up = [0, 1, 0]) {
@@ -238,12 +248,8 @@ addEventListener('resize', () => {
 
 const timer = new THREE.Timer();
 const gpuTimer = new GpuTimer(renderer.getContext());
-const perf = document.createElement('div');
-perf.style.cssText = 'position:fixed;right:12px;top:10px;color:#eee;font:13px system-ui;background:rgba(0,0,0,.55);padding:6px 9px;border-radius:6px';
-document.body.appendChild(perf);
-if (params.get('hud') === '0') perf.style.display = hud.style.display = 'none';
 window.__view = {
-  THREE, renderer, scene, camera, walker, pipeline, colliders, gpuTimer, meta, setCamera,
+  THREE, renderer, scene, camera, walker, pipeline, colliders, gpuTimer, meta, dzwiek, setCamera,
   resetExposure: () => { pipeline.reset = true; },
   zrzut: () => renderer.domElement.toDataURL('image/jpeg', 0.93),
 };
@@ -252,6 +258,7 @@ renderer.setAnimationLoop(() => {
   timer.update();
   const dt = Math.min(timer.getDelta(), 0.1);
   if (walker.active) walker.update(dt);
+  dzwiek.update(camera.position);
   renderer.info.reset();
   gpuTimer.begin();
   if (mode === 'mask') renderer.render(scene, camera);

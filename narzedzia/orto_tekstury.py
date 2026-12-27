@@ -40,7 +40,7 @@ def tyl():
 def dach():
     im = cv2.imread(O + 'dach_tyl.png')[..., :3]; H, W = im.shape[:2]; m = np.zeros((H, W), bool); m[:52, 980:2000] = True; m[:150, 700:925] = True; m[:60, 1900:] = im[:60, 1900:].mean(2) > 150
     out = im.copy(); s1 = np.roll(im, 330, 1); s2 = np.roll(im, -60, 0); out[:150, 700:925] = s1[:150, 700:925]; q = m.copy(); q[:, 700:925] = False; out[q] = s2[q]
-    a = cv2.GaussianBlur(m.astype(np.float32), (0, 0), 4)[..., None]; im = (out * np.clip(a * 1.5, 0, 1) + im * (1 - np.clip(a * 1.5, 0, 1))).astype(np.uint8); L = lin(im / 255.); zapisz('orto_dach_tyl', L * .62)
+    a = cv2.GaussianBlur(m.astype(np.float32), (0, 0), 4)[..., None]; im = (out * np.clip(a * 1.5, 0, 1) + im * (1 - np.clip(a * 1.5, 0, 1))).astype(np.uint8); L = lin(im / 255.); zapisz('orto_dach_tyl', L * .48)
     lustro = lambda c: np.vstack([np.hstack([c, c[:, ::-1]]), np.hstack([c, c[:, ::-1]])[::-1]])
     def kafel(n, c, k, kol=None):
         L = lin(c / 255.); lo = cv2.GaussianBlur(L.astype(np.float32), (0, 0), 60); L = L / lo * lo.mean((0, 1)) * k

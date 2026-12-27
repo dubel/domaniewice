@@ -77,8 +77,8 @@ def buduj(Z):
     for _ in range(60): v.pelz(F, g.uniform(7.0, 7.7), g.uniform(.85, 1), g.normal(0, .5), g.normal(0, .1), .8, .0025)
     # dach tylny: garby pędów wzdłuż pasa z ortofoto
     R = lambda a, b: B.dach_tyl(a, b)
-    for _ in range(620):
-        a = g.uniform(-.1, 7.75); b = np.interp(a, [-.1, 1, 2, 2.9, 3.5, 4.6, 5.2, 5.7, 6.2, 7, 7.7], [.80, .68, .58, .55, .62, .66, .58, .36, .20, .10, .06]) + g.normal(0, .07 if a > 4.8 else .16); v.pelz(R, a, np.clip(b, .01, 1), g.normal(.7, .5), g.normal(-.02, .16), g.uniform(.3, 1.0), g.uniform(.0018, .0042), n=10, w=.03)
+    for _ in range(1700):
+        a = g.uniform(-.1, 7.75); b = np.interp(a, [-.1, 1, 2, 2.9, 3.5, 4.6, 5.2, 5.7, 6.2, 7, 7.7], [.80, .68, .58, .55, .62, .66, .58, .36, .20, .10, .06]) + g.normal(0, .07 if a > 4.8 else .16); v.pelz(R, a, np.clip(b, .01, 1), g.normal(.7, .5), g.normal(-.02, .16), g.uniform(.25, .9), g.uniform(.0018, .0044), n=10, w=.015 + .09 * g.random() ** 2)
     T = lambda a, b: B.dach_przyb(a, b)
-    for _ in range(420): v.pelz(T, g.uniform(-.1, 3.9), g.uniform(.05, .85), g.normal(.6, .6), g.normal(0, .3), g.uniform(.3, .9), g.uniform(.0018, .004), n=9, w=.03, gran=(-.16, 3.95))
+    for _ in range(900): v.pelz(T, g.uniform(-.1, 3.9), g.uniform(.05, .85), g.normal(.6, .6), g.normal(0, .3), g.uniform(.3, .9), g.uniform(.0018, .004), n=9, w=.015 + .06 * g.random() ** 2, gran=(-.16, 3.95))
     v.rurki(Z); print('  pędów', len(v.p))

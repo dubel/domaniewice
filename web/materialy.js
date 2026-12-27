@@ -11,12 +11,26 @@ const PLANES = {
 };
 // materiał → [kafel, płaszczyzna, rozmiar u m, rozmiar v m, siła jasności, siła normalnej]
 const DETAL = {
-  orto_front: ['drewno', 'zachod', 1.1, 0.28, 0.95, 0.7],
-  orto_szczyt: ['drewno', 'poludnie', 1.1, 0.28, 0.95, 0.7],
+  orto_front: ['drewno', 'zachod', 1.1, 0.28, 0.6, 0.5],
+  orto_szczyt: ['drewno', 'poludnie', 1.1, 0.28, 0.6, 0.5],
   orto_tyl: ['drewno', 'zachod', 1.1, 0.28, 0.8, 0.6],
   orto_dach_tyl: ['ziemia', 'poziom', 0.9, 0.9, 0.8, 0.6],
   grunt: ['ziemia', 'poziom', 1.1, 1.1, 0.45, 0.35],
 };
+
+// Ortofoto rzutowane na ścianki bocznych głębokości (ościeża okien, czoła belek) dałoby smugi. Tam, gdzie ścianka
+// stoi bokiem do płaszczyzny rzutu, współrzędna głębokości przesuwa odczyt po zdjęciu, więc widać drewno, nie smugi.
+const ROZMIAR = { orto_front: [8.3, 2.9], orto_szczyt: [8.15, 4.8] }; // szerokość i wysokość ortofoto w metrach
+const BOKI = (p, [w, h]) => /* glsl */ `
+          #ifdef USE_MAP
+          {
+            vec3 nD = abs(normalize(cross(dFdx(vDet), dFdy(vDet))));
+            vec3 os = cross(${p.u}, ${p.v});
+            float bok = 1.0 - step(0.5, dot(nD, abs(os))), pozioma = step(0.5, dot(nD, abs(${p.v}))), gl = dot(vDet, os);
+            vec2 kier = bok * vec2((1.0 - pozioma) / ${w.toFixed(2)}, pozioma / ${h.toFixed(2)});
+            diffuseColor *= textureGrad(map, vMapUv + kier * gl, dFdx(vMapUv) + kier * dFdx(gl), dFdy(vMapUv) + kier * dFdy(gl));
+          }
+          #endif`;
 
 export async function wczytajDetale(renderer, base = '../build/tekstury') {
   const loader = new THREE.TextureLoader();
@@ -30,6 +44,7 @@ export async function wczytajDetale(renderer, base = '../build/tekstury') {
   return (material) => {
     const d = DETAL[material.name];
     if (!d) return;
+    const boki = ROZMIAR[material.name];
     const [name, plane, su, sv, lum, nor] = d, p = PLANES[plane], before = material.onBeforeCompile, key = material.customProgramCacheKey();
     material.onBeforeCompile = (shader, r) => {
       before.call(material, shader, r);
@@ -38,7 +53,7 @@ export async function wczytajDetale(renderer, base = '../build/tekstury') {
         .replace('#include <project_vertex>', '#include <project_vertex>\nvDet = (modelMatrix * vec4(transformed, 1.0)).xyz;');
       shader.fragmentShader = shader.fragmentShader
         .replace('void main() {', 'uniform sampler2D detal;\nvarying vec3 vDet;\nvoid main() {')
-        .replace('#include <map_fragment>', /* glsl */ `#include <map_fragment>
+        .replace('#include <map_fragment>', /* glsl */ `${boki ? BOKI(p, boki) : '#include <map_fragment>'}
           vec3 det = texture2D(detal, ${p.uv} / vec2(${su.toFixed(3)}, ${sv.toFixed(3)})).rgb * 2.0 - 1.0;
           diffuseColor.rgb *= max(0.15, 1.0 + det.r * ${lum.toFixed(2)});`)
         .replace('#include <normal_fragment_maps>', /* glsl */ `#include <normal_fragment_maps>

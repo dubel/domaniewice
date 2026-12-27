@@ -93,7 +93,7 @@ def zdjeciowe():
         'przyb': ('moss_wood', L(90, 108, 58), 0.15, 1.0, 1.0, 0.1, 1024),
         'deski_obora': ('weathered_planks', L(150, 146, 136), 0.85, 0.8, 1.0, 0.05, 1024),
         'sien': ('blue_painted_planks', L(122, 146, 134), 0.85, 0.9, 1.0, 0.0, 1024),
-        'sien_ciemne': ('blue_painted_planks', L(72, 94, 86), 0.85, 0.9, 1.0, 0.0, 1024),
+        'sien_ciemne': ('blue_painted_planks', L(56, 90, 80), 0.7, 1.0, 1.0, 0.0, 1024),
         'cegla': ('brick_4', L(112, 52, 42), 0.25, 1.05, 1.0, 0.0, 1024),
         'kamien': ('stone_wall', L(140, 136, 128), 0.6, 1.1, 1.0, 0.0, 1024),
         'trawa': ('sparse_grass', L(70, 125, 40), 0.0, 1.0, 1.0, 0.0, 1024),
@@ -210,10 +210,9 @@ def firanka():
     rhomb = (np.abs(np.abs(u) + np.abs(v) - 0.33) < 0.03).astype(np.float32)
     flower = ((u * u + v * v) < 0.012).astype(np.float32) * 0.9
     petals = (np.abs(np.sqrt(u * u + v * v) - 0.17) < 0.04).astype(np.float32) * (np.cos(np.arctan2(v, u) * 6) > 0.2)
-    dense = np.clip(.72 + .3 * mesh + .22 * rhomb + .22 * flower + .2 * petals, 0, 1)
-    dense = cv2.GaussianBlur(dense, (0, 0), 0.7)
-    col = np.ones((S, S, 3), np.float32) * np.array(s2l(np.array([228, 226, 214]) / 255), np.float32)
-    save('firanka', col, None, None, alpha=dense * 0.95); print('firanka')
+    wzor = np.clip(rhomb + flower + petals * 0.9, 0, 1); dense = cv2.GaussianBlur(np.clip(.34 + mesh + wzor, 0, 1), (0, 0), 0.7)   # prześwity siatki poniżej progu alfa 0,5
+    l = lambda *k: np.array(s2l(np.array(k) / 255), np.float32); w = cv2.GaussianBlur(wzor, (0, 0), 1.5)[..., None]; col = l(186, 179, 160) * (1 - w) + l(220, 215, 200) * w
+    save('firanka', col, None, None, alpha=dense); print('firanka')
 
 
 def chodnik():
@@ -258,11 +257,11 @@ def pojedyncze():
     L = lambda *s: s2l(np.array(s) / 255)
     zad = {  # nazwa: (źródło, wycinek r0,r1,c0,c1 @2048, kolor, desat, kontrast)
         'turkus': ('blue_painted_planks', (250, 560, 0, 2048), L(76, 104, 102), .75, 1.25), 'drabina': ('weathered_brown_planks', (250, 380, 0, 2048), L(112, 101, 90), .8, .7),
-        'wapno': ('weathered_brown_planks', (250, 560, 0, 2048), L(176, 172, 160), .9, .9), 'cegla_pojed': ('brick_4', None, L(92, 52, 45), .3, 1.2), 'pnacza': ('weathered_brown_planks', (720, 850, 0, 2048), L(98, 91, 95), .85, 1.3), 'drewno_jasne': ('weathered_planks', None, L(150, 118, 84), .4, .7)}
+        'wapno': ('weathered_brown_planks', (250, 560, 0, 2048), L(176, 172, 160), .9, .9), 'cegla_pojed': ('brick_4', None, L(96, 60, 50), .45, 1.2), 'cegla_komin': ('brick_4', None, L(64, 48, 45), .55, 1.3), 'pnacza': ('weathered_brown_planks', (720, 850, 0, 2048), L(98, 91, 95), .85, 1.3), 'drewno_jasne': ('weathered_planks', None, L(150, 118, 84), .4, .7)}
     for n, (src, w, kol, ds, ct) in zad.items():
         if NAMES and n not in NAMES: continue
         c = s2l(load(src, 'kolor', 2048)[..., ::-1].astype(np.float32) / 255); r = load(src, 'szorstkosc', 2048).astype(np.float32) / 255; r = r[..., 0] if r.ndim == 3 else r
-        if n == 'cegla_pojed': c = c[1500:1580, 250:450]; r = r[1500:1580, 250:450]; c = cv2.resize(c, (1024, 512), interpolation=cv2.INTER_CUBIC); r = cv2.resize(r, (1024, 512)); c = c * (.7 + .6 * fbm(512, 1024, 6, 8, 5))[..., None]
+        if n.startswith('cegla'): c = c[1500:1580, 250:450]; r = r[1500:1580, 250:450]; c = cv2.resize(c, (1024, 512), interpolation=cv2.INTER_CUBIC); r = cv2.resize(r, (1024, 512)); c = c * (.7 + .6 * fbm(512, 1024, 6, 8, 5))[..., None]
         elif n == 'drewno_jasne': c = c[:, 140:320].transpose(1, 0, 2); r = r[:, 140:320].T
         else: c = c[w[0]:w[1], w[2]:w[3]]; r = r[w[0]:w[1], w[2]:w[3]]
         c = np.vstack([c, c[::-1]]); r = np.vstack([r, r[::-1]]); m = c.mean((0, 1)); d = c / m; lum = d.mean(2, keepdims=True); d = d * (1 - ds) + lum * ds; d = np.maximum(d, 1e-3) ** ct; d /= d.mean((0, 1))

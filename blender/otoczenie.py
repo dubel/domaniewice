@@ -13,8 +13,8 @@ from lib import ROOT, nrm, rot, szum2
 MATERIALY = {
     'grunt': ('grunt', 1, None, .95, 0, ''), 'pole': ('pole', 9.0, None, .95, 0, ''), 'kora': ('kora', 1.3, None, .95, 0, ''), 'galezie': (None, 1, (.050, .043, .037), .9, 0, ''),
     'liscie': ('lisc', 1, None, .7, 0, 'alfa'), 'zdzbla': ('zdzblo', 1, None, .75, 0, 'dwie'), 'kielki': ('kielek', 1, None, .7, 0, 'alfa'), 'siatka': ('siatka', 1, None, .6, 0, 'alfa'), 'slup_beton': ('beton', 1.1, None, .95, 0, ''), 'gruz_beton': ('gruz_beton', .9, None, .95, 0, ''), 'slupek': ('slupek', .9, None, .95, 0, ''),
-    'tynk': (None, 1, (.36, .33, .29), .95, 0, ''), 'tynk_bialy': (None, 1, (.56, .56, .54), .95, 0, ''), 'pustak': ('pustak', 1, None, .95, 0, ''), 'dach_ciemny': (None, 1, (.05, .05, .055), .9, 0, ''),
-    'braz': (None, 1, (.065, .032, .028), .7, 0, ''), 'okno_ciemne': (None, 1, (.03, .035, .04), .15, 0, ''), 'blacha': (None, 1, (.42, .43, .43), .5, .6, ''), 'plastik': (None, 1, (.62, .62, .60), .4, 0, ''), 'las': ('las', 1, None, 1, 0, 'alfa'),
+    'beczka': (None, 1, (.20, .24, .27), .5, 0, ''), 'tynk': (None, 1, (.30, .25, .20), .95, 0, ''), 'tynk_bialy': (None, 1, (.56, .56, .54), .95, 0, ''), 'pustak': ('pustak', 1, None, .95, 0, ''), 'dach_ciemny': (None, 1, (.05, .05, .055), .9, 0, ''),
+    'braz': (None, 1, (.050, .030, .028), .7, 0, ''), 'okno_ciemne': (None, 1, (.03, .035, .04), .15, 0, ''), 'blacha': (None, 1, (.42, .43, .43), .5, .6, ''), 'plastik': (None, 1, (.62, .62, .60), .4, 0, ''), 'las': ('las', 1, None, 1, 0, 'alfa'),
 }
 
 
@@ -23,13 +23,13 @@ def grunt(Z):
     P = np.stack([x, y, z], -1); uv = np.stack([(x - X0) / (X1 - X0), (y - Y0) / (Y1 - Y0)], -1); i = np.arange(nx * ny).reshape(ny, nx); F = np.stack([i[1:, :-1], i[1:, 1:], i[:-1, 1:], i[:-1, :-1]], -1); c = (P[:-1, :-1] + P[1:, 1:]) / 2
     k = ~((c[..., 0] > .6) & (c[..., 0] < 6.9) & (c[..., 1] > .6) & (c[..., 1] < 6.9)); N = nrm(np.cross(np.gradient(P, axis=1), np.gradient(P, axis=0))); N[N[..., 2] < 0] *= -1; Z._put('grunt', P, N, uv, F[k])
     # podkład pod stykiem działki z polem: siatki mają różne podziały i bez niego widać szczelinę
-    for x0, x1, y0, y1 in ((X0 - 1, X0 + 1, Y0 - 1, Y1 + 1), (X1 - 1, X1 + 1, Y0 - 1, Y1 + 1), (X0, X1, Y0 - 1, Y0 + 1), (X0, X1, Y1 - 1, Y1 + 1)):
+    for x0, x1, y0, y1 in ((X0 - 1, X0 + 1, Y0 - 1, Y1 + 1), (X1 - 1, X1 + 4, Y0 - 1, Y1 + 1), (X0, X1, Y0 - 1, Y0 + 1), (X0, X1, Y1 - 1, Y1 + 1)):
         a, b = np.meshgrid(np.linspace(x0, x1, 40), np.linspace(y0, y1, 40)); Z.siatka('ziemia', np.stack([a, b, B.grunt(np.clip(a, X0, X1), np.clip(b, Y0, Y1)) - .09], -1), na=(0, 0, 1))
     # pole dookoła (łagodnie rosnące ku północy)
     zf = lambda x, y: B.grunt(np.clip(x, X0, X1), np.clip(y, Y0, Y1)) + np.clip(y - 14, 0, 200) * .012 + .3 * szum2(x * .02, y * .02, 7, 1, 3) * np.clip((np.hypot(x, y) - 20) / 40, 0, 1)
     ex = np.r_[-260, -160, -100, -65, -42, -28, -20, X0]; g = lambda a, b, n: np.linspace(a, b, n); xs = np.r_[ex, g(X0, X1, 12)[1:-1], X1, 26, 36, 52, 80, 130, 200, 260]; ys = np.r_[-220, -130, -80, -50, -34, -22, Y0, g(Y0, Y1, 9)[1:-1], Y1, 20, 30, 46, 70, 110, 170, 260]
     x, y = np.meshgrid(xs, ys[::-1]); P = np.stack([x, y, zf(x, y)], -1); i = np.arange(x.size).reshape(x.shape); F = np.stack([i[1:, :-1], i[1:, 1:], i[:-1, 1:], i[:-1, :-1]], -1); cx, cy = (x[:-1, :-1] + x[:-1, 1:]) / 2, (y[:-1, :-1] + y[1:, :-1]) / 2
-    N = np.zeros_like(P); N[..., 2] = 1; poza = ~((cx > X0) & (cx < X1) & (cy > Y0) & (cy < Y1)); podw = (cx > X1) & (cx < 40) & (cy > Y0) & (cy < 9.5)   # podwórze na wschód od działki: goła ziemia, nie pole
+    N = np.zeros_like(P); N[..., 2] = 1; poza = ~((cx > X0) & (cx < X1) & (cy > Y0) & (cy < Y1)); podw = (cx > X1) & (cx < 32) & (cy > 2.5) & (cy < 9.5)   # podwórze na wschód od działki: goła ziemia, nie pole
     Z._put('pole', P, N, P[..., :2] / 9, F[poza & ~podw]); Z._put('ziemia', P, N, P[..., :2] / 2.4, F[poza & podw])
 
 
@@ -103,9 +103,20 @@ def gruz(Z):
 def budynki(Z):
     zf = lambda x, y: float(B.grunt(np.clip(x, -14, 20), np.clip(y, -12, 14)))
     # budynek gospodarczy (płd.) z brązowymi wrotami i dachem z papy
-    Z.box('tynk', (5.2, -12.5, -.7), (16.2, -8.4, 2.15)); Z.box('dach_ciemny', (4.8, -12.9, 2.15), (16.6, -8.0, 2.30), faza=.02); Z.box('braz', (13.6, -8.5, -.6), (16.0, -8.33, 1.75)); Z.box('braz', (6.0, -8.45, -.6), (6.9, -8.36, 1.5)); Z.box('okno_ciemne', (8.2, -8.45, .55), (9.6, -8.37, 1.35)); Z.box('braz', (16.2, -8.4, -.7), (16.35, -6.1, 1.75))
+    Z.box('tynk', (5.2, -12.5, -.7), (14.6, -8.4, 2.15)); Z.box('dach_ciemny', (4.8, -12.9, 2.15), (15.0, -8.0, 2.30), faza=.02); Z.box('braz', (6.0, -8.45, -.6), (6.9, -8.36, 1.5)); Z.box('okno_ciemne', (8.2, -8.45, .55), (9.6, -8.37, 1.35))
+    # budynek z wrotami: narożniki z promieni kamery podjazd przeciętych z gruntem
+    e, n = np.array([.445, -.896, 0]), np.array([.896, .445, 0]); q = lambda u, d, z: np.array([15.11, -6.29, 0]) + e * u + n * d + (0, 0, z)
+    def sc(m, *P): V = np.array([q(*p) for p in P]); Z.faces(m, [V, V[::-1]])
+    sc('tynk', (0, 0, -.7), (0, 0, 1.95), (6, 0, 1.95), (6, 0, -.7)); sc('tynk', (0, 4.5, -.7), (0, 4.5, 2.9), (0, 0, 1.95), (0, 0, -.7)); sc('braz', (1.95, -.03, -.5), (1.95, -.03, 1.75), (3.1, -.03, 1.75), (3.1, -.03, -.5))
+    for d in (0, -.09): P = [(-1.3, -.45, 1.93 + d), (6.4, -.45, 1.93 + d), (6.4, 4.8, 3.02 + d), (-1.3, 4.8, 3.02 + d)]; sc('dach_ciemny', *P)
+    sc('dach_ciemny', (-1.3, -.45, 1.84), (6.4, -.45, 1.84), (6.4, -.45, 1.93), (-1.3, -.45, 1.93)); sc('dach_ciemny', (-1.3, 4.8, 2.93), (-1.3, -.45, 1.84), (-1.3, -.45, 1.93), (-1.3, 4.8, 3.02))
+    a, b = np.array([13.63, -4.56]), np.array([14.29, -5.93]); t = (b - a) / np.linalg.norm(b - a); w = np.linalg.norm(b - a); R = rot((0, 0, 1), np.degrees(np.arctan2(t[1], t[0]))); o = np.array([*a, 0])
+    for k in range(9): Z.box('braz', o + (k * w / 9 + .004, -.02, -.24), o + ((k + 1) * w / 9 - .004, .02, 1.56), R=R, o=o, faza=.004)
+    Z.box('blacha', o + (0, -.028, -.42), o + (w, .024, -.22), R=R, o=o)
+    for zz in (.02, 1.15): Z.box('braz', o + (.45 * w, -.045, zz), o + (w, -.02, zz + .09), R=R, o=o)
+    Z.toczony('beczka', (11.75, -6.38, zf(11.75, -6.38)), [(.0, .0), (.27, .0), (.30, .12), (.31, .5), (.30, .88), (.32, .90), (.32, .96), (.0, .97)], 24)
     # skrzynia/klatka przed budynkiem
-    R = rot((0, 0, 1), -8); Z.box('deski', (6.0, -6.6, -.55), (8.4, -5.1, .30), uv='drewno', faza=.01, R=R); Z.box('braz', (5.8, -6.8, .33), (8.6, -4.95, .38), R=R @ rot((1, 0, 0), 7))
+    R = rot((0, 0, 1), -8); Z.box('deski', (6.1, -7.0, -.55), (8.5, -5.45, .36), uv='drewno', faza=.01, R=R); Z.box('dach_ciemny', (5.9, -7.2, .39), (8.7, -5.25, .43), R=R @ rot((1, 0, 0), 7))
     # koryto i studnia
     for a, b in (((-4.0, -4.35), (-2.3, -3.65)),): z = zf(-3, -4); Z.box('slup_beton', (a[0], a[1], z), (b[0], b[1], z + .06)); [Z.box('slup_beton', (x0, y0, z), (x1, y1, z + .42), faza=.012) for x0, y0, x1, y1 in ((a[0], a[1], b[0], a[1] + .08), (a[0], b[1] - .08, b[0], b[1]), (a[0], a[1], a[0] + .08, b[1]), (b[0] - .08, a[1], b[0], b[1]), (-3.2, a[1], -3.12, b[1]))]
     z = zf(-5, -5); Z.toczony('slup_beton', (-5.0, -4.9, z), [(.62, -.1), (.62, .52), (.60, .54), (.0, .54)], 30); Z.toczony('braz', (-5.0, -4.9, z + .54), [(.0, .05), (.66, .05), (.67, .0)][::-1], 30); Z.rurka('blacha', [(-5, -4.9, z + .5), (-5, -4.9, z + .95)], .05, 10, True); Z.rurka('rdza', [(-5.3, -4.6, z), (-5.3, -4.6, z + 1.9)], .03, 6)

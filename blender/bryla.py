@@ -45,6 +45,12 @@ def dach_tyl(y, t):
     ze = 2.15 - .30 * np.clip((y - 2.8) / 1.6, 0, 1) - .10 * np.clip((y - 5) / 2.5, 0, 1); z = kalen(y) + (ze - kalen(y)) * t - .05 * np.sin(np.pi * t); return np.stack([x, y, z], -1)
 
 
+def dach_z(x, y):
+    """Wysokość wierzchu dachu od strony tylnej (x > kalenica) nad punktem (x, y)."""
+    x, y = np.asarray(x, float), np.asarray(y, float); q = dach_tyl(y, np.clip((x - XK) / (okap_tyl_x(y) - XK), 0, 1))[..., 2]; r = np.array([np.interp(a, *dach_przyb(np.full(24, b), np.linspace(0, 1, 24))[:, [0, 2]].T) for a, b in zip(x.ravel(), y.ravel())]).reshape(x.shape)
+    return np.where((x > 5.2) & (y < 4.05), r, q)
+
+
 def dach_przyb(y, t):
     """Dach przybudówki nad sienią i komórką (y −0,16…~4,0); t=0 pod okapem połaci tylnej, t=1 okap z mchem."""
     y, t = np.broadcast_arrays(np.asarray(y, float), np.asarray(t, float)); a = dach_tyl(y, 1.0); x0, z0 = a[..., 0] - .15, a[..., 2] - .06

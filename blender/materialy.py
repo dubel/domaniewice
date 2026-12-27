@@ -8,8 +8,8 @@ from lib import TEXDIR
 M = {
     'orto_front': ('orto_front', 1, None, .92, 0, ''), 'orto_szczyt': ('orto_szczyt', 1, None, .92, 0, ''), 'orto_tyl': ('orto_tyl', 1, None, .92, 0, ''),
     'orto_dach_tyl': ('orto_dach_tyl', 1, None, .95, 0, ''), 'papa': ('papa', 2.6, None, .9, 0, ''), 'papa_tyl': ('papa_tyl', 2.6, None, .92, 0, ''), 'sciolka': ('sciolka', 1.8, None, .95, 0, ''),
-    'mech': (None, 1, (.17, .25, .035), .95, 0, ''), 'ciemne': (None, 1, (.018, .016, .014), 1, 0, ''), 'rdzen': ('deski', 1.7, None, .95, 0, ''),
-    'deski': ('deski', 1.7, None, .9, 0, ''), 'cegla': ('cegla_pojed', .5, None, .92, 0, ''), 'zaprawa': (None, 1, (.10, .095, .09), .95, 0, ''),
+    'mech': (None, 1, (.115, .165, .030), .95, 0, ''), 'ciemne': (None, 1, (.018, .016, .014), 1, 0, ''), 'rdzen': ('deski', 1.7, None, .95, 0, ''),
+    'deski': ('deski', 1.7, None, .9, 0, ''), 'cegla': ('cegla_pojed', .5, None, .92, 0, ''), 'cegla_komin': ('cegla_komin', .5, None, .95, 0, ''), 'zaprawa': (None, 1, (.10, .095, .09), .95, 0, ''),
     'wapno': ('wapno', 1.7, None, .92, 0, ''), 'farba_biala': ('farba_biala', .7, None, .65, 0, ''), 'turkus': ('turkus', 1.0, None, .7, 0, ''), 'drabina': ('drabina', 1.2, None, .85, 0, ''),
     'szyba': (None, 1, (.75, .82, .80), .06, 0, 'szyba'), 'firanka_W1': ('firanka_W1', 1, None, .9, 0, 'alfa'), 'firanka_W2': ('firanka_W2', 1, None, .9, 0, 'alfa'), 'firanka': ('firanka', 1, None, .9, 0, 'alfa'), 'zaslona': (None, 1, (.70, .72, .70), .9, 0, 'dwie'),
     'folia': (None, 1, (.55, .57, .58), .25, 0, 'dwie'), 'rdza': (None, 1, (.10, .045, .025), .8, .3, ''), 'guma': (None, 1, (.022, .022, .023), .85, 0, ''),
