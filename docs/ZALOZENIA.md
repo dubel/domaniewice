@@ -29,6 +29,10 @@ Kształt pochodzi z rekonstrukcji SfM klatek nagrań (model frontu 108 klatek, t
 - Płd.-zach. narożnik kuchni i lewa część kredensu: widać fragmentarycznie, meble są, szczegóły zgadnięte.
 - Wnętrze szafek i szuflad, tył telewizora, spód mebli: nie zrobione albo uproszczone.
 - Podłoga sieni przy ścianie wschodniej i róg za miotłą.
+- Budynek z wrotami przy podjeździe, beczka i szopka: położenie z promieni kamery, wymiary przybliżone (N).
+- Drzewa: pnie i główne konary tam, gdzie w kadrach, drobne gałęzie losowe (Ś).
+- Pędy pnączy: gęstość, grubość i kolor z kadrów, przebieg pojedynczych pędów losowy (Ś).
+- Dźwięki (wiatr, ptaki, kroki, skrzypienie) są syntetyczne, nie z nagrań.
 - Celowo pominięte: osoby, samochód, zdjęcia rodzinne, dokumenty, WC.
 
 ## Pytania do rodziny

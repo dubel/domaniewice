@@ -60,3 +60,4 @@ Parametry URL są opisane na początku `web/main.js`. Klawisze: WASD lub strzał
 | `.venv/bin/python narzedzia/co_to.py <kamera> u,v` | materiał i punkt pod pikselem |
 | `node narzedzia/shot.mjs --gpu "cam=…"` | czas GPU klatki w 1600×900; `ukryj=<regex>` pokazuje koszt materiału |
 | `npm run trasa` | przejście podjazd → sień → kuchnia → pokój i próby wejścia w ściany |
+| `node narzedzia/dzwiek_test.mjs` | czy dźwięk startuje po kliknięciu, cichnie w środku i daje się wyciszyć |
