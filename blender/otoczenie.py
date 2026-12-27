@@ -26,7 +26,8 @@ def grunt(Z):
     zf = lambda x, y: B.grunt(np.clip(x, X0, X1), np.clip(y, Y0, Y1)) + np.clip(y - 14, 0, 200) * .012 + .3 * szum2(x * .02, y * .02, 7, 1, 3) * np.clip((np.hypot(x, y) - 20) / 40, 0, 1)
     ex = np.r_[-260, -160, -100, -65, -42, -28, -20, X0]; g = lambda a, b, n: np.linspace(a, b, n); xs = np.r_[ex, g(X0, X1, 12)[1:-1], X1, 26, 36, 52, 80, 130, 200, 260]; ys = np.r_[-220, -130, -80, -50, -34, -22, Y0, g(Y0, Y1, 9)[1:-1], Y1, 20, 30, 46, 70, 110, 170, 260]
     x, y = np.meshgrid(xs, ys[::-1]); P = np.stack([x, y, zf(x, y)], -1); i = np.arange(x.size).reshape(x.shape); F = np.stack([i[1:, :-1], i[1:, 1:], i[:-1, 1:], i[:-1, :-1]], -1); cx, cy = (x[:-1, :-1] + x[:-1, 1:]) / 2, (y[:-1, :-1] + y[1:, :-1]) / 2
-    N = np.zeros_like(P); N[..., 2] = 1; Z._put('pole', P, N, P[..., :2] / 9, F[~((cx > X0) & (cx < X1) & (cy > Y0) & (cy < Y1))])
+    N = np.zeros_like(P); N[..., 2] = 1; poza = ~((cx > X0) & (cx < X1) & (cy > Y0) & (cy < Y1)); podw = (cx > X1) & (cx < 40) & (cy > Y0) & (cy < 9)   # podwórze na wschód od działki: goła ziemia, nie pole
+    Z._put('pole', P, N, P[..., :2] / 9, F[poza & ~podw]); Z._put('ziemia', P, N, P[..., :2] / 2.4, F[poza & podw])
 
 
 def maski(): m = np.load(ROOT + '/build/grunt_maski.npz'); X0, X1, Y0, Y1 = m['zakres']; return lambda n, x, y: m[n][np.clip(((Y1 - y) / (Y1 - Y0) * m[n].shape[0]).astype(int), 0, m[n].shape[0] - 1), np.clip(((x - X0) / (X1 - X0) * m[n].shape[1]).astype(int), 0, m[n].shape[1] - 1)] / 255.
@@ -43,7 +44,7 @@ def rosliny(Z):
         cx, cy = g.uniform(box[0], box[1], n // 6), g.uniform(box[2], box[3], n // 6); x, y = np.repeat(cx, 6) + g.normal(0, .035, n // 6 * 6), np.repeat(cy, 6) + g.normal(0, .035, n // 6 * 6); p = M(nm, x, y) * np.clip(1.5 - .11 * np.hypot(x + 1, y + 1), .18, 1); k = g.random(len(x)) < p; k &= ~((x > -.15) & (x < 7.5) & (y > -.15) & (y < 7.6)); x, y = x[k], y[k]
         zdz(x, y, hh * g.uniform(.4, 1.5, len(x)), g.uniform(.0018, .0040, len(x)), g.uniform(.1, .9, len(x)), np.clip((g.normal(.62, .14, len(x)) if nm == 'suche' else g.normal(.25, .12, len(x))), .02, .98))
     # młode chwasty (podagrycznik) przed frontem: karty z listkami
-    n = 5200; x, y = g.uniform(-4.4, -.15, n), g.uniform(.2, 6.8, n); k = (M('chwast', x, y) > .35) & (szum2(x * 2.2, y * 2.2, 8, 1, 3) > -.12); x, y = x[k], y[k]; n = len(x); h = g.uniform(.035, .085, n); a = g.uniform(0, 6.28, n)
+    n = 11000; x, y = g.uniform(-4.4, -.15, n), g.uniform(.2, 6.8, n); k = (M('chwast', x, y) > .35) & (szum2(x * 2.2, y * 2.2, 8, 1, 3) > -.12); x, y = x[k], y[k]; n = len(x); h = g.uniform(.018, .050, n); a = g.uniform(0, 6.28, n)
     for da in (0, 1.9): U = np.stack([np.cos(a + da), np.sin(a + da), 0 * a], 1) * h[:, None] * .75; W = np.stack([g.normal(0, .35, n), g.normal(0, .35, n), np.ones(n)], 1) * h[:, None]; G = drzewa.Geo(); G.quads(np.stack([x, y, B.grunt(x, y) - .006], 1), U, W); Z._put('kielki', np.concatenate(G.V), nrm(np.concatenate(G.N) * .3 + (0, 0, 1)), np.concatenate(G.UV), np.concatenate(G.F))
     # drobny gruz i kamienie przy ścianie
     for _ in range(160): x, y = (g.uniform(-1.6, -.06), g.uniform(-.6, 7.2)) if g.random() < .6 else (g.uniform(.2, 7.0), g.uniform(-.55, -.08)); r = g.gamma(2, .012) + .008; z = float(B.grunt(x, y)); Z.box('slup_beton' if g.random() < .8 else 'cegla', (x - r, y - r * 1.2, z - r * .5), (x + r, y + r * 1.2, z + r * .6), faza=r * .5, R=rot(g.normal(0, 1, 3), g.uniform(0, 90)))
@@ -74,9 +75,9 @@ def plot(Z):
 
 def gruz(Z):
     g = np.random.default_rng(14); zf = lambda x, y: float(B.grunt(x, y))
-    kop = lambda x, y: .78 * np.exp(-(((x - 11.6) / 1.35) ** 2 + ((y - 5.2) / 1.9) ** 2)) + .25 * np.exp(-(((x - 10.6) / .9) ** 2 + ((y - 7.2) / 1.0) ** 2)); x, y = np.meshgrid(np.linspace(8.9, 14.4, 22), np.linspace(2.4, 8.6, 24)); Z.siatka('zaprawa', np.stack([x, y, B.grunt(x, y) + kop(x, y) * .9 - .06 + .10 * szum2(x * 2, y * 2, 2, 1, 4)], -1), na=(0, 0, 1))
-    for _ in range(620):
-        x, y = g.normal(11.6, .95), g.normal(5.2, 1.3); r = min(g.gamma(2.4, .045) + .03, .34); c = g.random(); m = 'cegla' if c < .33 else ('tynk' if c < .5 else 'slup_beton'); s = np.array([1, g.uniform(.5, .9), g.uniform(.3, .7)]) * r; z = zf(x, y) + kop(x, y) * .92 + r * .1; Z.box(m, (x - s[0], y - s[1], z - s[2]), (x + s[0], y + s[1], z + s[2]), uv='drewno', faza=r * .16, R=rot(g.normal(0, 1, 3), g.uniform(-38, 38)) @ rot((0, 0, 1), g.uniform(0, 180)))
+    kop = lambda x, y: .46 * np.exp(-(((x - 11.6) / 1.35) ** 2 + ((y - 5.2) / 1.9) ** 2)) + .14 * np.exp(-(((x - 10.6) / .9) ** 2 + ((y - 7.2) / 1.0) ** 2)); x, y = np.meshgrid(np.linspace(8.9, 14.4, 22), np.linspace(2.4, 8.6, 24)); Z.siatka('zaprawa', np.stack([x, y, B.grunt(x, y) + kop(x, y) * .9 - .06 + .10 * szum2(x * 2, y * 2, 2, 1, 4)], -1), na=(0, 0, 1))
+    for _ in range(1150):
+        x, y = g.normal(11.6, .95), g.normal(5.2, 1.3); r = min(g.gamma(2.0, .030) + .025, .22); c = g.random(); m = 'cegla' if c < .36 else ('tynk' if c < .80 else 'slup_beton'); s = np.array([1, g.uniform(.5, .9), g.uniform(.3, .7)]) * r; z = zf(x, y) + kop(x, y) * .92 + r * .1; Z.box(m, (x - s[0], y - s[1], z - s[2]), (x + s[0], y + s[1], z + s[2]), uv='drewno', faza=r * .16, R=rot(g.normal(0, 1, 3), g.uniform(-38, 38)) @ rot((0, 0, 1), g.uniform(0, 180)))
     for x, y, l, w, h, a, t in ((10.0, 4.4, 1.1, .5, .16, 25, 12), (10.4, 6.0, .9, .7, .14, -30, 8), (12.6, 4.5, 1.6, .24, .14, 80, 4), (12.9, 5.3, 1.5, .24, .14, 95, -5)): z = zf(x, y) + kop(x, y) + .1; Z.box('slup_beton', (x - l / 2, y - w / 2, z - h / 2), (x + l / 2, y + w / 2, z + h / 2), faza=.02, R=rot((0, 0, 1), a) @ rot((0, 1, 0), t))
     for i in range(3): z = zf(9.2, 6.8) + .11 + i * .23; Z.box('slup_beton', (9.0 + .06 * i, 5.5, z - .10), (9.28 + .06 * i, 8.0 - .1 * i, z + .10), faza=.018, R=rot((0, 0, 1), 1.5 * i - 2))
     # opony i felgi przy ścianie sieni

@@ -19,7 +19,7 @@ Kształt pochodzi z rekonstrukcji SfM klatek nagrań (model frontu 108 klatek, t
 
 ## Rozbieżności
 - **Długość domu**: pamięć mówi 8 m, pomiary bliżej 7,45 m. Przyjęto pomiar. Zmiana skali to jedna stała w `narzedzia/sfm/uklad.py` i przebudowa.
-- **Drzwi z kuchni do pokoju**: model pokoju daje x 1,65–2,39, model kuchni 1,2–2,0. Przyjęto 1,62–2,38, bo model pokoju ma więcej punktów i zgadza się na ścianie północnej do 2 cm. Kadry kuchni będą przez to przesunięte o 0,3–0,4 m przy tych drzwiach.
+- **Drzwi z kuchni do pokoju**: dwie kamery modelu pokoju dają zgodnie otwór x 1,64–2,50 i krawędź otwartego skrzydła w (2,38; 3,85), model kuchni 1,2–2,0. Przyjęto model pokoju, bo ma więcej punktów i na ścianie północnej zgadza się do 2 cm. Kadry kuchni będą przez to przesunięte o 0,3–0,4 m przy tych drzwiach.
 - **Model kuchni** ma skalę z niepewnością ok. 10%: kamera stała prawie w miejscu.
 - **Sufit sieni**: przyjęty jeden spadek na wschód od 1,99 do 1,40 m. W kadrze widać tylko fragment.
 - **Komin w kuchni nie wystaje ze ściany**, tak jest na kadrach; w pokoju przylega do niego piec z brązowych kafli.

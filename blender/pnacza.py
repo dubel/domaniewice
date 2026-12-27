@@ -61,8 +61,8 @@ def buduj(Z):
     # szczyt: gęsty zwis z linii, która w środku jest niżej (deski szczytu widać od góry)
     linia = lambda x: min(dachz(x) - .07, np.interp(x, [-.25, .6, 1.4, 1.9, 2.5, 3.2, 4.2, 5.2, 6.2, 7.9], [2.35, 2.75, 3.05, 2.95, 2.45, 2.35, 2.45, 2.05, 1.9, 1.40]))
     for x in np.arange(-.28, 4.7, .0040):
-        if g.random() > .30 + 1.0 * abs(np.sin(x * 7.7 + 1.5 * np.sin(x * 2.3) + .6)) ** 1.3: continue
-        dl = min(g.gamma(4, .33) * np.interp(x, [-.3, .8, 1.6, 2.4, 3.2, 4.6], [1.7, 1.15, 1.05, .85, .72, .70]), 2.9); v.zwis(np.array([x, g.uniform(-.10, 0), linia(x) - abs(g.normal(0, .16))]), S, dl, g.uniform(.03, .20), g.uniform(.0016, .0046), sw=1.15, dno=-.26, odst=.04)
+        if g.random() > .10 + 1.05 * abs(np.sin(x * 6.1 + 1.8 * np.sin(x * 2.3) + .6)) ** 2.0: continue
+        dl = min(g.gamma(4, .33) * np.interp(x, [-.3, .8, 1.6, 2.4, 3.2, 4.6], [1.75, 1.0, .74, .66, .58, .55]), 2.9); v.zwis(np.array([x, g.uniform(-.10, 0), linia(x) - abs(g.normal(0, .16))]), S, dl, g.uniform(.03, .20), g.uniform(.0016, .0046), sw=1.15, dno=-.26, odst=.04)
     for x in np.arange(4.6, 7.8, .016): v.zwis(np.array([x, g.uniform(-.16, -.05), linia(x) - .03]), S, g.gamma(2, .22) + .1, g.uniform(.0, .05), g.uniform(.0014, .003), dno=-.3)
     for _ in range(1500):                                                   # kłąb na szczycie, najgrubszy nad drabiną i drzwiami
         x = np.clip(g.normal(3.1, 1.25), -.2, 5.6); z = np.interp(x, [0, 1.5, 3, 4.5, 5.6], [2.25, 2.35, 1.72, 1.65, 1.72]) + g.normal(0, .24); v.splot(np.array([x, -.12 - abs(g.normal(0, .07)), min(z, dachz(x) - .1)]), (.12, .03, .08), g.uniform(.4, 1.3), g.uniform(.0015, .0036), (g.choice([-1, 1]), 0, -.3), opad=.12)
@@ -71,13 +71,13 @@ def buduj(Z):
     for y, z0 in ((.25, .9), (.9, 1.3)): n = 16; s = np.linspace(0, 1, n); v.p.append((np.stack([-.06 - .03 * np.sin(s * 6), y + .1 * np.sin(s * 5), z0 - (z0 + .25) * s], 1), np.full(n, .008)))
     # dach frontowy: płat pędów od narożnika płd. w górę i wzdłuż okapu
     F = lambda a, b: B.dach_front(a, b)
-    for _ in range(950):
+    for _ in range(380):
         a = abs(g.normal(0, 1.35)) - .1; b = abs(g.normal(0, .26)) + .02; lim = np.interp(a, [0, 1, 2, 3.4, 4.4], [.75, .55, .42, .22, .05])
         if b < lim: v.pelz(F, a, b, g.normal(.8, .5), g.normal(.0, .22), g.uniform(.5, 1.5), g.uniform(.0016, .0042))
     for _ in range(60): v.pelz(F, g.uniform(7.0, 7.7), g.uniform(.85, 1), g.normal(0, .5), g.normal(0, .1), .8, .0025)
     # dach tylny: garby pędów wzdłuż pasa z ortofoto
     R = lambda a, b: B.dach_tyl(a, b)
-    for _ in range(1100):
+    for _ in range(620):
         a = g.uniform(-.1, 7.75); b = np.interp(a, [-.1, 1, 2, 2.9, 3.5, 4.6, 5.2, 5.7, 6.2, 7, 7.7], [.80, .68, .58, .55, .62, .66, .58, .36, .20, .10, .06]) + g.normal(0, .07 if a > 4.8 else .16); v.pelz(R, a, np.clip(b, .01, 1), g.normal(.7, .5), g.normal(-.02, .16), g.uniform(.3, 1.0), g.uniform(.0018, .0042), n=10, w=.03)
     T = lambda a, b: B.dach_przyb(a, b)
     for _ in range(420): v.pelz(T, g.uniform(-.1, 3.9), g.uniform(.05, .85), g.normal(.6, .6), g.normal(0, .3), g.uniform(.3, .9), g.uniform(.0018, .004), n=9, w=.03, gran=(-.16, 3.95))

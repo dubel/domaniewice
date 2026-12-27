@@ -45,7 +45,7 @@ C = mix(C, np.array((.03, .115, .075)) * (1 + N2[..., None] * 1.6), chwast * np.
 # kostka przy budynkach gospodarczych
 kk = np.zeros((H, W), np.float32); s = PX * .2; yy, xx = np.mgrid[0:H, 0:W].astype(np.float32); kk = np.maximum(np.abs((yy / s) % 1 - .5), np.abs((xx / s + .5 * np.floor(yy / s)) % 1 - .5)) > .45; C = mix(C, np.where(kk[..., None], ziemia * .9, beton * np.array((.62, .74, .78)) * (1 + N2[..., None])), bruk)
 # beton: spękania, płyty, brud, mech w szczelinach
-b = beton * (1 + N3[..., None] * .5 + N1[..., None] * .5); sp = np.zeros((H, W), np.float32)
+b = beton * .72 * (1 + N3[..., None] * .5 + N1[..., None] * .5); sp = np.zeros((H, W), np.float32)
 def pek(p, d, n, gr):
     for _ in range(n): q = p + d * PX * .09; cv2.line(sp, tuple(p.astype(int).tolist()), tuple(q.astype(int).tolist()), 1.0, gr, cv2.LINE_AA); p = q; a = g.normal(0, .5); d = np.array([d[0] * np.cos(a) - d[1] * np.sin(a), d[0] * np.sin(a) + d[1] * np.cos(a)])
 for P in ([(-5.5, -2.35), (9, -1.85)], [(-14, -3.6), (-5.5, -2.35)], *[[(x, -3.1), (x + .1, -.5)] for x in (-2.6, .2, 3.1, 5.9)], *[[(x, -.5), (x - .2, 4.6)] for x in (9.4, 10.9, 12.4, 13.8)], *[[(8.6, y), (15.5, y - .5)] for y in (.6, 2.1, 3.5)]): q = px(P); cv2.line(sp, tuple(q[0].astype(int).tolist()), tuple(q[1].astype(int).tolist()), 1.0, 3, cv2.LINE_AA)
@@ -56,4 +56,4 @@ C = mix(C, zwir, maska([[(17.5, -1), (20, -4), (20, 6), (18.5, 6)]], .8, 1) * .9
 # mokra, ciemniejsza ziemia przy ścianach i ślad gruzu ceglanego
 ceg = maska([[(8.8, 4.8), (14.6, 3.6), (15.2, 7), (12, 9.3), (9, 9.4)]], .5, 1.2) * np.clip(N2 * 5 + .1, 0, .7); C = mix(C, np.array((.07, .10, .26)) * (1 + N2[..., None]), ceg)
 cv2.imwrite(ROOT + '/build/tekstury/grunt_kolor.jpg', srgb(C).astype(np.uint8), [1, 88]); hg = cv2.GaussianBlur(C.mean(2).astype(np.float32), (0, 0), 1.0); hg = hg / cv2.GaussianBlur(hg, (0, 0), 20); gx, gy = cv2.Sobel(hg, 5, 1, 0) * .7, cv2.Sobel(hg, 5, 0, 1) * .7; n = np.dstack([np.ones_like(gx), gy, -gx]); n /= np.linalg.norm(n, axis=2, keepdims=True); cv2.imwrite(ROOT + '/build/tekstury/grunt_normal.jpg', ((n * .5 + .5) * 255).astype(np.uint8), [1, 88])
-q = lambda m: (np.clip(m[::8, ::8], 0, 1) * 255).astype(np.uint8); np.savez_compressed(ROOT + '/build/grunt_maski.npz', trawnik=q(trawnik * (1 - podjazd)), chwast=q(chwast * (1 - podjazd) * np.clip(N1 * 3 + .8, 0, 1)), suche=q(suche * (1 - podjazd)), pas=q(pas), zar=q(zar * podjazd), zakres=[X0, X1, Y0, Y1]); cv2.imwrite('/tmp/claude-1000/-home-mike-Projects-Domaniewice/17a071c8-e391-4f0f-9ac3-bc988a691acd/scratchpad/g.jpg', srgb(C)[::3, ::3])
+q = lambda m: (np.clip(m[::8, ::8], 0, 1) * 255).astype(np.uint8); np.savez_compressed(ROOT + '/build/grunt_maski.npz', trawnik=q(trawnik * (1 - podjazd)), chwast=q(chwast * (1 - podjazd) * np.clip(N1 * 3 + .8, 0, 1)), suche=q(suche * (1 - podjazd)), pas=q(pas), zar=q(zar * podjazd), zakres=[X0, X1, Y0, Y1])

@@ -9,10 +9,11 @@
 //   fov=<stopnie>                   pionowy kąt widzenia (domyślnie 65)
 //   hud=0                           bez napisów
 //   ev=<przysłony>                  korekta auto-ekspozycji
-//   adapt=0..1                      jak mocno ekspozycja nadąża za jasnością kadru (domyślnie 0.92:
-//                                   prawie jak automatyka aparatu z nagrań; 1 = w pełni)
+//   adapt=0..1                      jak mocno ekspozycja nadąża za jasnością kadru (1 = w pełni;
+//                                   domyślnie 1.08: percentyle jasności jak w kadrach, narzedzia/tony.py)
 //   mode=full|irradiance|mask       tryb startowy (klawisze 1-3)
 //   scale=0.75|0.5                  skala renderowania (klawisz Q)
+//   detal=0                         bez mikrodetalu na ortofoto (web/materialy.js)
 //   dir=0                           lightmapa bez kierunku; hdr: lightmapa z .hdr zamiast RGBM
 // Sterowanie: klik = chodzenie (pointer lock), WASD / strzałki, Shift bieg, Esc koniec; [ ] ekspozycja.
 // window.__view: kamera, walker, pipeline, setCamera(pos, target, fovDeg), resetExposure() (zrzuty, testy).
@@ -24,6 +25,7 @@ import { FullScreenQuad } from 'three/addons/postprocessing/Pass.js';
 import { HdrPipeline } from './post.js';
 import { Walker } from './walk.js';
 import { GpuTimer } from './gputimer.js';
+import { wczytajDetale } from './materialy.js';
 import { directionalAmount, loadProbeGrid, probeIntensity, useBakedIndirect } from './probes.js';
 
 const params = new URLSearchParams(location.search);
@@ -44,11 +46,12 @@ let renderScale = SCALES.includes(Number(params.get('scale'))) ? Number(params.g
 const pixelRatio = () => Math.min(devicePixelRatio, 2) * renderScale;
 renderer.setPixelRatio(pixelRatio());
 renderer.setSize(innerWidth, innerHeight);
-renderer.toneMapping = THREE.AgXToneMapping;
+// Neutral: liniowo w cieniach i półtonach, przepalone niebo i okna, czyli jak kamera z nagrań (AgX był zbyt płaski).
+renderer.toneMapping = params.has('agx') ? THREE.AgXToneMapping : THREE.NeutralToneMapping;
 renderer.info.autoReset = false; // licznik draw calli z całej klatki (reset w pętli)
-const pipeline = new HdrPipeline(renderer, { ev: Number(params.get('ev') ?? 0) });
+const pipeline = new HdrPipeline(renderer, { ev: Number(params.get('ev') ?? 0.15) });
 pipeline.density = 0; // bez smug (i tak nie ma słońca)
-pipeline.adapt = Number(params.get('adapt') ?? 0.92);
+pipeline.adapt = Number(params.get('adapt') ?? 1.08);
 const resizePipeline = () => {
   const s = renderer.getDrawingBufferSize(new THREE.Vector2());
   pipeline.setSize(s.x, s.y);
@@ -137,6 +140,7 @@ const envBox = meta.probes && meta.environment ? {
 // Szyby: baker zamienia BLEND na maskę alfa 0,5 (przepuszcza światło), w podglądzie wracają jako
 // półprzezroczyste. Rozpoznawane po nazwie materiału zawierającej "szyba" albo "glass".
 const isGlass = (m) => /szyba|glass/i.test(m.name);
+const detal = await wczytajDetale(renderer);
 const materials = new Map(); // materiał -> { lit, white }
 root.traverse((o) => {
   if (!o.isMesh || !(o.geometry.attributes.uv1 || o.geometry.attributes._irr)) return;
@@ -144,7 +148,8 @@ root.traverse((o) => {
   const lit = o.material;
   if (isGlass(lit) && !lit.userData.glass) {
     Object.assign(lit, { alphaTest: 0, transparent: true, depthWrite: false, side: THREE.DoubleSide });
-    lit.opacity = Math.min(lit.opacity, 0.15);
+    lit.opacity = 0.22;
+    lit.color.set(0x05080a); // szyba tylko odbija i lekko przyciemnia; własnego koloru nie ma
     lit.userData.glass = true;
   }
   const viaProbes = !vertexIrr && probes &&
@@ -157,6 +162,7 @@ root.traverse((o) => {
     white.color.set(0xffffff);
     const baked = vertexIrr ? { vertexIrr: true, box: envBox } : viaProbes ? { probes, box: envBox } : { lightMapDir, box: envBox, rgbmRange: 0 };
     useBakedIndirect(lit, baked);
+    if (params.get('detal') !== '0') detal(lit);
     useBakedIndirect(white, baked);
     materials.set(lit, { lit, white });
   }

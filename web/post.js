@@ -8,7 +8,7 @@ import { UnrealBloomPass } from 'three/addons/postprocessing/UnrealBloomPass.js'
 const LUM_SIZE = 256; // luminance target; its last mip (level 8) is the average
 const MARCH_STEPS = 32;
 // Udział średniej logarytmicznej w pomiarze: jasne okno w ciemnej izbie ma się przepalić jak w nagraniu.
-const METER_LOG = '0.65';
+const METER_LOG = '0.75';
 const quadVertex = /* glsl */ `varying vec2 vUv; void main() { vUv = uv; gl_Position = vec4(position.xy, 0.0, 1.0); }`;
 
 function halfFloatTarget(w, h, options = {}) {
@@ -184,14 +184,14 @@ export class HdrPipeline {
       fragmentShader: /* glsl */ `
         uniform sampler2D image; varying vec2 vUv;
         void main() {
-          gl_FragColor = vec4(texture2D(image, vUv).rgb, 1.0);
+          gl_FragColor = vec4(texture2D(image, vUv).rgb + 0.004, 1.0); // czernie kamery nie schodzą do zera
           #include <tonemapping_fragment>
           #include <colorspace_fragment>
         }`,
       toneMapped: true,
     }));
     // Bloom works on the exposed image, so its threshold means "brighter than display white".
-    this.bloom = new UnrealBloomPass(new THREE.Vector2(1, 1), bloom, 0.3, 1.0);
+    this.bloom = new UnrealBloomPass(new THREE.Vector2(1, 1), bloom, 0.2, 2.5);
   }
 
   setProbes(grid) {

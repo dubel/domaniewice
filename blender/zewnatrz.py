@@ -133,7 +133,7 @@ def dach(Z):
     P = np.array([[(B.XK + dx, y, float(B.kalen(y)) + dzz + .012 * float(fbm1(y * 2, 3))) for y in ys] for dx, dzz in ((-.16, -.085), (-.05, .008), (.05, .008), (.16, -.085))]); Z.siatka('papa', P, uvs=np.stack(np.broadcast_arrays(ys[None] / 2.6, np.linspace(0, .12, 4)[:, None]), -1), na=(0, 0, 1))
     # wiatrownice szczytu płd.
     for fn, m0 in ((B.dach_front, 'deski'), (B.dach_tyl, 'deski')):
-        q = fn(-.10, np.linspace(0, 1, 9)); e = np.stack([q - (0, .025, .19), q - (0, .025, .03)]); Z.siatka(m0, e, uvs=np.stack(np.broadcast_arrays(np.linspace(0, 1.8, 9)[None], np.array([[0], [.09]])), -1), na=(0, -1, 0))
+        q = fn(-.10, np.linspace(0, 1, 9)); e = np.stack([q - (0, .025, .13), q - (0, .025, .03)]); Z.siatka(m0, e, uvs=np.stack(np.broadcast_arrays(np.linspace(0, 1.8, 9)[None], np.array([[0], [.09]])), -1), na=(0, -1, 0))
     # dach przybudówki: ściółka, mech, gruby okap
     ys2 = np.concatenate([np.linspace(-.16, 3.3, 40), np.linspace(3.38, 4.02, 12)]); ts = np.linspace(0, 1, 34)
     def przyb(y, t):

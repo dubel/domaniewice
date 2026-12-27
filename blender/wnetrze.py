@@ -5,7 +5,7 @@ import bryla as B
 from lib import fbm1, nrm, rot, szum2
 from zewnatrz import DRZWI_SK, OKNA, pr
 
-W = B.WN; P0, PS, SU = B.PODLOGA, B.PODLOGA_SIEN, B.SUFIT; X0, X1, YK0, YK1, YP0, YP1 = (W[k] for k in ('x0', 'x1', 'yk0', 'yk1', 'yp0', 'yp1')); DP = (1.62, 2.38); HD = P0 + 1.84   # drzwi kuchnia → pokój
+W = B.WN; P0, PS, SU = B.PODLOGA, B.PODLOGA_SIEN, B.SUFIT; X0, X1, YK0, YK1, YP0, YP1 = (W[k] for k in ('x0', 'x1', 'yk0', 'yk1', 'yp0', 'yp1')); DP = (1.66, 2.50); HD = P0 + 1.84   # drzwi kuchnia → pokój
 XS1, YS0, YS1 = B.XA - .13, .12, B.Y_SIEN - .06          # sień w świetle
 MATERIALY = {
     'tap_kuchnia': ('tapeta_kuchnia', 1.38, None, .85, 0, ''), 'tap_pokoj': ('tapeta_pokoj', 1.06, None, .85, 0, ''), 'podl_kuchnia': ('podloga', 1.8, None, .8, 0, ''), 'podl_pokoj': ('podloga_pokoj', 1.7, None, .55, 0, ''),
@@ -128,7 +128,7 @@ def pokoj(Z):
     plat(Z, 'obraz_lodz', o + R @ (-w, -.028, 0), (1, 0, 0), R @ (0, 0, 1), 2 * w, h, R @ (0, -1, 0), uvs='pelne'); Z.box('orzech', o + (-w, -.026, 0), o + (w, -.004, h), R=R, o=o, faza=.003)
     for a, b in (((-w - .004, -.040, -.004), (w + .004, -.022, .030)), ((-w - .004, -.040, h - .030), (w + .004, -.022, h + .004)), ((-w - .004, -.040, .03), (-w + .030, -.022, h - .03)), ((w - .030, -.040, .03), (w + .004, -.022, h - .03))): pass   # rama jest w teksturze; relief z normalnych
     Z.toczony('orzech', (2.08, YP1 - .016, 1.60), [(0, 0), (.026, .0), (.034, .006), (.030, .012), (0, .014)], 14, rot((1, 0, 0), 90) @ np.diag([1, 1.35, 1])); Z.rurka('chrom', [(2.08, YP1 - .012, 1.645), (2.07, YP1 - .01, 1.668), (2.08, YP1 - .01, 1.685), (2.09, YP1 - .01, 1.668), (2.08, YP1 - .012, 1.645)], .0015, 5)
-    plat(Z, 'plamy', (2.52, YP1 - .016, 1.28), (1, 0, 0), (0, 0, 1), 1.0, 1.0, (0, -1, 0), uvs='pelne')
+    plat(Z, 'plamy', (2.36, YP1 - .016, 1.24), (1, 0, 0), (0, 0, 1), 1.0, 1.0, (0, -1, 0), uvs='pelne')
     # tapczan pod kilimem z narzutą i wałkiem
     Z.box('orzech', (1.10, 6.42, P0 + .10), (3.06, 7.18, P0 + .20), uv='drewno', faza=.006); [Z.box('orzech', (a, b, P0), (a + .05, b + .05, P0 + .11)) for a in (1.14, 2.98) for b in (6.46, 7.10)]
     zawin(Z, 'narzuta', (1.13, 3.05), (6.42, 7.19), P0 + .43, .24, uvs='pelne', fala=.010, seed=2); an = lin(0, np.pi * .5, 5); Z.box('orzech', (1.05, 6.40, P0 + .12), (1.09, 7.20, P0 + .50), R=rot((0, 1, 0), -9), faza=.006, uv='drewno')
@@ -192,7 +192,7 @@ def pokoj(Z):
     plat(Z, 'mata', (X1 - .012, 4.90, .92), (0, -1, 0), (0, 0, 1), 1.72, .52, (-1, 0, 0), (40, 10), lambda a, b: .008 * szum2(a * 3, b * 4, 2, 1, 3) + .006, 'pelne'); Z.box('orzech', (X1 - .03, 3.16, 1.43), (X1 - .006, 4.92, 1.452), uv='drewno', faza=.004)
     R = rot((0, 1, 0), 4); o = np.array([X1 - .016, 4.02, 1.68]); w, h = .20, .515; plat(Z, 'obraz_mb', o + R @ (-.022, w, 0), (0, -1, 0), R @ (0, 0, 1), 2 * w, h, R @ (-1, 0, 0), uvs='pelne'); Z.box('orzech', o + (-.021, -w, 0), o + (-.002, w, h), R=R, o=o)
     # piec kaflowy
-    x0, x1, y0, y1 = 2.62, 3.30, YP0 + .01, YP0 + .55; zz = P0 + .02; Z.box('zaprawa', (x0 + .015, y0, P0), (x1 - .015, y1 - .015, 1.92)); r = 0
+    x0, x1, y0, y1 = 2.64, 3.32, YP0 + .01, YP0 + .55; zz = P0 + .02; Z.box('zaprawa', (x0 + .015, y0, P0), (x1 - .015, y1 - .015, 1.92)); r = 0
     while zz < 1.85:
         h = .205 if r not in (0, 8) else .10; e = .018 if r in (0, 8) else 0
         for k in range(3): a, b = x0 - e + (x1 - x0 + 2 * e) * k / 3, x0 - e + (x1 - x0 + 2 * e) * (k + 1) / 3; Z.box('kafel_braz', (a + .002, y1 - .02, zz + .002), (b - .002, y1 + e, zz + h - .002), faza=.007)
@@ -200,7 +200,7 @@ def pokoj(Z):
             for k in range(2): a, b = y0 + (y1 - .02 - y0) * k / 2, y0 + (y1 - .02 - y0) * (k + 1) / 2; Z.box('kafel_braz', (min(xx + s * e, xx - s * .02), a + .002, zz + .002), (max(xx + s * e, xx - s * .02), b - .002, zz + h - .002), faza=.007)
         zz += h; r += 1
     Z.box('kafel_braz', (x0 - .03, y0, zz), (x1 + .03, y1 + .03, zz + .05), faza=.014); Z.box('zeliwo', (x0 + .24, y1 - .005, P0 + .32), (x0 + .46, y1 + .012, P0 + .56), faza=.006); Z.box('zeliwo', (x0 + .24, y1 - .005, P0 + .15), (x0 + .46, y1 + .012, P0 + .27), faza=.006)
-    drzwi(Z, (DP[1] - .01, YP0 + .02, P0 + .012), 82, DP[1] - DP[0] - .01, 1.82); Z.rurka('plast_czarny', [(2.75, 3.95, SU), (2.75, 3.95, SU - .32)], .003, 5); Z.toczony('plast_czarny', (2.75, 3.95, SU - .40), [(0, .09), (.012, .085), (.018, .05), (.018, 0)], 12); Z.toczony('emalia', (2.75, 3.95, SU - .50), [(0, 0), (.022, .012), (.031, .04), (.024, .072), (.014, .10)], 14)
+    drzwi(Z, (DP[1] - .01, YP0 + .02, P0 + .012), 98, DP[1] - DP[0] - .01, 1.82); Z.rurka('plast_czarny', [(2.75, 3.95, SU), (2.75, 3.95, SU - .32)], .003, 5); Z.toczony('plast_czarny', (2.75, 3.95, SU - .40), [(0, .09), (.012, .085), (.018, .05), (.018, 0)], 12); Z.toczony('emalia', (2.75, 3.95, SU - .50), [(0, 0), (.022, .012), (.031, .04), (.024, .072), (.014, .10)], 14)
 
 
 def kuchnia(Z):
@@ -216,7 +216,7 @@ def kuchnia(Z):
                 if d - c > .02: q = g.uniform(-.0012, .0018); lo, hi = [0, 0, z + .0022], [0, 0, b - .0022]; lo[os], hi[os] = min(p + s * (.0 + q), p - s * .015), max(p + s * q, p - s * .015); lo[1 - os], hi[1 - os] = c + .0022, d - .0022; Z.box('kafel_bialy', lo, hi, faza=.0035)
                 a += l
             z = b; k += 1
-    rzedy(0, x0, -1, (y0, y1), P0 + .045, zt - .045); rzedy(1, y0, -1, (x0, x1), P0 + .045, zt - .045); rzedy(0, x1, 1, (y0, y1), P0 + .045, zt - .045); rzedy(1, YK1 - .035, -1, (2.68, 3.32), zt, 1.50); Z.box('zaprawa', (2.69, YK1 - .034, zt), (3.31, YK1 + .01, 1.49)); rzedy(0, 3.32, 1, (YK1 - .035, YK1), zt, 1.50)
+    rzedy(0, x0, -1, (y0, y1), P0 + .045, zt - .045); rzedy(1, y0, -1, (x0, x1), P0 + .045, zt - .045); rzedy(0, x1, 1, (y0, y1), P0 + .045, zt - .045); rzedy(1, YK1 - .035, -1, (2.74, 3.38), zt, 1.50); Z.box('zaprawa', (2.75, YK1 - .034, zt), (3.37, YK1 + .01, 1.49)); rzedy(0, 3.38, 1, (YK1 - .035, YK1), zt, 1.50)
     for a, b in (((x0 - .008, y0 - .008, zt - .045), (x1 + .008, y0 + .03, zt)), ((x0 - .008, y0, zt - .045), (x0 + .03, y1, zt)), ((x1 - .03, y0, zt - .045), (x1 + .008, y1, zt))): Z.box('rdza', a, b, faza=.004)
     Z.box('zeliwo', (x0 + .02, y0 + .02, zt - .02), (x1 - .02, y1, zt - .002), faza=.002)
     for c in ((3.44, 2.57), (3.02, 2.57), (3.44, 2.80)): [Z.toczony('zeliwo', (*c, zt - .002), [(r - .024, 0), (r - .022, .004), (r - .002, .004), (r, 0)], 28) for r in (.03, .06, .09, .115)]
@@ -229,7 +229,7 @@ def kuchnia(Z):
     naczynie(Z, 'emalia_nieb', (3.24, 2.71, zt), .115, .118, .17); Z.toczony('rdza', (3.24, 2.71, zt + .165), [(.124, 0), (.12, .012), (.06, .024), (0, .028)], 30); Z.toczony('plast_czarny', (3.24, 2.71, zt + .19), [(.008, 0), (.016, .012), (.012, .024), (0, .026)], 12)
     Z.box('drewno_jasne2', (2.66, 2.80, zt), (2.84, 2.85, zt + .04), R=rot((0, 0, 1), 25), uv='drewno', faza=.004); u = lin(0, np.pi, 18); Z.rurka('rdza', np.stack([np.full(18, x0 - .03) - .02 * np.sin(u), 2.60 + .13 * np.cos(u), zt + .02 - .20 * np.sin(u) ** .8], -1), .004, 6)
     # wałek ceraty na ściance, półka z szufladkami, pokrywki
-    Z.toczony('plast_czarny', (2.66, YK1 - .055, 1.545), [(0, 0), (.036, 0), (.042, .01), (.042, .64), (.036, .65), (0, .65)], 18, rot((0, 1, 0), 90)); poducha(Z, 'pasy_zielone', (3.05, YK1 - .06, 1.60), .30, .07, .05, None, 12, .02)
+    Z.toczony('plast_czarny', (2.72, YK1 - .055, 1.545), [(0, 0), (.036, 0), (.042, .01), (.042, .64), (.036, .65), (0, .65)], 18, rot((0, 1, 0), 90)); poducha(Z, 'pasy_zielone', (3.05, YK1 - .06, 1.60), .30, .07, .05, None, 12, .02)
     Z.box('meblowe', (3.36, YK1 - .13, 1.66), (3.92, YK1, 1.675), uv='drewno', faza=.003); Z.box('meblowe', (3.36, YK1 - .125, 1.775), (3.92, YK1, 1.79), uv='drewno', faza=.003); [Z.box('meblowe', (a, YK1 - .125, 1.66), (a + .012, YK1, 1.79), uv='drewno') for a in (3.36, 3.908)]
     for i in range(5): a = 3.374 + .107 * i; Z.box('krem', (a + .002, YK1 - .132, 1.68), (a + .104, YK1 - .02, 1.77), faza=.004); Z.toczony('orzech', (a + .053, YK1 - .132, 1.725), [(0, .014), (.008, .012), (.005, 0)], 10, rot((1, 0, 0), 90))
     for i, c in enumerate(((3.45, .045), (3.62, .04), (3.78, .045))): Z.toczony('emalia', (c[0], YK1 - .07, 1.79), [(0, 0), (c[1], 0), (c[1] * 1.05, .06), (c[1] * .8, .085), (0, .09)], 18)
@@ -238,7 +238,7 @@ def kuchnia(Z):
     x0, x1, y0, y1, zt = 3.76, 4.38, 2.44, 2.89, .84; [Z.box('meblowe', (a, b, P0), (a + .045, b + .045, zt), uv='drewno', faza=.004) for a in (x0 + .02, x1 - .065) for b in (y0 + .02, y1 - .065)]; Z.box('meblowe', (x0 + .02, y0 + .02, zt - .1), (x1 - .02, y1 - .02, zt), uv='drewno'); zawin(Z, 'cerata', (x0, x1), (y0, y1), zt + .006, .15, zao=.004, fala=.007, seed=3)
     c = (4.02, 2.74, zt + .007); Z.toczony('rdza', c, [(0, 0), (.040, 0), (.042, .008), (.042, .19), (.036, .205)], 22); Z.toczony('chrom', c, [(.043, .0), (.0435, .02)], 22); Z.toczony('emalia', (c[0], c[1], c[2] + .205), [(.034, 0), (.036, .004), (.040, .072), (.038, .075), (0, .075)], 22); Z.box('papier', (4.18, 2.60, zt + .01), (4.32, 2.66, zt + .035), R=rot((0, 0, 1), 24), faza=.003)
     # ręcznik i zasłona przy drzwiach do pokoju
-    zwis(Z, 'recznik', (2.56, YK1 - .035, 1.98), (2.70, YK1 - .035, 1.98), .62, 3, .02, .02, (50, 12), (0, -1, 0), .15, 2); Z.rurka('rdza', [(2.62, YK1, 2.0), (2.62, YK1 - .04, 1.985), (2.62, YK1 - .05, 2.0)], .004, 6); zwis(Z, 'zaslona_nieb', (2.44, YK1 - .05, 2.12), (2.56, YK1 - .045, 2.12), 1.72, 4, .018, 0, (90, 16), (0, -1, 0), .25, 5); Z.rurka('chrom', [(1.45, YK1 - .05, 2.13), (2.60, YK1 - .05, 2.13)], .008, 8, True)
+    zwis(Z, 'recznik', (2.62, YK1 - .06, 1.98), (2.72, YK1 - .06, 1.98), .62, 3, .02, .02, (50, 12), (0, -1, 0), .15, 2); Z.rurka('rdza', [(2.62, YK1, 2.0), (2.62, YK1 - .04, 1.985), (2.62, YK1 - .05, 2.0)], .004, 6); zwis(Z, 'zaslona_nieb', (2.53, YK1 - .05, 2.12), (2.64, YK1 - .045, 2.12), 1.72, 4, .018, 0, (90, 16), (0, -1, 0), .25, 5); Z.rurka('chrom', [(1.55, YK1 - .05, 2.13), (2.68, YK1 - .05, 2.13)], .008, 8, True)
     # szafka narożna z naczyniami, ręcznik w kratę
     Z.box('krem', (3.92, YK0 + .02, P0 + .05), (X1 - .01, .74, .76), faza=.004); Z.box('cerata', (3.89, YK0 + .01, .76), (X1 - .005, .77, .785), faza=.004); [Z.box('krem', (3.905, a, P0 + .09), (3.922, b, .73), faza=.005) for a, b in ((.22, .47), (.48, .73))]
     naczynie(Z, 'emalia', (4.14, .56, .786), .10, .165, .085); naczynie(Z, 'emalia', (4.14, .56, .845), .08, .13, .05); naczynie(Z, 'emalia_czerw', (4.20, .33, .786), .09, .14, .10); Z.toczony('chrom', (4.02, .36, .786), [(0, 0), (.06, 0), (.065, .03), (.05, .09), (.02, .11), (0, .115)], 20)

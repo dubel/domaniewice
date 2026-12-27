@@ -89,7 +89,7 @@ def zdjeciowe():
         'deski': ('weathered_brown_planks', L(84, 77, 73), 0.6, 1.2, 1.0, 0.05, 2048),
         'deski_pion': ('weathered_planks', L(98, 92, 88), 0.5, 1.1, 1.0, 0.05, 2048),
         'podwalina': ('weathered_peeling_timber', L(78, 70, 64), 0.85, 0.9, 1.0, 0.1, 1024),
-        'papa': ('bitumen', L(44, 44, 46), 0.9, 1.3, 1.0, 0.0, 1024),
+        'papa': ('bitumen', L(37, 37, 39), 0.9, 1.3, 1.0, 0.0, 1024),
         'przyb': ('moss_wood', L(90, 108, 58), 0.15, 1.0, 1.0, 0.1, 1024),
         'deski_obora': ('weathered_planks', L(150, 146, 136), 0.85, 0.8, 1.0, 0.05, 1024),
         'sien': ('blue_painted_planks', L(112, 158, 146), 0.35, 1.0, 1.0, 0.0, 1024),
@@ -97,11 +97,11 @@ def zdjeciowe():
         'kamien': ('stone_wall', L(140, 136, 128), 0.6, 1.1, 1.0, 0.0, 1024),
         'trawa': ('sparse_grass', L(70, 125, 40), 0.0, 1.0, 1.0, 0.0, 1024),
         'ziemia': ('forest_ground_06', L(78, 66, 54), 0.4, 1.0, 1.0, 0.0, 1024),
-        'beton': ('concrete_floor_worn_001', L(146, 142, 134), 0.85, 1.0, 1.0, 0.0, 1024),
+        'beton': ('concrete_floor_worn_001', L(122, 117, 108), 0.85, 1.0, 1.0, 0.0, 1024),
         'podloga_pokoj': ('wood_floor_worn', L(98, 48, 38), 0.3, 1.0, 0.8, 0.05, 1024),
         'podloga': ('raw_wooden_floor_01', L(70, 60, 52), 0.6, 1.0, 1.0, 0.05, 1024),
         'sufit': ('white_plaster_rough_01', L(214, 212, 204), 1.0, 0.5, 1.0, 0.1, 1024),
-        'kora': ('tree_bark_03', L(88, 84, 76), 0.6, 1.2, 1.0, 0.0, 1024),
+        'kora': ('tree_bark_03', L(74, 68, 58), 0.6, 1.2, 1.0, 0.0, 1024),
     }
     for name, (tid, tgt, ds, ct, rm, ra, sz) in spec.items():
         if NAMES and name not in NAMES: continue
@@ -255,8 +255,8 @@ def pojedyncze():
     """Jednorodne powierzchnie wycięte z pojedynczych desek/cegieł (bez fug), kafelkowane lustrzanie."""
     L = lambda *s: s2l(np.array(s) / 255)
     zad = {  # nazwa: (źródło, wycinek r0,r1,c0,c1 @2048, kolor, desat, kontrast)
-        'turkus': ('blue_painted_planks', (250, 560, 0, 2048), L(58, 104, 98), .25, 1.25), 'drabina': ('weathered_brown_planks', (250, 380, 0, 2048), L(126, 92, 68), .3, .9),
-        'wapno': ('weathered_brown_planks', (250, 560, 0, 2048), L(176, 172, 160), .9, .9), 'cegla_pojed': ('brick_4', None, L(92, 52, 45), .3, 1.2), 'pnacza': ('weathered_brown_planks', (720, 850, 0, 2048), L(134, 120, 113), .8, 1.7), 'drewno_jasne': ('weathered_planks', None, L(150, 118, 84), .4, .7)}
+        'turkus': ('blue_painted_planks', (250, 560, 0, 2048), L(58, 104, 98), .25, 1.25), 'drabina': ('weathered_brown_planks', (250, 380, 0, 2048), L(108, 92, 80), .6, .7),
+        'wapno': ('weathered_brown_planks', (250, 560, 0, 2048), L(176, 172, 160), .9, .9), 'cegla_pojed': ('brick_4', None, L(92, 52, 45), .3, 1.2), 'pnacza': ('weathered_brown_planks', (720, 850, 0, 2048), L(112, 101, 99), .8, 1.3), 'drewno_jasne': ('weathered_planks', None, L(150, 118, 84), .4, .7)}
     for n, (src, w, kol, ds, ct) in zad.items():
         if NAMES and n not in NAMES: continue
         c = s2l(load(src, 'kolor', 2048)[..., ::-1].astype(np.float32) / 255); r = load(src, 'szorstkosc', 2048).astype(np.float32) / 255; r = r[..., 0] if r.ndim == 3 else r
@@ -317,7 +317,7 @@ def roslinne():
         S = 256; m = np.zeros((S, S), np.float32); v = np.ones((S, S), np.float32)
         for x, y, r, an in ((128, 70, 58, 90), (70, 105, 50, 150), (186, 105, 50, 30), (96, 150, 36, 170), (160, 152, 36, 10)):
             dx, dy = np.cos(np.radians(an)), -np.sin(np.radians(an)); t = g.uniform(.75, 1.15); q = np.zeros((S, S), np.float32); cv2.ellipse(q, (x, y), (r, int(r * .48)), -an, 0, 360, 1, -1, cv2.LINE_AA); cv2.line(m, (128, 255), (x - int(dx * r * .8), y - int(dy * r * .8)), 1, 5, cv2.LINE_AA); m = np.maximum(m, q); v = np.where(q > .5, t, v); cv2.line(v, (x - int(dx * r), y - int(dy * r)), (x + int(dx * r), y + int(dy * r)), t * 1.3, 2)
-        save('kielek', L(136, 160, 66) * v[..., None], alpha=m)
+        save('kielek', L(108, 132, 58) * v[..., None], alpha=m)
     if not NAMES or 'zdzblo' in NAMES:
         u = np.linspace(0, 1, 256)[None, :, None]; v = np.linspace(1, 0, 64)[:, None, None]; c = L(66, 104, 34) * (1 - np.clip(u * 2, 0, 1)) + L(112, 140, 58) * np.clip(u * 2, 0, 1); c = np.where(u > .5, c * (1 - (u - .5) * 2) + L(186, 164, 104) * (u - .5) * 2, c); save('zdzblo', c * (.35 + .75 * v))
     if not NAMES or 'siatka' in NAMES:
