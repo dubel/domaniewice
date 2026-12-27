@@ -6,11 +6,12 @@
     "start": "(sleep 1; xdg-open http://127.0.0.1:5191/web/) & exec python3 -m http.server 5191 --bind 127.0.0.1",
     "view": "python3 -m http.server 5191 --bind 127.0.0.1",
     "scena": "narzedzia/lim.sh blender -b --factory-startup --python blender/dom.py -- build/dom/dom.gltf",
-    "bake": "RES=4096 VSPP=192 CZAS=2400 sh narzedzia/bake.sh build/dom/dom.gltf build/bake/dom 512",
+    "bake": "VSPP=192 narzedzia/warianty.sh build/bake/dom 128 chmury && VSPP=96 narzedzia/warianty.sh build/bake/dom 256 dzien wieczor rano && narzedzia/warianty.sh build/bake/dom 128 kuchnia pokoj",
     "paczka": "narzedzia/lim.sh node narzedzia/spakuj.mjs build/bake/dom build/bake/paczka",
-    "wszystko": "npm run scena && npm run bake && npm run paczka",
+    "wszystko": "npm run dzwieki && npm run scena && npm run bake && npm run paczka",
     "trasa": "node narzedzia/trasa.mjs",
-    "shot": "node narzedzia/shot.mjs"
+    "shot": "node narzedzia/shot.mjs",
+    "dzwieki": ".venv/bin/python narzedzia/dzwieki.py"
   },
   "dependencies": {
     "three": "0.187.0",
