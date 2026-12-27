@@ -128,83 +128,71 @@ def farba_biala():
 
 # ------------------------------------------------------------------ wzory proceduralne
 
-def tapeta_kuchnia():
-    """Niebieskoturkusowa tapeta w drobne białe kwiatki (raport ~6 cm), 1024 px = 0,5 m."""
-    if NAMES and 'tapeta_kuchnia' not in NAMES: return
-    S = 1024; rep = 128  # 6,25 cm
-    base = np.array(s2l(np.array([46, 128, 138]) / 255), np.float32)
-    img = np.ones((S, S, 3), np.float32) * base
-    flower = np.zeros((rep, rep), np.float32)
-    # kwiatek: 5 płatków + środek, drugi mniejszy w półraporcie
-    for (cx, cy, rr) in ((rep * 0.3, rep * 0.3, rep * 0.12), (rep * 0.78, rep * 0.75, rep * 0.08)):
+def _wzor_kuchnia(S=4):
+    """Kafel 230×384 jedn. (ok. 11,5×19 cm); pozycje kwiatów odczytane z raportu narzedzia/raport_tapety_kuchnia.py."""
+    w, h = 230, 384; m = np.zeros((h * S, w * S), np.float32); g = np.random.default_rng(4)
+
+    def each(fn):
+        for dx in (-w, 0, w):
+            for dy in (-h, 0, h): fn(dx, dy)
+
+    def el(x, y, a, b, rot, v):
+        each(lambda dx, dy: cv2.ellipse(m, (int((x + dx) * S), int((y + dy) * S)), (int(a * S), int(b * S)), rot, 0, 360, v, -1, cv2.LINE_AA))
+
+    def flower(x, y, r, rot):
         for k in range(5):
-            a = k * 2 * np.pi / 5
-            cv2.ellipse(flower, (int(cx + np.cos(a) * rr), int(cy + np.sin(a) * rr)), (int(rr * 0.75), int(rr * 0.42)),
-                        np.degrees(a), 0, 360, 1.0, -1, cv2.LINE_AA)
-        cv2.circle(flower, (int(cx), int(cy)), int(rr * 0.35), 0.55, -1, cv2.LINE_AA)
-    # gałązki
-    cv2.line(flower, (int(rep * 0.42), int(rep * 0.42)), (int(rep * 0.66), int(rep * 0.65)), 0.7, 2, cv2.LINE_AA)
-    cv2.ellipse(flower, (int(rep * 0.55), int(rep * 0.5)), (7, 3), 40, 0, 360, 0.8, -1, cv2.LINE_AA)
-    tile = np.tile(flower, (S // rep, S // rep))
-    sh = np.roll(np.roll(tile, rep // 2, 1), rep // 2, 0)
-    pat = np.clip(tile + 0.5 * sh * (fbm(S, S, 3, 4, 3) > 0.45), 0, 1)
-    white = np.array(s2l(np.array([205, 222, 222]) / 255), np.float32)
-    img = img * (1 - pat[..., None] * 0.85) + white * pat[..., None] * 0.85
-    # zabrudzenie, zacieki, wyblaknięcie
-    dirt = fbm(S, S, 6, 4, 5)
-    img *= (0.82 + 0.3 * dirt)[..., None]
-    streak = cv2.GaussianBlur(rng.random((1, S)).astype(np.float32), (0, 0), 6)
-    img *= (0.95 + 0.1 * np.repeat(streak, S, 0))[..., None]
-    paper = fbm(S, S, 4, 64, 9)
-    save('tapeta_kuchnia', img, normal_from_height(paper * 0.3 + pat * 0.15, 3.0), 0.8 + 0.1 * paper); print('tapeta_kuchnia')
+            t = np.radians(rot + 72 * k); el(x + np.cos(t) * r * .62, y + np.sin(t) * r * .62, r * .46, r * .40, rot + 72 * k, .92)
+        for k in range(5):
+            t = np.radians(rot + 72 * k); each(lambda dx, dy: cv2.line(m, (int((x + dx + np.cos(t) * r * .3) * S), int((y + dy + np.sin(t) * r * .3) * S)), (int((x + dx + np.cos(t) * r * .8) * S), int((y + dy + np.sin(t) * r * .8) * S)), .55, S // 2, cv2.LINE_AA))
+        el(x, y, r * .24, r * .24, 0, .12)
+        for k in range(6): t = np.radians(60 * k); el(x + np.cos(t) * r * .13, y + np.sin(t) * r * .13, r * .05, r * .05, 0, .8)
+
+    def stem(pts, v=.5, t=1.3):
+        q = np.array(pts, float); n = np.linspace(0, 1, 30); a, b, c = q
+        cur = ((1 - n) ** 2)[:, None] * a + (2 * n * (1 - n))[:, None] * b + (n ** 2)[:, None] * c
+        each(lambda dx, dy: cv2.polylines(m, [((cur + (dx, dy)) * S).astype(np.int32)], False, v, max(1, int(t * S)), cv2.LINE_AA))
+
+    def leaf(x, y, L, rot):
+        t = np.radians(rot); el(x + np.cos(t) * L / 2, y + np.sin(t) * L / 2, L / 2, L * .16, rot, .62)
+    stem([(80, 290), (118, 312), (140, 352)]); stem([(95, 100), (120, 120), (132, 150)]); stem([(205, 172), (190, 145), (175, 122)]); stem([(60, 270), (70, 300), (20, 316)]); stem([(45, 122), (62, 112), (70, 92)])
+    stem([(100, 45), (110, 75), (95, 104)]); stem([(188, 262), (200, 290), (205, 325)]); stem([(140, 352), (165, 366), (190, 350)])
+    for x, y, L, r in ((45, 122, 22, 195), (52, 118, 22, -62), (20, 314, 24, 20), (12, 312, 20, -60), (118, 132, 20, 100), (124, 135, 18, 10), (112, 312, 22, 60), (100, 303, 20, -20), (196, 150, 18, -20), (140, 350, 18, 95), (165, 60, 18, 80), (160, 215, 16, -70), (150, 235, 18, 30)): leaf(x, y, L, r)
+    for x, y, r, k in ((40, 256, 23, 10), (80, 228, 24, 40), (205, 343, 24, 25), (246, 424, 24, 60)): flower(x, y, r, k)
+    for x, y in ((95, 38), (175, 116), (130, 8), (188, 262), (120, 190)): el(x, y, 8, 6.5, 35, .85); el(x - 2, y - 2, 2.2, 1.8, 0, .4)
+    return cv2.GaussianBlur(m, (0, 0), S * .35)
+
+
+def _zuzycie(img, seed, sila=1.0):
+    """Zacieki, wyblaknięcia, przebarwienia; img liniowe, tablica HxWx3 (całe pole, nie kafel wzoru)."""
+    H, W_ = img.shape[:2]; g = np.random.default_rng(seed)
+    big = fbm(H, W_, 4, 3, seed); mid = fbm(H, W_, 5, 12, seed + 1)
+    img = img * (1 + sila * ((big - .5) * .5 + (mid - .5) * .22))[..., None]
+    yel = np.clip((fbm(H, W_, 4, 4, seed + 2) - .56) * 5, 0, 1) * .35 * sila
+    img = img * (1 - yel[..., None] * np.array([.12, .30, .55], np.float32))
+    return img
+
+
+def tapeta_kuchnia():
+    """Niebieskoturkusowa tapeta w białe kwiatki; pole 1,38 × 1,52 m (12 × 8 raportów) z jednym zużyciem."""
+    if NAMES and 'tapeta_kuchnia' not in NAMES: return
+    k = cv2.resize(_wzor_kuchnia(4), (171, 256), interpolation=cv2.INTER_AREA); m = np.tile(k, (8, 12))[:2048, :2048]
+    base = np.array(s2l(np.array([62, 128, 140]) / 255), np.float32); white = np.array(s2l(np.array([196, 214, 210]) / 255), np.float32)
+    H, W_ = m.shape; fade = .62 + .3 * fbm(H, W_, 4, 6, 3); a = (m * fade)[..., None]
+    img = _zuzycie(base * (1 - a) + white * a, 5); paper = fbm(H, W_, 3, 256, 9)
+    save('tapeta_kuchnia', img, normal_from_height(cv2.GaussianBlur(paper * .5 + m * .25, (0, 0), .8), 2.0), .72 + .14 * paper); print('tapeta_kuchnia', m.shape)
 
 
 def tapeta_pokoj():
-    """Żółta tapeta z białym ornamentem roślinnym (raport ~25 cm), 1024 px = 0,5 m."""
+    """Żółta tapeta z prawdziwym raportem z kadru (narzedzia/raport_tapety.py); pole 2 bryty × 3 powtórzenia = 1,06 × 1,05 m."""
     if NAMES and 'tapeta_pokoj' not in NAMES: return
-    S = 1024; rep = 512
-    base = np.array(s2l(np.array([196, 178, 104]) / 255), np.float32)
-    motif = np.zeros((rep, rep), np.float32)
-    g = np.random.default_rng(11)
-    # wici: łuki i spirale + liście (styl tapet PRL)
-    for k in range(7):
-        cx, cy = g.integers(40, rep - 40, 2)
-        r0 = g.integers(30, 90)
-        a0 = g.uniform(0, 360)
-        cv2.ellipse(motif, (int(cx), int(cy)), (int(r0), int(r0 * g.uniform(0.6, 1.2))), a0, 0, g.uniform(160, 300), 1.0, 3, cv2.LINE_AA)
-        cv2.ellipse(motif, (int(cx), int(cy)), (int(r0 * 0.5), int(r0 * 0.4)), a0 + 40, 0, 250, 1.0, 2, cv2.LINE_AA)
-        for j in range(4):
-            a = np.radians(a0 + j * 60)
-            px, py = cx + np.cos(a) * r0, cy + np.sin(a) * r0
-            cv2.ellipse(motif, (int(px), int(py)), (int(g.integers(10, 22)), int(g.integers(4, 8))), np.degrees(a) + 90, 0, 360, 1.0, -1, cv2.LINE_AA)
-    motif = np.maximum(motif, np.roll(np.flip(motif, 1), rep // 3, 0) * 0.85)
-    tile = np.tile(motif, (S // rep, S // rep))
-    tile = cv2.GaussianBlur(tile, (0, 0), 0.8)
-    white = np.array(s2l(np.array([232, 226, 196]) / 255), np.float32)
-    img = base * (1 - 0.75 * tile[..., None]) + white * 0.75 * tile[..., None]
-    dirt = fbm(S, S, 6, 4, 21)
-    img *= (0.80 + 0.32 * dirt)[..., None]
-    paper = fbm(S, S, 4, 64, 13)
-    save('tapeta_pokoj', img, normal_from_height(paper * 0.25 + tile * 0.25, 3.0), 0.82 + 0.1 * paper); print('tapeta_pokoj')
-
-
-def kilim():
-    """Pasiasty kilim (pionowe pasy: zieleń, czerwień, czerń, biel), 1024 px = 1,4 m szerokości."""
-    if NAMES and 'kilim' not in NAMES: return
-    W_, H_ = 1024, 512
-    cols = {'z': (24, 84, 56), 'zc': (16, 52, 36), 'c': (168, 32, 40), 'cz': (22, 22, 22), 'b': (205, 200, 185), 'r': (190, 120, 120), 'zj': (90, 140, 60)}
-    seq = ['zc', 'b', 'z', 'c', 'z', 'cz', 'z', 'zj', 'r', 'z', 'zc', 'c', 'b', 'z', 'cz', 'z', 'c', 'zc']
-    widths = np.array([3, 1, 4, 1, 3, 1, 5, 1, 1, 4, 2, 1, 1, 3, 1, 4, 1, 3], float)
-    xs = np.concatenate([[0], np.cumsum(widths / widths.sum() * W_)]).astype(int)
-    img = np.zeros((H_, W_, 3), np.float32)
-    for i, k in enumerate(seq):
-        img[:, xs[i]:xs[i + 1]] = s2l(np.array(cols[k]) / 255)
-    # splot: drobne poziome prążki + szum
-    yy = np.arange(H_)[:, None]
-    weave = 0.88 + 0.12 * (np.sin(yy * 2 * np.pi / 4) * 0.5 + 0.5)
-    img *= (weave * (0.9 + 0.2 * fbm(H_, W_, 4, 32, 4)))[..., None]
-    hgt = (np.sin(yy * 2 * np.pi / 4) * 0.5 + 0.5) * np.ones((1, W_))
-    save('kilim', img, normal_from_height(hgt.astype(np.float32), 1.5), np.full((H_, W_), 0.95)); print('kilim')
+    k = cv2.imread(os.path.join(ROOT, 'build', 'tapety', 'pokoj_maska.png'), 0).astype(np.float32) / 255
+    k = cv2.resize(k, (1024, 682), interpolation=cv2.INTER_AREA); m = cv2.resize(np.tile(k, (3, 2)), (2048, 2048), interpolation=cv2.INTER_AREA)
+    base = np.array(s2l(np.array([186, 170, 104]) / 255), np.float32); white = np.array(s2l(np.array([222, 216, 190]) / 255), np.float32)
+    H, W_ = m.shape; fade = .55 + .45 * fbm(H, W_, 4, 5, 3); a = (m * fade)[..., None]
+    img = base * (1 - a) + white * a
+    for sx in (0, 1024): img[:, sx:sx + 2] *= .8   # styk brytów
+    img = _zuzycie(img, 21); paper = fbm(H, W_, 3, 256, 13)
+    save('tapeta_pokoj', img, normal_from_height(cv2.GaussianBlur(paper * .5 + m * .5, (0, 0), .8), 2.0), .74 - .12 * m + .12 * paper); print('tapeta_pokoj', m.shape)
 
 
 def firanka():
@@ -263,7 +251,7 @@ def narzuta():
 
 
 NAMES = sys.argv[1:]
-zdjeciowe(); farba_biala(); tapeta_kuchnia(); tapeta_pokoj(); kilim(); firanka(); chodnik(); narzuta()
+zdjeciowe(); farba_biala(); tapeta_kuchnia(); tapeta_pokoj(); firanka(); chodnik(); narzuta()
 
 
 def pnacza_karta():
