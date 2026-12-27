@@ -6,7 +6,12 @@ Plik do wznowienia pracy po utracie kontekstu. Najpierw przeczytaj INSTRUKCJA.md
 - [x] Materiały obejrzane (referencje/, geo/, fragmenty filmów). Klatki: `narzedzia/kadry.sh` → build/kadry/<film6>_<sek>.jpg (co 0,5 s, bwdif).
 - [ ] Etap 1: kamery i bryła — w toku. Ręczne punkty 2D: `narzedzia/kamery/punkty2d.json`, model: `narzedzia/kamery/model.py`,
       solver: `.venv/bin/python narzedzia/kamery/solve.py [--only=a,b] [--warm]` → build/kamery/*.jpg (nałożenia) + wynik.json.
-- [ ] Etap 2: potok bake + spacer (zlecony agentowi pomocniczemu: blender/zastepcza.py, narzedzia/bake.sh, web/, narzedzia/shot.mjs, docs/POTOK.md).
+- [x] Etap 2: potok bake + spacer działa na atrapie (blender/zastepcza.py). Opis, polecenia i parametry: docs/POTOK.md.
+- [ ] Prawdziwy dom: blender/dom.py (wymiary.py, elewacje.py, pnacza.py), tekstury: narzedzia/pobierz_tekstury.py + tekstury.py.
+
+## Zasada: limit pamięci
+Każdy Blender, bake i ciężki skrypt przez `narzedzia/lim.sh <polecenie>` (24 GB, 900 s; `CZAS=3600` dla długich).
+27.12 ok. 2:47 pętla bez końca w `pnacza.cards()` zjadła 85 GB i oomd ubił całą sesję. Pętle poprawione.
 
 ## Narzędzia
 - `narzedzia/siatka.py kadr wyj [x0 y0 w h] [krok]` — wycinek z siatką współrzędnych do ręcznego odczytu punktów.

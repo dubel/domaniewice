@@ -1,0 +1,302 @@
+"""Przygotowuje tekstury sceny w build/tekstury/: kolor (sRGB, JPG), normalne (GL), mr (G = szorstkość).
+
+Źródła: build/tekstury_src (Poly Haven, CC0; narzedzia/pobierz_tekstury.py) + wzory proceduralne (tapety, kilim,
+firanki, chodnik, narzuta) rysowane tutaj. Kolor średni każdego materiału ustawiany na albedo odczytane z kadrów
+(liniowe RGB), z tekstury bierzemy tylko detal (stosunek do średniej), więc balans bieli zdjęć źródłowych nie przecieka.
+
+.venv/bin/python narzedzia/tekstury.py [nazwa ...]
+"""
+import os, sys
+import numpy as np, cv2
+
+ROOT = os.path.abspath(os.path.join(os.path.dirname(__file__), '..'))
+SRC = os.path.join(ROOT, 'build', 'tekstury_src')
+OUT = os.path.join(ROOT, 'build', 'tekstury')
+os.makedirs(OUT, exist_ok=True)
+rng = np.random.default_rng(7)
+
+
+def s2l(c): return np.where(c <= 0.04045, c / 12.92, ((c + 0.055) / 1.055) ** 2.4)
+def l2s(c): c = np.clip(c, 0, 1); return np.where(c <= 0.0031308, c * 12.92, 1.055 * c ** (1 / 2.4) - 0.055)
+
+
+def load(tid, nm, size):
+    im = cv2.imread(os.path.join(SRC, tid, nm + '.jpg'), cv2.IMREAD_UNCHANGED)
+    if im is None: return None
+    if size and im.shape[0] != size:
+        im = cv2.resize(im, (size, size), interpolation=cv2.INTER_AREA)
+    return im
+
+
+def save(name, kolor_lin=None, normal=None, rough=None, alpha=None, q=90):
+    if kolor_lin is not None:
+        c = (l2s(kolor_lin) * 255 + 0.5).astype(np.uint8)[..., ::-1]
+        if alpha is not None:
+            c = np.dstack([c, (np.clip(alpha, 0, 1) * 255).astype(np.uint8)])
+            cv2.imwrite(os.path.join(OUT, name + '_kolor.png'), c)
+        else:
+            cv2.imwrite(os.path.join(OUT, name + '_kolor.jpg'), c, [cv2.IMWRITE_JPEG_QUALITY, q])
+    if normal is not None:
+        cv2.imwrite(os.path.join(OUT, name + '_normal.jpg'), normal, [cv2.IMWRITE_JPEG_QUALITY, 92])
+    if rough is not None:
+        r = (np.clip(rough, 0, 1) * 255).astype(np.uint8)
+        mr = np.dstack([np.zeros_like(r), r, np.full_like(r, 255)])  # BGR: B=metal 0? -> glTF: R unused, G rough, B metal
+        mr[..., 0] = 0  # B (metal) = 0
+        mr[..., 2] = 255  # R = occlusion/unused
+        cv2.imwrite(os.path.join(OUT, name + '_mr.jpg'), mr, [cv2.IMWRITE_JPEG_QUALITY, 92])
+
+
+def graded(tid, target, size=2048, desat=0.5, contrast=1.0, rough_mul=1.0, rough_add=0.0, normal=True):
+    """Detal z tekstury, średnia = target (liniowe RGB)."""
+    c = s2l(load(tid, 'kolor', size)[..., ::-1].astype(np.float32) / 255)
+    m = c.reshape(-1, 3).mean(0)
+    d = c / m
+    lum = (d * (0.2126, 0.7152, 0.0722)).sum(-1, keepdims=True)
+    d = d * (1 - desat) + lum * desat
+    out = np.asarray(target, np.float32) * np.power(np.maximum(d, 1e-4), contrast)
+    r = load(tid, 'szorstkosc', size)
+    r = (r.astype(np.float32) / 255 if r is not None else np.full(out.shape[:2], 0.8)) * rough_mul + rough_add
+    if r.ndim == 3: r = r[..., 0]
+    n = load(tid, 'normal', size) if normal else None
+    return out, n, r
+
+
+def fbm(h, w, oct=5, base=8, seed=0):
+    g = np.random.default_rng(seed)
+    acc = np.zeros((h, w), np.float32); amp = 1.0; tot = 0
+    for o in range(oct):
+        s = base * 2 ** o
+        n = g.random((s, s)).astype(np.float32)
+        acc += amp * cv2.resize(n, (w, h), interpolation=cv2.INTER_CUBIC); tot += amp; amp *= 0.5
+    return acc / tot
+
+
+def normal_from_height(hgt, strength=2.0):
+    gx = cv2.Sobel(hgt, cv2.CV_32F, 1, 0, ksize=3) * strength
+    gy = cv2.Sobel(hgt, cv2.CV_32F, 0, 1, ksize=3) * strength
+    n = np.dstack([-gx, gy, np.ones_like(hgt)])
+    n /= np.linalg.norm(n, axis=-1, keepdims=True)
+    return ((n * 0.5 + 0.5) * 255).astype(np.uint8)[..., ::-1]
+
+
+# ------------------------------------------------------------------ materiały ze zdjęć
+
+def zdjeciowe():
+    L = lambda *s: tuple(float(v) for v in s2l(np.array(s) / 255))
+    spec = {
+        # nazwa: (źródło, albedo sRGB, desat, kontrast, rough_mul, rough_add, rozmiar)
+        'deski': ('weathered_brown_planks', L(92, 85, 80), 0.6, 0.75, 1.0, 0.05, 2048),
+        'deski_pion': ('weathered_planks', L(98, 92, 88), 0.5, 1.1, 1.0, 0.05, 2048),
+        'podwalina': ('weathered_peeling_timber', L(78, 70, 64), 0.85, 0.9, 1.0, 0.1, 1024),
+        'papa': ('bitumen', L(44, 44, 46), 0.9, 1.3, 1.0, 0.0, 1024),
+        'przyb': ('moss_wood', L(90, 108, 58), 0.15, 1.0, 1.0, 0.1, 1024),
+        'deski_obora': ('weathered_planks', L(150, 146, 136), 0.85, 0.8, 1.0, 0.05, 1024),
+        'sien': ('blue_painted_planks', L(70, 150, 142), 0.05, 1.0, 1.0, 0.0, 1024),
+        'cegla': ('brick_4', L(112, 52, 42), 0.25, 1.05, 1.0, 0.0, 1024),
+        'kamien': ('stone_wall', L(140, 136, 128), 0.6, 1.1, 1.0, 0.0, 1024),
+        'trawa': ('sparse_grass', L(70, 125, 40), 0.0, 1.0, 1.0, 0.0, 1024),
+        'ziemia': ('forest_ground_06', L(78, 66, 54), 0.4, 1.0, 1.0, 0.0, 1024),
+        'beton': ('concrete_floor_worn_001', L(146, 142, 134), 0.85, 1.0, 1.0, 0.0, 1024),
+        'podloga_pokoj': ('wood_floor_worn', L(112, 46, 32), 0.3, 1.0, 0.8, 0.05, 1024),
+        'podloga': ('raw_wooden_floor_01', L(70, 60, 52), 0.6, 1.0, 1.0, 0.05, 1024),
+        'sufit': ('white_plaster_rough_01', L(214, 212, 204), 1.0, 0.5, 1.0, 0.1, 1024),
+        'kora': ('tree_bark_03', L(88, 84, 76), 0.6, 1.2, 1.0, 0.0, 1024),
+    }
+    for name, (tid, tgt, ds, ct, rm, ra, sz) in spec.items():
+        if NAMES and name not in NAMES: continue
+        c, n, r = graded(tid, tgt, sz, ds, ct, rm, ra)
+        save(name, c, n, r); print(name)
+
+
+def farba_biala():
+    """Łuszcząca się biała farba na szarym drewnie: maska farby z tekstury (turkus → biel)."""
+    if NAMES and 'farba_biala' not in NAMES and 'drzwi_biale' not in NAMES: return
+    src = load('wood_peeling_paint_weathered', 'kolor', 1024)[..., ::-1].astype(np.float32) / 255
+    hsv = cv2.cvtColor((src * 255).astype(np.uint8), cv2.COLOR_RGB2HSV).astype(np.float32)
+    # farba = chłodne, ciemne-niebieskie; drewno = cieplejsze, jaśniejsze
+    paint = ((hsv[..., 0] > 70) & (hsv[..., 0] < 130)).astype(np.float32)
+    paint = cv2.GaussianBlur(paint, (0, 0), 1.0)
+    lum = s2l(src).mean(-1); lum = lum / lum.mean()
+    wood = np.array(s2l(np.array([120, 112, 104]) / 255), np.float32) * lum[..., None] ** 1.2
+    white = np.array(s2l(np.array([214, 214, 206]) / 255), np.float32) * (0.92 + 0.08 * lum[..., None])
+    n = load('wood_peeling_paint_weathered', 'normal', 1024)
+    r = load('wood_peeling_paint_weathered', 'szorstkosc', 1024)[..., 0] / 255.0
+    for nm, keep in (('farba_biala', 0.0), ('drzwi_biale', 0.55)):
+        m = np.clip(paint + keep, 0, 1)[..., None]
+        save(nm, white * m + wood * (1 - m), n, r * (1 - 0.4 * m[..., 0]) + 0.1); print(nm)
+
+
+# ------------------------------------------------------------------ wzory proceduralne
+
+def tapeta_kuchnia():
+    """Niebieskoturkusowa tapeta w drobne białe kwiatki (raport ~6 cm), 1024 px = 0,5 m."""
+    if NAMES and 'tapeta_kuchnia' not in NAMES: return
+    S = 1024; rep = 128  # 6,25 cm
+    base = np.array(s2l(np.array([46, 128, 138]) / 255), np.float32)
+    img = np.ones((S, S, 3), np.float32) * base
+    flower = np.zeros((rep, rep), np.float32)
+    # kwiatek: 5 płatków + środek, drugi mniejszy w półraporcie
+    for (cx, cy, rr) in ((rep * 0.3, rep * 0.3, rep * 0.12), (rep * 0.78, rep * 0.75, rep * 0.08)):
+        for k in range(5):
+            a = k * 2 * np.pi / 5
+            cv2.ellipse(flower, (int(cx + np.cos(a) * rr), int(cy + np.sin(a) * rr)), (int(rr * 0.75), int(rr * 0.42)),
+                        np.degrees(a), 0, 360, 1.0, -1, cv2.LINE_AA)
+        cv2.circle(flower, (int(cx), int(cy)), int(rr * 0.35), 0.55, -1, cv2.LINE_AA)
+    # gałązki
+    cv2.line(flower, (int(rep * 0.42), int(rep * 0.42)), (int(rep * 0.66), int(rep * 0.65)), 0.7, 2, cv2.LINE_AA)
+    cv2.ellipse(flower, (int(rep * 0.55), int(rep * 0.5)), (7, 3), 40, 0, 360, 0.8, -1, cv2.LINE_AA)
+    tile = np.tile(flower, (S // rep, S // rep))
+    sh = np.roll(np.roll(tile, rep // 2, 1), rep // 2, 0)
+    pat = np.clip(tile + 0.5 * sh * (fbm(S, S, 3, 4, 3) > 0.45), 0, 1)
+    white = np.array(s2l(np.array([205, 222, 222]) / 255), np.float32)
+    img = img * (1 - pat[..., None] * 0.85) + white * pat[..., None] * 0.85
+    # zabrudzenie, zacieki, wyblaknięcie
+    dirt = fbm(S, S, 6, 4, 5)
+    img *= (0.82 + 0.3 * dirt)[..., None]
+    streak = cv2.GaussianBlur(rng.random((1, S)).astype(np.float32), (0, 0), 6)
+    img *= (0.95 + 0.1 * np.repeat(streak, S, 0))[..., None]
+    paper = fbm(S, S, 4, 64, 9)
+    save('tapeta_kuchnia', img, normal_from_height(paper * 0.3 + pat * 0.15, 3.0), 0.8 + 0.1 * paper); print('tapeta_kuchnia')
+
+
+def tapeta_pokoj():
+    """Żółta tapeta z białym ornamentem roślinnym (raport ~25 cm), 1024 px = 0,5 m."""
+    if NAMES and 'tapeta_pokoj' not in NAMES: return
+    S = 1024; rep = 512
+    base = np.array(s2l(np.array([196, 178, 104]) / 255), np.float32)
+    motif = np.zeros((rep, rep), np.float32)
+    g = np.random.default_rng(11)
+    # wici: łuki i spirale + liście (styl tapet PRL)
+    for k in range(7):
+        cx, cy = g.integers(40, rep - 40, 2)
+        r0 = g.integers(30, 90)
+        a0 = g.uniform(0, 360)
+        cv2.ellipse(motif, (int(cx), int(cy)), (int(r0), int(r0 * g.uniform(0.6, 1.2))), a0, 0, g.uniform(160, 300), 1.0, 3, cv2.LINE_AA)
+        cv2.ellipse(motif, (int(cx), int(cy)), (int(r0 * 0.5), int(r0 * 0.4)), a0 + 40, 0, 250, 1.0, 2, cv2.LINE_AA)
+        for j in range(4):
+            a = np.radians(a0 + j * 60)
+            px, py = cx + np.cos(a) * r0, cy + np.sin(a) * r0
+            cv2.ellipse(motif, (int(px), int(py)), (int(g.integers(10, 22)), int(g.integers(4, 8))), np.degrees(a) + 90, 0, 360, 1.0, -1, cv2.LINE_AA)
+    motif = np.maximum(motif, np.roll(np.flip(motif, 1), rep // 3, 0) * 0.85)
+    tile = np.tile(motif, (S // rep, S // rep))
+    tile = cv2.GaussianBlur(tile, (0, 0), 0.8)
+    white = np.array(s2l(np.array([232, 226, 196]) / 255), np.float32)
+    img = base * (1 - 0.75 * tile[..., None]) + white * 0.75 * tile[..., None]
+    dirt = fbm(S, S, 6, 4, 21)
+    img *= (0.80 + 0.32 * dirt)[..., None]
+    paper = fbm(S, S, 4, 64, 13)
+    save('tapeta_pokoj', img, normal_from_height(paper * 0.25 + tile * 0.25, 3.0), 0.82 + 0.1 * paper); print('tapeta_pokoj')
+
+
+def kilim():
+    """Pasiasty kilim (pionowe pasy: zieleń, czerwień, czerń, biel), 1024 px = 1,4 m szerokości."""
+    if NAMES and 'kilim' not in NAMES: return
+    W_, H_ = 1024, 512
+    cols = {'z': (24, 84, 56), 'zc': (16, 52, 36), 'c': (168, 32, 40), 'cz': (22, 22, 22), 'b': (205, 200, 185), 'r': (190, 120, 120), 'zj': (90, 140, 60)}
+    seq = ['zc', 'b', 'z', 'c', 'z', 'cz', 'z', 'zj', 'r', 'z', 'zc', 'c', 'b', 'z', 'cz', 'z', 'c', 'zc']
+    widths = np.array([3, 1, 4, 1, 3, 1, 5, 1, 1, 4, 2, 1, 1, 3, 1, 4, 1, 3], float)
+    xs = np.concatenate([[0], np.cumsum(widths / widths.sum() * W_)]).astype(int)
+    img = np.zeros((H_, W_, 3), np.float32)
+    for i, k in enumerate(seq):
+        img[:, xs[i]:xs[i + 1]] = s2l(np.array(cols[k]) / 255)
+    # splot: drobne poziome prążki + szum
+    yy = np.arange(H_)[:, None]
+    weave = 0.88 + 0.12 * (np.sin(yy * 2 * np.pi / 4) * 0.5 + 0.5)
+    img *= (weave * (0.9 + 0.2 * fbm(H_, W_, 4, 32, 4)))[..., None]
+    hgt = (np.sin(yy * 2 * np.pi / 4) * 0.5 + 0.5) * np.ones((1, W_))
+    save('kilim', img, normal_from_height(hgt.astype(np.float32), 1.5), np.full((H_, W_), 0.95)); print('kilim')
+
+
+def firanka():
+    """Koronkowa firanka (alfa): siatka + ornament w romby; 1024 px = 0,6 m."""
+    if NAMES and 'firanka' not in NAMES: return
+    S = 1024
+    yy, xx = np.mgrid[0:S, 0:S].astype(np.float32)
+    mesh = ((np.abs(((xx + yy) % 12) - 6) < 0.9) | (np.abs(((xx - yy) % 12) - 6) < 0.9)).astype(np.float32) * 0.55
+    # romby i kwiaty
+    cell = 256
+    u = (xx % cell) / cell - 0.5; v = (yy % cell) / cell - 0.5
+    rhomb = (np.abs(np.abs(u) + np.abs(v) - 0.33) < 0.03).astype(np.float32)
+    flower = ((u * u + v * v) < 0.012).astype(np.float32) * 0.9
+    petals = (np.abs(np.sqrt(u * u + v * v) - 0.17) < 0.04).astype(np.float32) * (np.cos(np.arctan2(v, u) * 6) > 0.2)
+    dense = np.clip(mesh + rhomb + flower + petals * 0.9, 0, 1)
+    dense = cv2.GaussianBlur(dense, (0, 0), 0.7)
+    col = np.ones((S, S, 3), np.float32) * np.array(s2l(np.array([228, 226, 214]) / 255), np.float32)
+    save('firanka', col, None, None, alpha=dense * 0.95); print('firanka')
+
+
+def chodnik():
+    """Zielony chodnik z ornamentem (pokój)."""
+    if NAMES and 'chodnik' not in NAMES: return
+    W_, H_ = 512, 1024
+    base = np.array(s2l(np.array([70, 92, 66]) / 255), np.float32)
+    img = np.ones((H_, W_, 3), np.float32) * base
+    m = np.zeros((H_, W_), np.float32)
+    cv2.rectangle(m, (30, 30), (W_ - 30, H_ - 30), 1, 10)
+    cv2.rectangle(m, (60, 60), (W_ - 60, H_ - 60), 1, 4)
+    for k in range(6):
+        cy = 140 + k * 150
+        cv2.ellipse(m, (W_ // 2, cy), (120, 55), 0, 0, 360, 1, 6)
+        cv2.ellipse(m, (W_ // 2, cy), (50, 22), 0, 0, 360, 1, -1)
+    ochre = np.array(s2l(np.array([170, 140, 80]) / 255), np.float32)
+    img = img * (1 - 0.8 * m[..., None]) + ochre * 0.8 * m[..., None]
+    img *= (0.8 + 0.35 * fbm(H_, W_, 5, 8, 17))[..., None]
+    save('chodnik', img, normal_from_height(fbm(H_, W_, 3, 128, 2), 2), np.full((H_, W_), 0.95)); print('chodnik')
+
+
+def narzuta():
+    """Szarobiała narzuta z dużym ornamentem (tapczan)."""
+    if NAMES and 'narzuta' not in NAMES: return
+    S = 1024
+    yy, xx = np.mgrid[0:S, 0:S].astype(np.float32) / S
+    u, v = (xx - 0.5) * 2, (yy - 0.5) * 2
+    r = np.sqrt((u / 0.8) ** 2 + (v / 0.45) ** 2)
+    pat = (np.abs(r - 0.8) < 0.06) | (np.abs(r - 0.55) < 0.03) | ((r < 0.3) & (np.cos(np.arctan2(v, u) * 8) > 0))
+    pat = pat.astype(np.float32)
+    small = ((np.sin(xx * 2 * np.pi * 24) * np.sin(yy * 2 * np.pi * 24)) > 0.4).astype(np.float32) * (r > 0.95)
+    m = np.clip(pat + small * 0.7, 0, 1)
+    light = np.array(s2l(np.array([200, 198, 190]) / 255), np.float32)
+    dark = np.array(s2l(np.array([96, 92, 90]) / 255), np.float32)
+    img = light * (1 - m[..., None]) + dark * m[..., None]
+    img *= (0.88 + 0.2 * fbm(S, S, 4, 16, 8))[..., None]
+    save('narzuta', img, normal_from_height(fbm(S, S, 3, 256, 1), 1.5), np.full((S, S), 0.95)); print('narzuta')
+
+
+NAMES = sys.argv[1:]
+zdjeciowe(); farba_biala(); tapeta_kuchnia(); tapeta_pokoj(); kilim(); firanka(); chodnik(); narzuta()
+
+
+def pnacza_karta():
+    """Kurtyna zwisających pędów (RGBA), 1024×2048 px = 1 m × 2 m; u powtarzalne, góra gęsta, dół rzadki."""
+    if NAMES and 'pnacza_karta' not in NAMES: return
+    W_, H_ = 1024, 2048
+    S = 2  # nadpróbkowanie
+    acc = np.zeros((H_ * S // 2, W_ * S // 2), np.float32)  # rysujemy w połowie rozdzielczości ×2 = pełna
+    acc = np.zeros((H_, W_), np.float32)
+    shade = np.zeros((H_, W_), np.float32)
+    g = np.random.default_rng(23)
+    n = 420
+    for i in range(n):
+        x0 = g.uniform(0, W_)
+        length = H_ * g.uniform(0.25, 1.0) ** 0.7
+        y0 = g.uniform(-40, 120) if g.random() < 0.85 else g.uniform(0, H_ * 0.5)
+        amp = g.uniform(4, 30); fr = g.uniform(1.0, 4.0) / 1000; ph = g.uniform(0, 6.28); drift = g.uniform(-0.12, 0.12)
+        th = g.uniform(1.0, 4.0)
+        ys = np.arange(y0, min(H_, y0 + length), 6.0)
+        xs = x0 + amp * np.sin(ph + ys * fr * 6.28) + drift * (ys - y0) + g.normal(0, 1.2, len(ys)).cumsum() * 0.6
+        tone = g.uniform(0.6, 1.25)
+        for k in range(len(ys) - 1):
+            t = th * (1 - 0.6 * (ys[k] - y0) / max(length, 1))
+            for dx in (-W_, 0, W_):  # zawijanie w poziomie
+                p1 = (int(xs[k] + dx), int(ys[k])); p2 = (int(xs[k + 1] + dx), int(ys[k + 1]))
+                cv2.line(acc, p1, p2, 1.0, max(1, int(round(t))), cv2.LINE_AA)
+                cv2.line(shade, p1, p2, tone, max(1, int(round(t))), cv2.LINE_AA)
+    alpha = np.clip(acc, 0, 1)
+    tone = np.where(acc > 0, shade / np.maximum(acc, 1e-3), 1.0)
+    base = np.array(s2l(np.array([128, 112, 104]) / 255), np.float32)
+    col = base * np.clip(tone, 0.4, 1.5)[..., None] * (0.85 + 0.3 * fbm(H_, W_, 4, 16, 3))[..., None]
+    save('pnacza_karta', col, None, None, alpha=alpha)
+    print('pnacza_karta')
+
+
+pnacza_karta()

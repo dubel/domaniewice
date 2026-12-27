@@ -38,8 +38,8 @@ def points(p):
         'RS': (xr, -oy, Hr), 'RN': (xr, L + oy, Hr),  # xr nadpisywane przez D/2 gdy SYM
         'CSE': (D, 0, 0),                        # narożnik szczytu płd. / przybudówki na podwalinie
         'GSE': (D + p['A'], 0, 0),               # zewn. narożnik przybudówki (sień) na gruncie
-        'ESE': (D + p['A'] + ox, -oy, p['Hb']),  # okap przybudówki
-        'ESB': (D + ox, -oy, p['Hbm']),          # punkt na krawędzi tylnej połaci nad ścianą tylną
+        'ESE': (D + p['A'] + 0.30, -oy - 0.06, p['Hb']),  # narożnik okapu przybudówki (szczyt płd.)
+        'ESB': (D + 0.15, -oy, p['Hbm']),          # narożnik okapu tylnej połaci głównej (szczyt płd.)
         'DTL': (p['Dw0'], 0, p['Dwh']), 'DTR': (p['Dw1'], 0, p['Dwh']),
         'DBL': (p['Dw0'], 0, 0.15), 'DBR': (p['Dw1'], 0, 0.15),
     }

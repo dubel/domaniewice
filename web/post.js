@@ -1,0 +1,294 @@
+// HDR pipeline: scene into an FP16 multisampled target (with depth), optional sun shafts (single
+// scattering ray-marched through the sun's shadow map at half resolution), automatic exposure from the
+// luminance (mip chain down to 1x1, adapted over time), bloom on the exposed image, then AgX to screen.
+import * as THREE from 'three';
+import { FullScreenQuad } from 'three/addons/postprocessing/Pass.js';
+import { UnrealBloomPass } from 'three/addons/postprocessing/UnrealBloomPass.js';
+
+const LUM_SIZE = 256; // luminance target; its last mip (level 8) is the average
+const MARCH_STEPS = 32;
+const quadVertex = /* glsl */ `varying vec2 vUv; void main() { vUv = uv; gl_Position = vec4(position.xy, 0.0, 1.0); }`;
+
+function halfFloatTarget(w, h, options = {}) {
+  return new THREE.WebGLRenderTarget(w, h, { type: THREE.HalfFloatType, depthBuffer: false, ...options });
+}
+
+export class HdrPipeline {
+  // key: middle grey the metered luminance is mapped to; ev: exposure compensation in stops.
+  // adapt: how far the exposure follows the metered luminance (1 = fully, like a camera's auto mode;
+  // 0.6 = interiors stay ~2 EV darker than full adaptation, as the eye/film sees them coming from outside);
+  // reference: luminance where partial adaptation matches full adaptation (outdoor average).
+  // sun: DirectionalLight with a PCF shadow map, enables the shafts; density: scattering per metre.
+  // setProbes(grid) adds light from the surroundings scattered by the air (mean probe irradiance / pi).
+  constructor(renderer, { key = 0.18, ev = 0, adaptRate = 1.5, bloom = 0.12, sun = null, density = 0.02,
+    maxDistance = 40, adapt = 1, reference = 0.18 } = {}) {
+    this.renderer = renderer;
+    this.key = key;
+    this.ev = ev;
+    this.adaptRate = adaptRate;
+    this.reset = true;
+    this.sun = sun;
+    this.density = density;
+    this.adapt = adapt;
+    this.reference = reference;
+
+    this.sceneTarget = halfFloatTarget(1, 1, { depthBuffer: true, samples: 4 });
+    this.sceneTarget.depthTexture = new THREE.DepthTexture(1, 1); // unsigned int: matches the 24-bit multisampled depth for the resolve blit
+    this.air = halfFloatTarget(1, 1, { minFilter: THREE.LinearFilter, magFilter: THREE.LinearFilter });
+    // Temporal accumulation of the shafts: the march jitter changes every frame and the history is
+    // reprojected with last frame's camera, so few steps converge to smooth beams without banding.
+    this.airHistory = [0, 1].map(() => halfFloatTarget(1, 1, { minFilter: THREE.LinearFilter, magFilter: THREE.LinearFilter }));
+    this.previousViewProjection = new THREE.Matrix4();
+    this.frame = 0;
+    this.composed = halfFloatTarget(1, 1);
+    this.exposed = halfFloatTarget(1, 1);
+    this.lum = halfFloatTarget(LUM_SIZE, LUM_SIZE, {
+      generateMipmaps: true, minFilter: THREE.LinearMipmapLinearFilter, magFilter: THREE.LinearFilter,
+    });
+    this.adapted = [halfFloatTarget(1, 1), halfFloatTarget(1, 1)];
+
+    this.airQuad = new FullScreenQuad(new THREE.ShaderMaterial({
+      defines: { STEPS: MARCH_STEPS },
+      uniforms: {
+        depthTex: { value: null }, shadowMap: { value: null }, shadowMatrix: { value: new THREE.Matrix4() },
+        invProjection: { value: new THREE.Matrix4() }, cameraWorld: { value: new THREE.Matrix4() },
+        eye: { value: new THREE.Vector3() }, sunDir: { value: new THREE.Vector3() },
+        sunRadiance: { value: new THREE.Color() }, density: { value: density },
+        maxDistance: { value: maxDistance }, g: { value: 0.55 }, frame: { value: 0 },
+        probeMean: { value: null }, probeOrigin: { value: new THREE.Vector3() },
+        probeExtent: { value: new THREE.Vector3(1, 1, 1) }, probeDims: { value: new THREE.Vector3(1, 1, 1) },
+        useProbes: { value: 0 },
+      },
+      vertexShader: quadVertex,
+      fragmentShader: /* glsl */ `
+        uniform sampler2D depthTex; uniform sampler2DShadow shadowMap; uniform sampler3D probeMean;
+        uniform mat4 shadowMatrix, invProjection, cameraWorld;
+        uniform vec3 eye, sunDir, sunRadiance, probeOrigin, probeExtent, probeDims;
+        uniform float density, maxDistance, g, useProbes, frame;
+        vec3 ambientRadiance(vec3 p) {
+          vec3 t = clamp((p - probeOrigin) / probeExtent, 0.0, 1.0);
+          return texture(probeMean, (t * (probeDims - 1.0) + 0.5) / probeDims).rgb * (useProbes / 3.14159265);
+        }
+        varying vec2 vUv;
+        float ign(vec2 p) { return fract(52.9829189 * fract(dot(p, vec2(0.06711056, 0.00583715)))); }
+        void main() {
+          vec4 v = invProjection * vec4(vUv * 2.0 - 1.0, texture2D(depthTex, vUv).r * 2.0 - 1.0, 1.0);
+          vec3 world = (cameraWorld * vec4(v.xyz / v.w, 1.0)).xyz;
+          vec3 ray = world - eye;
+          float len = min(length(ray), maxDistance);
+          ray = normalize(ray);
+          float stepLen = len / float(STEPS), jitter = ign(gl_FragCoord.xy + frame * 5.588238);
+          float lit = 0.0;
+          vec3 around = vec3(0.0);
+          for (int i = 0; i < STEPS; ++i) {
+            float t = (float(i) + jitter) * stepLen;
+            vec3 p = eye + ray * t;
+            vec4 s = shadowMatrix * vec4(p, 1.0);
+            float visible = all(greaterThan(s.xyz, vec3(0.0))) && all(lessThan(s.xyz, vec3(1.0)))
+              ? texture(shadowMap, vec3(s.xy, s.z - 0.0005)) : 1.0;
+            float transmitted = exp(-density * t);
+            lit += visible * transmitted;
+            around += ambientRadiance(p) * transmitted;
+          }
+          float cosTheta = dot(ray, sunDir);
+          float phase = (1.0 - g * g) / (12.5663706 * pow(1.0 + g * g - 2.0 * g * cosTheta, 1.5)); // Henyey-Greenstein
+          float transmittance = exp(-density * len);
+          // Single scattering of the sun plus light from the surroundings (isotropic, from the probes).
+          vec3 inscatter = (sunRadiance * phase * lit + around) * density * stepLen;
+          gl_FragColor = vec4(inscatter, transmittance);
+        }`,
+    }));
+    this.resolveQuad = new FullScreenQuad(new THREE.ShaderMaterial({
+      uniforms: {
+        current: { value: null }, history: { value: null }, depthTex: { value: null },
+        invProjection: { value: new THREE.Matrix4() }, cameraWorld: { value: new THREE.Matrix4() },
+        previousViewProjection: { value: new THREE.Matrix4() }, texel: { value: new THREE.Vector2() },
+        blend: { value: 1 },
+      },
+      vertexShader: quadVertex,
+      fragmentShader: /* glsl */ `
+        uniform sampler2D current, history, depthTex;
+        uniform mat4 invProjection, cameraWorld, previousViewProjection;
+        uniform vec2 texel; uniform float blend;
+        varying vec2 vUv;
+        void main() {
+          vec4 now = texture2D(current, vUv);
+          // Clamp the history to this frame's 3x3 neighbourhood: kills most ghosting on disocclusion.
+          vec4 lo = now, hi = now;
+          for (int y = -1; y <= 1; ++y) for (int x = -1; x <= 1; ++x) {
+            vec4 n = texture2D(current, vUv + vec2(x, y) * texel);
+            lo = min(lo, n); hi = max(hi, n);
+          }
+          vec4 v = invProjection * vec4(vUv * 2.0 - 1.0, texture2D(depthTex, vUv).r * 2.0 - 1.0, 1.0);
+          vec4 prev = previousViewProjection * cameraWorld * vec4(v.xyz / v.w, 1.0);
+          vec2 prevUv = prev.xy / prev.w * 0.5 + 0.5;
+          bool inside = all(greaterThan(prevUv, vec2(0.0))) && all(lessThan(prevUv, vec2(1.0)));
+          vec4 old = clamp(texture2D(history, prevUv), lo, hi);
+          gl_FragColor = inside ? mix(old, now, blend) : now;
+        }`,
+    }));
+    this.composeQuad = new FullScreenQuad(new THREE.ShaderMaterial({
+      uniforms: { scene: { value: null }, air: { value: null }, useAir: { value: 0 } },
+      vertexShader: quadVertex,
+      fragmentShader: /* glsl */ `
+        uniform sampler2D scene, air; uniform float useAir; varying vec2 vUv;
+        void main() {
+          vec3 c = texture2D(scene, vUv).rgb;
+          vec4 a = mix(vec4(0.0, 0.0, 0.0, 1.0), texture2D(air, vUv), useAir);
+          gl_FragColor = vec4(c * a.a + a.rgb, 1.0);
+        }`,
+    }));
+    this.lumQuad = new FullScreenQuad(new THREE.ShaderMaterial({
+      uniforms: { scene: { value: null } },
+      vertexShader: quadVertex,
+      fragmentShader: /* glsl */ `
+        uniform sampler2D scene; varying vec2 vUv;
+        void main() {
+          float l = min(dot(texture2D(scene, vUv).rgb, vec3(0.2126, 0.7152, 0.0722)), 1e3);
+          gl_FragColor = vec4(log(max(l, 1e-4)), l, 0.0, 1.0); // mips average both
+        }`,
+    }));
+    this.adaptQuad = new FullScreenQuad(new THREE.ShaderMaterial({
+      uniforms: { lum: { value: null }, previous: { value: null }, blend: { value: 1 } },
+      vertexShader: quadVertex,
+      fragmentShader: /* glsl */ `
+        uniform sampler2D lum, previous; uniform float blend;
+        void main() {
+          // Metering: a pure log-average lets large dark areas push the exposure up by orders of
+          // magnitude (Sponza's arcades); weighting it towards the arithmetic mean meters like a
+          // camera's matrix mode and keeps sunlit stone from clipping.
+          vec2 m = textureLod(lum, vec2(0.5), ${Math.log2(LUM_SIZE).toFixed(1)}).rg;
+          float current = exp(0.25 * m.r + 0.75 * log(max(m.g, 1e-4)));
+          float before = texture2D(previous, vec2(0.5)).r;
+          gl_FragColor = vec4(mix(before, current, blend), 0.0, 0.0, 1.0);
+        }`,
+    }));
+    this.exposeQuad = new FullScreenQuad(new THREE.ShaderMaterial({
+      uniforms: { scene: { value: null }, adapted: { value: null }, key: { value: key }, compensation: { value: 1 },
+        adapt: { value: adapt }, reference: { value: reference } },
+      vertexShader: quadVertex,
+      fragmentShader: /* glsl */ `
+        uniform sampler2D scene, adapted; uniform float key, compensation, adapt, reference; varying vec2 vUv;
+        void main() {
+          float average = max(texture2D(adapted, vec2(0.5)).r, 1e-4);
+          float metered = pow(average, adapt) * pow(max(reference, 1e-4), 1.0 - adapt);
+          float exposure = clamp(key / metered, 0.25, 64.0) * compensation;
+          gl_FragColor = vec4(texture2D(scene, vUv).rgb * exposure, 1.0);
+        }`,
+    }));
+    this.outputQuad = new FullScreenQuad(new THREE.ShaderMaterial({
+      uniforms: { image: { value: null } },
+      vertexShader: quadVertex,
+      fragmentShader: /* glsl */ `
+        uniform sampler2D image; varying vec2 vUv;
+        void main() {
+          gl_FragColor = vec4(texture2D(image, vUv).rgb, 1.0);
+          #include <tonemapping_fragment>
+          #include <colorspace_fragment>
+        }`,
+      toneMapped: true,
+    }));
+    // Bloom works on the exposed image, so its threshold means "brighter than display white".
+    this.bloom = new UnrealBloomPass(new THREE.Vector2(1, 1), bloom, 0.3, 1.0);
+  }
+
+  setProbes(grid) {
+    const a = this.airQuad.material.uniforms;
+    a.probeMean.value = grid.meanTexture;
+    a.probeOrigin.value.copy(grid.origin);
+    a.probeExtent.value.copy(grid.extent);
+    a.probeDims.value.copy(grid.dims);
+    a.useProbes.value = 1;
+  }
+
+  // Debug readback of the adapted average luminance (stalls the GPU; not for every frame).
+  readAverage() {
+    const out = new Uint16Array(4);
+    this.renderer.readRenderTargetPixels(this.adapted[0], 0, 0, 1, 1, out);
+    return THREE.DataUtils.fromHalfFloat(out[0]);
+  }
+
+  setSize(w, h) {
+    this.sceneTarget.setSize(w, h);
+    this.air.setSize(Math.max(1, w >> 1), Math.max(1, h >> 1));
+    for (const t of this.airHistory) t.setSize(Math.max(1, w >> 1), Math.max(1, h >> 1));
+    this.resolveQuad.material.uniforms.texel.value.set(1 / Math.max(1, w >> 1), 1 / Math.max(1, h >> 1));
+    this.reset = true;
+    this.composed.setSize(w, h);
+    this.exposed.setSize(w, h);
+    this.bloom.setSize(w, h);
+  }
+
+  render(scene, camera, dt) {
+    const r = this.renderer;
+    r.setRenderTarget(this.sceneTarget);
+    r.render(scene, camera);
+
+    const shadow = this.sun?.visible && this.sun.shadow.map?.depthTexture;
+    const useAir = shadow && this.density > 0;
+    if (useAir) {
+      const a = this.airQuad.material.uniforms;
+      a.depthTex.value = this.sceneTarget.depthTexture;
+      a.shadowMap.value = shadow;
+      a.shadowMatrix.value.copy(this.sun.shadow.matrix);
+      a.invProjection.value.copy(camera.projectionMatrixInverse);
+      a.cameraWorld.value.copy(camera.matrixWorld);
+      a.eye.value.setFromMatrixPosition(camera.matrixWorld);
+      a.sunDir.value.subVectors(this.sun.position, this.sun.target.position).normalize();
+      a.sunRadiance.value.copy(this.sun.color).multiplyScalar(this.sun.intensity);
+      a.density.value = this.density;
+      a.frame.value = this.frame % 64;
+      r.setRenderTarget(this.air);
+      this.airQuad.render(r);
+      const [history, out] = this.airHistory;
+      const v = this.resolveQuad.material.uniforms;
+      v.current.value = this.air.texture;
+      v.history.value = history.texture;
+      v.depthTex.value = this.sceneTarget.depthTexture;
+      v.invProjection.value.copy(camera.projectionMatrixInverse);
+      v.cameraWorld.value.copy(camera.matrixWorld);
+      v.previousViewProjection.value.copy(this.previousViewProjection);
+      v.blend.value = this.reset ? 1 : 0.12;
+      r.setRenderTarget(out);
+      this.resolveQuad.render(r);
+      this.airHistory.reverse();
+    }
+    const c = this.composeQuad.material.uniforms;
+    c.scene.value = this.sceneTarget.texture;
+    c.air.value = this.airHistory[0].texture; // the target just resolved into
+    c.useAir.value = useAir ? 1 : 0;
+    r.setRenderTarget(this.composed);
+    this.composeQuad.render(r);
+
+    this.lumQuad.material.uniforms.scene.value = this.composed.texture;
+    r.setRenderTarget(this.lum);
+    this.lumQuad.render(r);
+
+    const [prev, next] = this.adapted;
+    const u = this.adaptQuad.material.uniforms;
+    u.lum.value = this.lum.texture;
+    u.previous.value = prev.texture;
+    u.blend.value = this.reset ? 1 : 1 - Math.exp(-dt * this.adaptRate);
+    this.reset = false;
+    this.frame++;
+    this.previousViewProjection.multiplyMatrices(camera.projectionMatrix, camera.matrixWorldInverse);
+    r.setRenderTarget(next);
+    this.adaptQuad.render(r);
+    this.adapted.reverse();
+
+    const e = this.exposeQuad.material.uniforms;
+    e.scene.value = this.composed.texture;
+    e.adapted.value = next.texture;
+    e.compensation.value = 2 ** this.ev;
+    e.adapt.value = this.adapt;
+    e.reference.value = this.reference;
+    r.setRenderTarget(this.exposed);
+    this.exposeQuad.render(r);
+
+    this.bloom.render(r, null, this.exposed, dt, false);
+
+    this.outputQuad.material.uniforms.image.value = this.exposed.texture;
+    r.setRenderTarget(null);
+    this.outputQuad.render(r);
+  }
+}

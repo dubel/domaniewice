@@ -1,0 +1,14 @@
+# Licencje i źródła
+
+| Składnik | Wersja | Licencja | Gdzie / do czego |
+| --- | --- | --- | --- |
+| [three.js](https://github.com/mrdoob/three.js) | 0.187.0 | MIT | `node_modules/`, podgląd `web/` |
+| [three-mesh-bvh](https://github.com/gkjohnson/three-mesh-bvh) | 0.9.18 | MIT | `node_modules/`, kolizje przy chodzeniu |
+| [puppeteer-core](https://github.com/puppeteer/puppeteer) | 23.11.1 | Apache-2.0 | `node_modules/` (dev), zrzuty i testy headless |
+| gi-baker (`~/Projects/gi-baker`) | 2026-12 | kod autora (do ustalenia przez autora) | bake GI; `web/post.js`, `web/walk.js`, `web/gputimer.js` skopiowane z jego podglądu |
+| asylum (`~/Projects/asylum`) | 2026-12 | kod autora (do ustalenia przez autora) | `web/probes.js` (wersja z grupami lamp), szkielet `web/main.js` |
+| [Embree](https://github.com/RenderKit/embree) 4 | systemowa | Apache-2.0 | używany przez gi-baker |
+| [Open Image Denoise](https://github.com/RenderKit/oidn) 2 | systemowa | Apache-2.0 | odszumianie lightmapy w gi-bakerze |
+| [xatlas](https://github.com/jpcy/xatlas), [cgltf](https://github.com/jkuhlmann/cgltf), [stb](https://github.com/nothings/stb) | wbudowane w gi-baker | MIT (stb: MIT lub public domain) | atlas UV1, wczytywanie glTF, zapis obrazów |
+| [Blender](https://www.blender.org/) | 5.3 | GPL-2.0-or-later (narzędzie, nie dystrybuowany) | budowa sceny, eksport glTF |
+| Google Chrome | systemowy | licencja Google (narzędzie) | headless render zrzutów |

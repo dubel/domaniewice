@@ -17,7 +17,7 @@ Pewność: **W** wysoka, **Ś** średnia, **N** niska. Osie umowne (front = zach
 Kamery i błąd: patrz docs/RAPORT.md (tabela). Punkty odczytane ręcznie, ±3–5 px.
 
 ## Rozbieżności nagranie ↔ instrukcja / zewnątrz ↔ środek
-- **Pokój od środka krótszy niż wynika z frontu.** Na kadrze 153802 t=53,5 s (od drzwi kuchni w stronę okien) odstęp od okna W1 do narożnika z telewizorem to ok. 0,35–0,45 m, a z zewnątrz od opaski W1 do narożnika płn.-zach. jest ok. 1,0 m. Dwurapportowy test (dwustosunek 4 krawędzi pionowych) daje ścianę płn. pokoju ok. 0,5 m bliżej niż lico ściany szczytowej. Hipotezy: gruba ściana szczytowa / obłożenie od środka, wnęka lub szafa w ścianie. Przyjęto: wewnętrzna ściana płn. na y ≈ 7,35. Pewność N.
+- **Pokój od środka krótszy niż wynika z frontu.** Na kadrze 153802 t=53,5 s (od drzwi kuchni w stronę okien) odstęp od okna W1 do narożnika z telewizorem to ok. 0,35–0,45 m, a z zewnątrz od opaski W1 do narożnika płn.-zach. jest ok. 1,0 m. Test dwustosunku 4 krawędzi pionowych) daje ścianę płn. pokoju ok. 0,5 m bliżej niż lico ściany szczytowej. Hipotezy: gruba ściana szczytowa / obłożenie od środka, wnęka lub szafa w ścianie. Przyjęto: wewnętrzna ściana płn. na y ≈ 7,35. Pewność N.
 - Szczyt płd. ma ok. 3,75 m, a turkusowe drzwi są w ścianie płd. przybudówki (niższy dach obok szczytu), nie w samym szczycie — zgodne z [H] z instrukcji.
 
 ## Pytania do rodziny
