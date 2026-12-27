@@ -26,7 +26,7 @@ def grunt(Z):
     zf = lambda x, y: B.grunt(np.clip(x, X0, X1), np.clip(y, Y0, Y1)) + np.clip(y - 14, 0, 200) * .012 + .3 * szum2(x * .02, y * .02, 7, 1, 3) * np.clip((np.hypot(x, y) - 20) / 40, 0, 1)
     ex = np.r_[-260, -160, -100, -65, -42, -28, -20, X0]; g = lambda a, b, n: np.linspace(a, b, n); xs = np.r_[ex, g(X0, X1, 12)[1:-1], X1, 26, 36, 52, 80, 130, 200, 260]; ys = np.r_[-220, -130, -80, -50, -34, -22, Y0, g(Y0, Y1, 9)[1:-1], Y1, 20, 30, 46, 70, 110, 170, 260]
     x, y = np.meshgrid(xs, ys[::-1]); P = np.stack([x, y, zf(x, y)], -1); i = np.arange(x.size).reshape(x.shape); F = np.stack([i[1:, :-1], i[1:, 1:], i[:-1, 1:], i[:-1, :-1]], -1); cx, cy = (x[:-1, :-1] + x[:-1, 1:]) / 2, (y[:-1, :-1] + y[1:, :-1]) / 2
-    N = np.zeros_like(P); N[..., 2] = 1; poza = ~((cx > X0) & (cx < X1) & (cy > Y0) & (cy < Y1)); podw = (cx > X1) & (cx < 40) & (cy > Y0) & (cy < 9)   # podwórze na wschód od działki: goła ziemia, nie pole
+    N = np.zeros_like(P); N[..., 2] = 1; poza = ~((cx > X0) & (cx < X1) & (cy > Y0) & (cy < Y1)); podw = (cx > X1) & (cx < 40) & (cy > Y0) & (cy < 9.5)   # podwórze na wschód od działki: goła ziemia, nie pole
     Z._put('pole', P, N, P[..., :2] / 9, F[poza & ~podw]); Z._put('ziemia', P, N, P[..., :2] / 2.4, F[poza & podw])
 
 

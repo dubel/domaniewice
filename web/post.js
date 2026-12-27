@@ -22,7 +22,7 @@ export class HdrPipeline {
   // reference: luminance where partial adaptation matches full adaptation (outdoor average).
   // sun: DirectionalLight with a PCF shadow map, enables the shafts; density: scattering per metre.
   // setProbes(grid) adds light from the surroundings scattered by the air (mean probe irradiance / pi).
-  constructor(renderer, { key = 0.24, ev = 0, adaptRate = 1.5, bloom = 0.05, sun = null, density = 0.02,
+  constructor(renderer, { key = 0.24, ev = 0, adaptRate = 1.5, bloom = 0.012, sun = null, density = 0.02,
     maxDistance = 40, adapt = 1, reference = 0.18 } = {}) {
     this.renderer = renderer;
     this.key = key;

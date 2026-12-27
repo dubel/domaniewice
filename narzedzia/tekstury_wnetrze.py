@@ -72,20 +72,20 @@ def _forn(kol, ct=1.0, H=1024, W=2048):
 
 
 def orzech():
-    a = _forn(L(92, 54, 38), .55); H, W = a.shape[:2]; save('orzech', a, normal_from_height(a.mean(2) * 6, .4), np.full((H, W), .38)); b = _forn(L(150, 92, 58), .45); save('meblowe', b, normal_from_height(b.mean(2) * 6, .3), np.full((H, W), .33))
+    a = _forn(L(88, 60, 50), .55); H, W = a.shape[:2]; save('orzech', a, normal_from_height(a.mean(2) * 6, .4), np.full((H, W), .38)); b = _forn(L(146, 96, 68), .45); save('meblowe', b, normal_from_height(b.mean(2) * 6, .3), np.full((H, W), .33))
 
 
 def jodelka():
     """Fornir szafy: dwa pasy ukośnych listków zbiegające się w dół; pole 0,5×0,5 m, powtarzalne w pionie."""
-    S = 1024; a = _forn(L(138, 88, 62), .6); yy, xx = np.mgrid[0:S, 0:S].astype(np.float32); u = np.abs(xx / S - .5); t = yy / S - (.5 - u) * 1.05 * 1.0; b = np.floor(t * 5); fr = t * 5 - b; h = lambda k: np.modf(np.abs(np.sin(k % 5 * 12.9898 + (xx > S / 2) * 4.1)) * 43758.5)[0]
+    S = 1024; a = _forn(L(126, 88, 72), .6); yy, xx = np.mgrid[0:S, 0:S].astype(np.float32); u = np.abs(xx / S - .5); t = yy / S - (.5 - u) * 1.05 * 1.0; b = np.floor(t * 5); fr = t * 5 - b; h = lambda k: np.modf(np.abs(np.sin(k % 5 * 12.9898 + (xx > S / 2) * 4.1)) * 43758.5)[0]
     s = (xx - S / 2) * np.where(xx > S / 2, 1, -1) * .69 + yy * -.72 * -1; p = (xx - S / 2) * np.where(xx > S / 2, -.72, .72) + yy * .69; A = cv2.remap(a, ((s + h(b) * 900) % 2047).astype(np.float32), ((p * .55 + h(b + .3) * 300) % (a.shape[0] - 1)).astype(np.float32), cv2.INTER_LINEAR)
     j = .90 + .20 * h(b + .7); im = A * j[..., None] * (1 - .35 * np.exp(-(np.minimum(fr, 1 - fr) / .012) ** 2) - .3 * np.exp(-(u / .003) ** 2))[..., None]; save('jodelka', im, None, np.full((S, S), .32))
 
 
 def plamy():
     """Odpryski i przebarwienia tapety na prawo od obrazu: niebieskawe i brązowe plamki, alfa = zasięg."""
-    H, W = 1024, 1024; f = fbm(H, W, 6, 9, 41); q = fbm(H, W, 6, 26, 43); yy, xx = np.mgrid[0:H, 0:W].astype(np.float32) / H; pas = np.exp(-((xx - .78 + .62 * yy) / .17) ** 2) * np.exp(-((yy - .42) / .36) ** 4)
-    a = np.clip((q + .55 * (f - .5) - .74 + .20 * pas) * 9, 0, 1) * pas ** .5; im = mix(L(120, 140, 142), L(120, 92, 62), np.clip((fbm(H, W, 4, 12, 47) - .5) * 9 + .5, 0, 1)); im = mix(im, L(228, 224, 212), np.clip((q - .66) * 14, 0, 1) * .5)
+    H, W = 1024, 1024; f = fbm(H, W, 6, 9, 41); q = fbm(H, W, 6, 48, 43); yy, xx = np.mgrid[0:H, 0:W].astype(np.float32) / H; pas = np.exp(-((xx - .78 + .62 * yy) / .17) ** 2) * np.exp(-((yy - .42) / .36) ** 4)
+    a = np.clip((q + .55 * (f - .5) - .74 + .20 * pas) * 9, 0, 1) * pas ** .5; im = mix(L(122, 136, 134), L(118, 96, 70), np.clip((fbm(H, W, 4, 12, 47) - .5) * 9 + .5, 0, 1)); im = mix(im, L(176, 176, 160), np.clip((q - .66) * 14, 0, 1) * .5)
     c = (np.clip(im, 0, 1) ** (1 / 2.2) * 255).astype(np.uint8)[..., ::-1]; cv2.imwrite(os.path.join(os.path.dirname(os.path.dirname(os.path.abspath(__file__))), 'build', 'tekstury', 'plamy_kolor.png'), np.dstack([c, (np.clip(a, 0, 1) * 255).astype(np.uint8)]))
 
 

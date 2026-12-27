@@ -92,14 +92,15 @@ def zdjeciowe():
         'papa': ('bitumen', L(37, 37, 39), 0.9, 1.3, 1.0, 0.0, 1024),
         'przyb': ('moss_wood', L(90, 108, 58), 0.15, 1.0, 1.0, 0.1, 1024),
         'deski_obora': ('weathered_planks', L(150, 146, 136), 0.85, 0.8, 1.0, 0.05, 1024),
-        'sien': ('blue_painted_planks', L(112, 158, 146), 0.35, 1.0, 1.0, 0.0, 1024),
+        'sien': ('blue_painted_planks', L(142, 170, 156), 0.5, 0.7, 1.0, 0.0, 1024),
+        'sien_ciemne': ('blue_painted_planks', L(72, 100, 92), 0.5, 0.8, 1.0, 0.0, 1024),
         'cegla': ('brick_4', L(112, 52, 42), 0.25, 1.05, 1.0, 0.0, 1024),
         'kamien': ('stone_wall', L(140, 136, 128), 0.6, 1.1, 1.0, 0.0, 1024),
         'trawa': ('sparse_grass', L(70, 125, 40), 0.0, 1.0, 1.0, 0.0, 1024),
         'ziemia': ('forest_ground_06', L(78, 66, 54), 0.4, 1.0, 1.0, 0.0, 1024),
         'beton': ('concrete_floor_worn_001', L(122, 117, 108), 0.85, 1.0, 1.0, 0.0, 1024),
         'podloga_pokoj': ('wood_floor_worn', L(98, 48, 38), 0.3, 1.0, 0.8, 0.05, 1024),
-        'podloga': ('raw_wooden_floor_01', L(70, 60, 52), 0.6, 1.0, 1.0, 0.05, 1024),
+        'podloga': ('raw_wooden_floor_01', L(54, 47, 42), 0.6, 1.0, 1.0, 0.05, 1024),
         'sufit': ('white_plaster_rough_01', L(214, 212, 204), 1.0, 0.5, 1.0, 0.1, 1024),
         'kora': ('tree_bark_03', L(74, 68, 58), 0.6, 1.2, 1.0, 0.0, 1024),
     }
@@ -335,7 +336,7 @@ def roslinne():
             al[-40:] = 1; col[-40:] = np.where(col[-40:].sum(2, keepdims=True) > 0, col[-40:], L(70, 78, 52)); n = fbm(H, W_, 5, 64, 9 + wr); al = np.clip((al * (.55 + n) - .62) * 9 + .5, 0, 1) * (al > 0); al[-60:] = np.maximum(al[-60:], 1); hz = L(196, 204, 208); out.append((np.where(col.sum(2, keepdims=True) > 0, col, L(110, 122, 84)) * .72 + hz * .16, al))
         save('las', np.vstack([out[1][0], out[0][0]]), alpha=np.vstack([out[1][1], out[0][1]]))
     if not NAMES or 'pole' in NAMES:
-        S = 1024; n = fbm(S, S, 6, 8, 4); yy = np.mgrid[0:S, 0:S][0]; r = .5 + .5 * np.sin(yy * 2 * np.pi / 32); c = L(74, 128, 44) * (.62 + .55 * n + .18 * r)[..., None]; save('pole', c)
+        S = 1024; n = fbm(S, S, 6, 8, 4); yy = np.mgrid[0:S, 0:S][0]; r = .5 + .5 * np.sin(yy * 2 * np.pi / 32); c = L(62, 100, 46) * (.62 + .55 * n + .18 * r)[..., None]; save('pole', c)
 
 
 roslinne()

@@ -13,6 +13,7 @@
 //                                   domyślnie 1.08: percentyle jasności jak w kadrach, narzedzia/tony.py)
 //   mode=full|irradiance|mask       tryb startowy (klawisze 1-3)
 //   scale=0.75|0.5                  skala renderowania (klawisz Q)
+//   dro=0..0.5                      rozjaśnienie cieni jak w kamerze (domyślnie 0.2)
 //   detal=0                         bez mikrodetalu na ortofoto (web/materialy.js)
 //   dir=0                           lightmapa bez kierunku; hdr: lightmapa z .hdr zamiast RGBM
 // Sterowanie: klik = chodzenie (pointer lock), WASD / strzałki, Shift bieg, Esc koniec; [ ] ekspozycja.
@@ -26,7 +27,7 @@ import { HdrPipeline } from './post.js';
 import { Walker } from './walk.js';
 import { GpuTimer } from './gputimer.js';
 import { wczytajDetale } from './materialy.js';
-import { directionalAmount, loadProbeGrid, probeIntensity, useBakedIndirect } from './probes.js';
+import { directionalAmount, droGamma, loadProbeGrid, probeIntensity, useBakedIndirect } from './probes.js';
 
 const params = new URLSearchParams(location.search);
 const bakeDir = (params.get('bake') ?? '../build/bake/dom').replace(/\/$/, '');
@@ -49,7 +50,7 @@ renderer.setSize(innerWidth, innerHeight);
 // Neutral: liniowo w cieniach i półtonach, przepalone niebo i okna, czyli jak kamera z nagrań (AgX był zbyt płaski).
 renderer.toneMapping = params.has('agx') ? THREE.AgXToneMapping : THREE.NeutralToneMapping;
 renderer.info.autoReset = false; // licznik draw calli z całej klatki (reset w pętli)
-const pipeline = new HdrPipeline(renderer, { ev: Number(params.get('ev') ?? 0.15) });
+const pipeline = new HdrPipeline(renderer, { ev: Number(params.get('ev') ?? -0.15) });
 pipeline.density = 0; // bez smug (i tak nie ma słońca)
 pipeline.adapt = Number(params.get('adapt') ?? 1.08);
 const resizePipeline = () => {
@@ -118,6 +119,7 @@ if (lightMapDir) {
   lightMapDir.colorSpace = THREE.NoColorSpace;
 }
 directionalAmount.value = params.get('dir') === '0' ? 0 : 1;
+if (params.has('dro')) droGamma.value = Number(params.get('dro'));
 const maskMaterial = new THREE.MeshBasicMaterial({ map: maskTex, side: THREE.DoubleSide });
 
 // Sondy i mapa otoczenia (bake z --probes): połysk dla wszystkich, rozproszone dla szyb.

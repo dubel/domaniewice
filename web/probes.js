@@ -65,6 +65,7 @@ const SPECULAR_IBL = 'radiance += iblRadiance;';
 // rgbmRange > 0: the lightmap is RGBM (rgb * a * range), decoded here.
 // groups: [{ texture, range, gain }] lamp lightmaps (RGBM, UV1) added with a shared gain uniform each,
 // so flickering a lamp group also flickers the light it bounced into the room.
+export const droGamma = { value: 0.2 }; // 0 = fizycznie, wyżej = jaśniejsze cienie
 export function useBakedIndirect(material, { probes = null, lightMapDir = null, mirror = null, box = null, rgbmRange = 0,
   groups = [], vertexIrr = false } = {}) {
   material.onBeforeCompile = (shader) => {
@@ -77,6 +78,8 @@ export function useBakedIndirect(material, { probes = null, lightMapDir = null, 
         groups.map((_, i) => `uniform sampler2D lampMap${i};\nuniform float lampGain${i};`).join('\n') + '\nvoid main() {');
     }
     // vertexIrr: irradiance baked per vertex (attribute _irr): vines, twigs, leaves, cloth
+    shader.uniforms.droGamma = droGamma;
+    shader.fragmentShader = shader.fragmentShader.replace('void main() {', 'uniform float droGamma;\nvoid main() {');
     if (vertexIrr) {
       shader.vertexShader = shader.vertexShader.replace('void main() {', 'attribute vec3 _irr;\nvarying vec3 vIrr;\nvoid main() {\nvIrr = _irr;');
       shader.fragmentShader = shader.fragmentShader.replace('void main() {', 'varying vec3 vIrr;\nvoid main() {');
@@ -131,6 +134,15 @@ export function useBakedIndirect(material, { probes = null, lightMapDir = null, 
         #endif
         ${vertexIrr ? 'bakedIrradiance = vIrr;\nirradiance += bakedIrradiance;' : ''}
         ${probes ? 'bakedIrradiance = probeIrradiance(vProbePos, inverseTransformDirection(normal, viewMatrix));\nirradiance += bakedIrradiance;' : ''}
+        {
+          // Jak kamera z nagrań: rozjaśnione cienie (DRO) i balans bieli. Działa na irradiancji, więc
+          // wzór i kolor materiału zostaje nietknięty, a wnętrza tracą zielony odcień trawy zza okien.
+          float eL = max(luminance(bakedIrradiance), 1e-4);
+          float ciemno = 1.0 - smoothstep(0.15, 1.6, eL);
+          vec3 dro = mix(bakedIrradiance, vec3(eL), 0.6 * ciemno) * pow(max(1.4 / eL, 1.0), droGamma);
+          irradiance += dro - bakedIrradiance;
+          bakedIrradiance = dro;
+        }
         #if defined( USE_ENVMAP ) && defined( RE_IndirectSpecular )
           float envIrradiance = luminance(getIBLIrradiance(geometryNormal));
           float specularOcclusion = clamp(luminance(bakedIrradiance) / max(envIrradiance, 1e-4), 0.0, 1.0);
