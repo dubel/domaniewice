@@ -13,7 +13,8 @@ export class Kurz {
     this.u = { czas: { value: 0 }, slonceKier: { value: new THREE.Vector3(0, 1, 0) }, slonce: { value: new THREE.Color() }, wysokosc: { value: 900 },
       oMin: { value: otwory.map((o) => o.min) }, oMax: { value: otwory.map((o) => o.max) } };
     this.siatka = new THREE.Points(g, new THREE.ShaderMaterial({
-      uniforms: this.u, transparent: true, depthWrite: false, blending: THREE.AdditiveBlending,
+      uniforms: this.u, transparent: true, depthWrite: false,
+      blending: THREE.CustomBlending, blendSrc: THREE.OneFactor, blendDst: THREE.OneFactor, blendSrcAlpha: THREE.ZeroFactor, blendDstAlpha: THREE.OneMinusSrcAlphaFactor, // alfa celu = znacznik ruchu dla TAA
       vertexShader: /* glsl */ `
         attribute vec4 los; uniform float czas, wysokosc; uniform vec3 slonceKier, oMin[${OTWORY}], oMax[${OTWORY}]; varying float vA;
         void main() {
@@ -36,7 +37,7 @@ export class Kurz {
           gl_PointSize = clamp(px, 1.0, 5.0) + 1.0;
           gl_Position = vA > 0.002 ? projectionMatrix * v : vec4(2.0, 2.0, 2.0, 1.0);
         }`,
-      fragmentShader: 'uniform vec3 slonce; varying float vA; void main() { gl_FragColor = vec4(slonce * vA * smoothstep(0.5, 0.15, length(gl_PointCoord - 0.5)), 1.0); }',
+      fragmentShader: 'uniform vec3 slonce; varying float vA; void main() { float a = vA * smoothstep(0.5, 0.15, length(gl_PointCoord - 0.5)); gl_FragColor = vec4(slonce * a, min(1.0, 4.0 * a)); }',
     }));
     this.siatka.frustumCulled = false;
     this.siatka.visible = false;

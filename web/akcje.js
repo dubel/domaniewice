@@ -1,8 +1,8 @@
 // Ruchome skrzydła drzwi i okien (build/dom/ruch.json) oraz włączniki: celownik na środku ekranu, klawisz E.
 import * as THREE from 'three';
 
-const NAZWA = { okno: ['otwórz okno', 'zamknij okno'], drzwi: ['otwórz drzwi', 'zamknij drzwi'] };
-export const CZAS_RUCHU = { okno: 1.6, drzwi: 1.9 }, CZAS_PODMUCHU = 2.6; // sekundy, dopasowane do skrzypnięć
+const NAZWA = { okno: ['otwórz okno', 'zamknij okno'], drzwi: ['otwórz drzwi', 'zamknij drzwi'], lodowka: ['otwórz lodówkę', 'zamknij lodówkę'] };
+export const CZAS_RUCHU = { okno: 1.6, drzwi: 1.9, lodowka: 1.1 }, CZAS_PODMUCHU = 2.6; // sekundy, dopasowane do skrzypnięć
 const PION = new THREE.Vector3(0, 1, 0);
 // Włączniki na ścianach (wnetrze.py): izba, której żarówkę zapala, i miejsce w osiach three
 export const WLACZNIKI = [['kuchnia', new THREE.Vector3(4.42, 1.53, -2.17)], ['pokoj', new THREE.Vector3(1.46, 1.53, -3.02)]];
@@ -18,6 +18,8 @@ export class Skrzydla {
     });
     const siatki = [];
     root.traverse((o) => { if (o.isMesh && o.geometry.userData.nazwa?.startsWith('ruch_')) siatki.push(o); });
+    // Wnętrze lodówki stoi w miejscu, ale jego światło zależy od drzwiczek
+    root.traverse((o) => { if (o.isMesh && o.geometry.userData.nazwa?.startsWith('wneka_')) o.userData.wneka = this.lista.find((x) => o.geometry.userData.nazwa.startsWith(`wneka_${x.nazwa}_`)); });
     for (const o of siatki) {
       const s = this.lista.find((x) => o.geometry.userData.nazwa.startsWith(`ruch_${x.nazwa}_`));
       if (!s) continue;
@@ -27,8 +29,8 @@ export class Skrzydla {
     }
   }
 
-  // Poza z bake'u nie zawsze znaczy „zamknięte”: okna wypalone zamknięte, drzwi otwarte
-  otwarte(s) { return s.typ === 'okno' ? s.cel === 1 : s.cel === 0; }
+  // Poza z bake'u nie zawsze znaczy „zamknięte”: okna i lodówka wypalone zamknięte, drzwi otwarte
+  otwarte(s) { return s.typ === 'drzwi' ? s.cel === 0 : s.cel === 1; }
 
   przelacz(s, natychmiast = false) {
     const cel = s.cel ? 0 : 1;

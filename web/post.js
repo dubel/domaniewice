@@ -1,6 +1,6 @@
 // HDR pipeline: scene into an FP16 multisampled target (with depth), optional sun shafts (single
 // scattering ray-marched through the sun's shadow map at half resolution), automatic exposure from the
-// luminance (mip chain down to 1x1, adapted over time), bloom on the exposed image, then AgX to screen.
+// luminance (mip chain down to 1x1, adapted over time), temporal antialiasing (jittered projection, depth reprojection) before metering, bloom on the exposed image, then AgX to screen.
 import * as THREE from 'three';
 import { FullScreenQuad } from 'three/addons/postprocessing/Pass.js';
 import { UnrealBloomPass } from 'three/addons/postprocessing/UnrealBloomPass.js';
@@ -11,6 +11,10 @@ const MARCH_STEPS = 32;
 const METER_LOG = '0.75';
 // Zieleń i błękit kolejnych, coraz szerszych stopni poświaty: im dalej od okna, tym cieplej (halacja)
 const POSWIATA = [[1, 1], [0.98, 0.94], [0.94, 0.85], [0.90, 0.77], [0.87, 0.71]];
+// Ciąg Haltona (2, 3): przesunięcia kadru w pikselach dla kolejnych klatek TAA
+const halton = (i, b) => { let f = 1, r = 0; for (; i > 0; i = Math.floor(i / b)) { f /= b; r += f * (i % b); } return r; };
+const DRGANIA = Array.from({ length: 16 }, (_, i) => [halton(i + 1, 2) - 0.5, halton(i + 1, 3) - 0.5]);
+const UDZIAL = 0.08; // bieżąca klatka w historii TAA
 const quadVertex = /* glsl */ `varying vec2 vUv; void main() { vUv = uv; gl_Position = vec4(position.xy, 0.0, 1.0); }`;
 
 function halfFloatTarget(w, h, options = {}) {
@@ -23,7 +27,7 @@ export class HdrPipeline {
   // 0.6 = interiors stay ~2 EV darker than full adaptation, as the eye/film sees them coming from outside);
   // reference: luminance where partial adaptation matches full adaptation (outdoor average).
   // sun: DirectionalLight with a PCF shadow map, enables the shafts; density: scattering per metre.
-  constructor(renderer, { key = 0.24, ev = 0, adaptRate = 1.5, bloom = 0.012, sun = null, density = 0.02,
+  constructor(renderer, { taa = true, key = 0.24, ev = 0, adaptRate = 1.5, bloom = 0.012, sun = null, density = 0.02,
     maxDistance = 40, adapt = 1, reference = 0.18 } = {}) {
     this.renderer = renderer;
     this.key = key;
@@ -39,7 +43,7 @@ export class HdrPipeline {
     this.wnetrze = 0; // 0 dwór, 1 izba: ile przygasić przepalone okna
     this.mgla = { color: new THREE.Color(), density: 0 };
 
-    this.sceneTarget = halfFloatTarget(1, 1, { depthBuffer: true, samples: 4 });
+    this.sceneTarget = halfFloatTarget(1, 1, { depthBuffer: true, samples: taa ? 2 : 4 });
     this.sceneTarget.depthTexture = new THREE.DepthTexture(1, 1); // unsigned int: matches the 24-bit multisampled depth for the resolve blit
     this.air = halfFloatTarget(1, 1, { minFilter: THREE.LinearFilter, magFilter: THREE.LinearFilter });
     // Temporal accumulation of the shafts: the march jitter changes every frame and the history is
@@ -48,6 +52,11 @@ export class HdrPipeline {
     this.previousViewProjection = new THREE.Matrix4();
     this.frame = 0;
     this.composed = halfFloatTarget(1, 1);
+    // TAA: kadr drga o ułamek piksela (dlatego wystarcza MSAA 2×), a klatki sumują się w historii przeliczonej na bieżące położenie kamery
+    this.taa = taa;
+    this.zebrane = 0; // klatki w historii; 0 = zacznij od nowa (cięcie kamery, zmiana światła lub rozmiaru)
+    this.historia = [0, 1].map(() => halfFloatTarget(1, 1, { minFilter: THREE.LinearFilter, magFilter: THREE.LinearFilter }));
+    this.poprzedniWidok = new THREE.Matrix4();
     this.exposed = halfFloatTarget(1, 1);
     this.lum = halfFloatTarget(LUM_SIZE, LUM_SIZE, {
       generateMipmaps: true, minFilter: THREE.LinearMipmapLinearFilter, magFilter: THREE.LinearFilter,
@@ -141,13 +150,60 @@ export class HdrPipeline {
       fragmentShader: /* glsl */ `
         uniform sampler2D scene, air, depthTex; uniform float useAir, mglaGestosc; uniform mat4 invProjection; uniform vec3 mglaKolor; varying vec2 vUv;
         void main() {
-          vec3 c = texture2D(scene, vUv).rgb;
+          vec4 obraz = texture2D(scene, vUv);
+          vec3 c = obraz.rgb;
           if (mglaGestosc > 0.0) { // od 4 m, żeby nie wchodziła do izb
             vec4 v = invProjection * vec4(vUv * 2.0 - 1.0, texture2D(depthTex, vUv).r * 2.0 - 1.0, 1.0);
             c = mix(mglaKolor * 0.9, c, exp(-mglaGestosc * max(length(v.xyz / v.w) - 4.0, 0.0)));
           }
           vec4 a = mix(vec4(0.0, 0.0, 0.0, 1.0), texture2D(air, vUv), useAir);
-          gl_FragColor = vec4(c * a.a + a.rgb, 1.0);
+          gl_FragColor = vec4(c * a.a + a.rgb, obraz.a); // alfa < 1: krople i kurz, które TAA ma przepuścić
+        }`,
+    }));
+    this.taaQuad = new FullScreenQuad(new THREE.ShaderMaterial({
+      uniforms: { klatka: { value: null }, historia: { value: null }, depthTex: { value: null }, adapted: { value: null }, key: { value: key },
+        powrot: { value: new THREE.Matrix4() }, rozmiar: { value: new THREE.Vector2(1, 1) }, udzial: { value: 1 } },
+      vertexShader: quadVertex,
+      fragmentShader: /* glsl */ `
+        uniform sampler2D klatka, historia, depthTex, adapted; uniform mat4 powrot; uniform vec2 rozmiar; uniform float udzial, key;
+        varying vec2 vUv;
+        float skala; // przybliżona ekspozycja: mieszanie i przycinanie w skali jasności zbliżonej do ekranu
+        const vec3 LUM = vec3(0.2126, 0.7152, 0.0722);
+        vec3 doYC(vec3 c) { c /= 1.0 + skala * dot(c, LUM); return vec3(dot(c, vec3(0.25, 0.5, 0.25)), dot(c, vec3(0.5, 0.0, -0.5)), dot(c, vec3(-0.25, 0.5, -0.25))); }
+        vec3 zYC(vec3 y) { float t = y.x - y.z; vec3 c = max(vec3(t + y.y, y.x + y.z, t - y.y), 0.0); return c / max(1.0 - skala * dot(c, LUM), 1e-3); }
+        // Catmull-Rom w 5 odczytach: zwykły dwuliniowy odczyt historii rozmywa obraz z każdą klatką ruchu
+        vec3 ostro(vec2 uv) {
+          vec2 p = uv * rozmiar, s = floor(p - 0.5) + 0.5, f = p - s;
+          vec2 w0 = f * (-0.5 + f * (1.0 - 0.5 * f)), w1 = 1.0 + f * f * (-2.5 + 1.5 * f), w2 = f * (0.5 + f * (2.0 - 1.5 * f)), w3 = f * f * (-0.5 + 0.5 * f);
+          vec2 w12 = w1 + w2, a = (s - 1.0) / rozmiar, b = (s + w2 / w12) / rozmiar, c = (s + 2.0) / rozmiar;
+          vec4 r = vec4(texture2D(historia, b).rgb, 1.0) * w12.x * w12.y
+            + vec4(texture2D(historia, vec2(b.x, a.y)).rgb, 1.0) * w12.x * w0.y + vec4(texture2D(historia, vec2(b.x, c.y)).rgb, 1.0) * w12.x * w3.y
+            + vec4(texture2D(historia, vec2(a.x, b.y)).rgb, 1.0) * w0.x * w12.y + vec4(texture2D(historia, vec2(c.x, b.y)).rgb, 1.0) * w3.x * w12.y;
+          return max(r.rgb / r.a, 0.0);
+        }
+        void main() {
+          ivec2 px = ivec2(gl_FragCoord.xy), kres = ivec2(rozmiar) - 1;
+          vec4 teraz = texelFetch(klatka, px, 0);
+          // Ruch bierze z najbliższego sąsiada, żeby krawędź gałązki szła razem z gałązką, a nie z niebem za nią
+          float d = texelFetch(depthTex, px, 0).r;
+          for (int i = 0; i < 4; ++i) d = min(d, texelFetch(depthTex, clamp(px + ivec2((i & 1) * 2 - 1, (i & 2) - 1), ivec2(0), kres), 0).r);
+          vec4 q = powrot * vec4(vUv * 2.0 - 1.0, d * 2.0 - 1.0, 1.0);
+          vec2 uv = q.xy / q.w * 0.5 + 0.5;
+          if (udzial >= 1.0 || q.w <= 0.0 || any(lessThan(uv, vec2(0.0))) || any(greaterThan(uv, vec2(1.0)))) { gl_FragColor = teraz; return; }
+          skala = key / max(texture2D(adapted, vec2(0.5)).r, 1e-4);
+          vec3 c = doYC(teraz.rgb), m1 = vec3(0.0), m2 = vec3(0.0);
+          for (int y = -1; y <= 1; ++y) for (int x = -1; x <= 1; ++x) {
+            vec3 s = doYC(texelFetch(klatka, clamp(px + ivec2(x, y), ivec2(0), kres), 0).rgb);
+            m1 += s; m2 += s * s;
+          }
+          m1 /= 9.0;
+          // Historia przycięta do rozrzutu sąsiadów: w ruchu ciasno (bez smug), w spoczynku luźniej, żeby cienkie gałązki nie znikały co drugą klatkę
+          float ruch = length((uv - vUv) * rozmiar);
+          vec3 sigma = sqrt(max(m2 / 9.0 - m1 * m1, 0.0)) * mix(1.75, 1.1, smoothstep(0.0, 1.5, ruch)) + 1e-4;
+          vec3 h = doYC(ostro(uv)), o = h - m1, k = abs(o / sigma);
+          h = m1 + o / max(max(k.x, max(k.y, k.z)), 1.0);
+          float a = max(udzial, 0.9 * smoothstep(0.0, 0.12, 1.0 - teraz.a));
+          gl_FragColor = vec4(zYC(mix(h, c, a)), 1.0);
         }`,
     }));
     this.lumQuad = new FullScreenQuad(new THREE.ShaderMaterial({
@@ -250,14 +306,26 @@ export class HdrPipeline {
     this.reset = true;
     this.composed.setSize(w, h);
     this.exposed.setSize(w, h);
+    for (const t of this.historia) t.setSize(w, h);
+    this.taaQuad.material.uniforms.rozmiar.value.set(w, h);
+    this.zebrane = 0;
     this.bloom.setSize(w, h);
     this.outputQuad.material.uniforms.rozmiar.value.set(w, h);
   }
 
   render(scene, camera, dt) {
-    const r = this.renderer;
+    const r = this.renderer, { width: szer, height: wys } = this.sceneTarget;
+    camera.updateMatrixWorld();
+    const widok = new THREE.Matrix4().multiplyMatrices(camera.projectionMatrix, camera.matrixWorldInverse);
+    if (this.taa) {
+      const [x, y] = DRGANIA[this.frame % DRGANIA.length], e = camera.projectionMatrix.elements;
+      e[8] += 2 * x / szer;
+      e[9] += 2 * y / wys;
+      camera.projectionMatrixInverse.copy(camera.projectionMatrix).invert();
+    }
     r.setRenderTarget(this.sceneTarget);
     r.render(scene, camera);
+    if (this.taa) camera.updateProjectionMatrix();
 
     const shadow = this.sun?.visible && this.sun.shadow.map?.depthTexture;
     const useAir = shadow && this.density > 0;
@@ -288,17 +356,36 @@ export class HdrPipeline {
       this.resolveQuad.render(r);
       this.airHistory.reverse();
     }
-    const c = this.composeQuad.material.uniforms;
-    c.scene.value = this.sceneTarget.texture;
-    c.air.value = this.airHistory[0].texture; // the target just resolved into
-    c.useAir.value = useAir ? 1 : 0;
-    c.depthTex.value = this.sceneTarget.depthTexture;
-    c.invProjection.value.copy(camera.projectionMatrixInverse);
-    c.mglaGestosc.value = this.mgla.density;
-    r.setRenderTarget(this.composed);
-    this.composeQuad.render(r);
+    let obraz = this.sceneTarget;
+    if (useAir || this.mgla.density > 0) { // bez smug i mgły to przejście tylko by kopiowało
+      const c = this.composeQuad.material.uniforms;
+      c.scene.value = this.sceneTarget.texture;
+      c.air.value = this.airHistory[0].texture; // the target just resolved into
+      c.useAir.value = useAir ? 1 : 0;
+      c.depthTex.value = this.sceneTarget.depthTexture;
+      c.invProjection.value.copy(camera.projectionMatrixInverse);
+      c.mglaGestosc.value = this.mgla.density;
+      r.setRenderTarget(this.composed);
+      this.composeQuad.render(r);
+      obraz = this.composed;
+    }
+    if (this.taa) {
+      const u = this.taaQuad.material.uniforms, [stara, nowa] = this.historia;
+      if (this.reset) this.zebrane = 0;
+      u.klatka.value = obraz.texture;
+      u.historia.value = stara.texture;
+      u.depthTex.value = this.sceneTarget.depthTexture;
+      u.adapted.value = this.adapted[0].texture;
+      u.powrot.value.copy(widok).invert().premultiply(this.poprzedniWidok);
+      u.udzial.value = Math.max(UDZIAL, 1 / ++this.zebrane); // po cięciu zwykła średnia, potem okno ruchome
+      r.setRenderTarget(nowa);
+      this.taaQuad.render(r);
+      this.historia.reverse();
+      this.poprzedniWidok.copy(widok);
+      obraz = nowa;
+    }
 
-    this.lumQuad.material.uniforms.scene.value = this.composed.texture;
+    this.lumQuad.material.uniforms.scene.value = obraz.texture;
     r.setRenderTarget(this.lum);
     this.lumQuad.render(r);
 
@@ -316,7 +403,7 @@ export class HdrPipeline {
     this.adapted.reverse();
 
     const e = this.exposeQuad.material.uniforms;
-    e.scene.value = this.composed.texture;
+    e.scene.value = obraz.texture;
     e.adapted.value = next.texture;
     e.compensation.value = 2 ** this.ev;
     e.adapt0.value = this.adapt;

@@ -14,7 +14,7 @@ Przeliczenie Blender → three: `(x, y, z) → (x, z, −y)`. Metry. Parametr `c
 ```bash
 npm install            # raz
 npm start              # serwer na 127.0.0.1:5191 i przeglądarka
-npm run wszystko       # dźwięki → scena (12 s) → bake finalny, 6 wariantów światła (ok. 37 min) → paczka (ok. 75 s)
+npm run wszystko       # dźwięki → pobrane modele → scena (12 s) → bake finalny, 7 wariantów światła (ok. 45 min) → paczka (ok. 75 s)
 narzedzia/iteruj.sh    # pętla porównań: scena, bake próbny, kadry obok renderów (ok. 75 s)
 ```
 
@@ -25,10 +25,11 @@ Budowa bakera (raz): `cmake -S baker -B build/baker -G Ninja && cmake --build bu
 1. **Kamery** (`narzedzia/sfm/`): klatki → pycolmap → układ domu (`uklad.py`, tam też skala) → `build/kamery.json`. Osobne modele frontu, tyłu, pokoju i kuchni.
 2. **Ortofoto** (`narzedzia/sfm/orto.py`, `orto_tekstury.py`): elewacje, dach tylny i grunt prostowane z wielu klatek; są kolorem drewna i ziemi.
 3. **Tekstury** (`tekstury.py`, `tekstury_wnetrze.py`, `tekstury_malowane.py` (farba, emalia, klepisko), `grunt.py`, `detal.py`): materiały CC0 przebarwione do kadrów i wzory odczytane z klatek (tapety, kilim, chodnik, firanki). Specyfikacja: źródło, docelowe albedo sRGB, desaturacja (mała = przesycone), kontrast.
+   Gotowe modele (lodówka, czajnik, żarówka) przerabia `modele.py`: z `build/modele/*.glb` robi siatki `.npz` i tekstury, które wstawia `wnetrze.py`.
 4. **Scena** (`blender/dom.py`): `bryla.py` (wymiary, funkcje dachu i gruntu), `zewnatrz.py`, `wnetrze.py`, `otoczenie.py`, `drzewa.py`, `pnacza.py`, `materialy.py`. `lib.py` zbiera geometrię w numpy: jedna siatka na parę strefa i materiał. Osobna strefa oznacza osobne odrzucanie poza kadrem (każde drzewo, każda strona pnączy).
-5. **Bake** (`narzedzia/warianty.sh`, pojedynczy: `bake.sh`): kopia gi-bakera w `baker/`, 8 odbić, sześć wariantów tej samej sceny: pochmurne niebo (baza), słońce rano, w dzień i wieczorem, żarówka w kuchni i w pokoju. Lightmapa kierunkowa dla ścian i mebli, irradiancja na wierzchołek dla roślin i tkanin (`WIERZCH`), sondy i mapa otoczenia dla połysku.
+5. **Bake** (`narzedzia/warianty.sh`, pojedynczy: `bake.sh`): kopia gi-bakera w `baker/`, 8 odbić, siedem wariantów tej samej sceny: pochmurne niebo (baza), słońce rano, w dzień, wieczorem i o złotej godzinie, żarówka w kuchni i w pokoju. Lightmapa kierunkowa dla ścian i mebli, irradiancja na wierzchołek dla roślin i tkanin (`WIERZCH`), sondy i mapa otoczenia dla połysku.
 6. **Paczka** (`narzedzia/spakuj.mjs`): jeden `scene.glb` (meshopt, WebP) i bezstratne WebP lightmap. Pozycje na wspólnym rastrze 1/16384 m; kwantyzacja na siatkę powodowała przenikanie kafli.
-7. **Spacer** (`web/`): `main.js`, `swiatlo.js` (suma wariantów), `probes.js` (światło z bake'u), `niebo.js` (kopuła, deszcz), `akcje.js` (skrzydła, włączniki), `materialy.js` (mikrodetal na ortofoto), `post.js` (ekspozycja, mgła), `walk.js` (chodzenie, kucanie, kołysanie), `pad.js` (pad Xbox), `kurz.js` (drobiny w smugach słońca), `dzwiek.js`.
+7. **Spacer** (`web/`): `main.js`, `swiatlo.js` (suma wariantów), `probes.js` (światło z bake'u), `niebo.js` (kopuła, deszcz), `akcje.js` (skrzydła, włączniki), `materialy.js` (mikrodetal na ortofoto), `post.js` (TAA, ekspozycja, mgła), `walk.js` (chodzenie, kucanie, kołysanie), `pad.js` (pad Xbox), `kurz.js` (drobiny w smugach słońca), `firanki.js` (falowanie), `dzwiek.js`.
 
 ## Światło addytywne
 
@@ -53,6 +54,14 @@ Drzwi i okna są osobnymi strefami `ruch_<nazwa>` (`lib.py: ruchome`, opis w `ru
 - Ścianki boczne desek i ram czytają ortofoto z przesunięciem o głębokość, inaczej powstają smugi.
 - Pędy, gałązki i źdźbła bez map normalnych.
 
+## Wygładzanie w czasie (TAA)
+
+`web/post.js`: projekcja drga o ułamek piksela (Halton, 16 klatek), a historia wraca na miejsce według głębi i jest przycinana do rozrzutu sąsiednich pikseli. Nie ma wektorów ruchu: firanki, skrzydła i liście obsługuje samo przycinanie, a krople i kurz zapisują w alfie znacznik „weź bieżącą klatkę”. Historia zaczyna się od nowa po cięciu kamery i zmianie światła. Z TAA wystarcza MSAA 2×, co daje więcej, niż TAA kosztuje. `taa=0` wyłącza je i wraca do MSAA 4×. Migotanie mierzy `narzedzia/migotanie.mjs`.
+
+## Firanki i lodówka
+
+`firanki.js` przesuwa wierzchołki w shaderze; karnisz stoi, dół wychyla się o ok. 1 cm przy zamkniętym oknie i do ok. 30 cm przy otwartym w podmuchu. Światło na wierzchołkach nie zależy od normalnej, więc zostaje z bake'u. Wnętrze lodówki jest w bake'u czarne (drzwiczki zamknięte), dlatego po otwarciu bierze światło z sondy przed nią i ciemnieje w głąb (`probes.js: ruch.wneka`).
+
 ## Obraz „jak z kamery”
 
 Wszystko w ostatnim przejściu `web/post.js`, siła `film=0..1` (klawisz F): ziarno zależne od jasności, winieta cos⁴, rozszczepienie barw tylko przy brzegach, cieplejsza i mocniejsza poświata okien. Do tego kurz w smugach słońca (`kurz.js`), szybsza adaptacja do jasnego niż do ciemnego i oddech kamery w miejscu (`walk.js`). Porównania z kadrami robi się z `film=0`, bo winieta zmienia tony.
@@ -65,6 +74,7 @@ Parametry URL są opisane na początku `web/main.js`. Klawisze: WASD lub strzał
 
 | Polecenie | Co daje |
 | --- | --- |
+| `node narzedzia/migotanie.mjs "bake=../build/bake/paczka"` | migotanie i smuga bez TAA i z TAA |
 | `narzedzia/iteruj.sh [--bez-sceny]` | `build/porownania/web/para_*.jpg` i `build/porownania/wlasne/` |
 | `narzedzia/szybko.sh workbench "<kamery>"` | sam kształt bez światła, ok. 10 s |
 | `.venv/bin/python narzedzia/blad_kamer.py` | przesunięcie kadr ↔ render w px |

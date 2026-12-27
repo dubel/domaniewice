@@ -66,6 +66,15 @@ const okna = await page.evaluate(async () => {
   return { otwiera, wiatr, zamyka, wychylenie_st: +ruch.toFixed(1), szczyt: +szczyt.toFixed(3) };
 });
 const oknaOk = okna.otwiera.join() === 'zawias' && okna.wiatr.includes('zawias') && okna.zamyka.join() === 'zawias,drewno' && okna.wychylenie_st > 2 && okna.wychylenie_st < 14 && okna.szczyt < 1;
+const lodowka = await page.evaluate(async () => { // otwarcie od razu, domknięcie dopiero pod koniec ruchu
+  const v = window.__view, { dzwiek: d } = v, s = v.skrzydla.poz('lodowka'), n = d.dziennik.length, czekaj = () => new Promise((r) => setTimeout(r, 1500));
+  v.przelaczSkrzydlo(s); await czekaj();
+  let szczyt = 0; const b = new Float32Array(32768); d.miernik.getFloatTimeDomainData(b); for (const x of b) szczyt = Math.max(szczyt, Math.abs(x));
+  v.przelaczSkrzydlo(s); await czekaj();
+  return { dzwieki: d.dziennik.slice(n).filter((x) => /lodowka/.test(x)).join(), szczyt: +szczyt.toFixed(3) };
+});
+const lodowkaOk = lodowka.dzwieki === 'lodowka_otw,lodowka_zam' && lodowka.szczyt < 1;
+console.log(lodowka, lodowkaOk);
 console.log(okna, oknaOk);
 console.table(kroki);
 console.log(plan);
@@ -73,7 +82,7 @@ await page.keyboard.press('m');
 const cisza = await poziom();
 await browser.close();
 console.log({ menuZnika, przed, dwor, kuchnia, cisza });
-const ok = menuZnika && oknaOk && !przed && dwor.dB > -60 && dwor.szczyt < 1 && kuchnia.dB < dwor.dB - 3 && cisza.dB < -70
+const ok = menuZnika && oknaOk && lodowkaOk && !przed && dwor.dB > -60 && dwor.szczyt < 1 && kuchnia.dB < dwor.dB - 3 && cisza.dB < -70
   && kroki.every((k) => k.ok && k.pion_mm > 3 && k.pion_mm < 30) && ['pies', 'kot', 'pociag'].every((n) => plan.zagrane.includes(n)) && plan.za_s.pociag >= 899;
 console.log(ok ? 'OK' : 'ŹLE');
 process.exit(ok ? 0 : 1);

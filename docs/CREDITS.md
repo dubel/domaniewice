@@ -20,6 +20,16 @@
 | [meshoptimizer](https://github.com/zeux/meshoptimizer) | npm | MIT | `node_modules/` (dev), kompresja geometrii; dekoder z dystrybucji three.js |
 | libwebp (`cwebp`) | systemowa | BSD-3-Clause | tekstury i lightmapy w WebP |
 
+## Modele
+
+Pobrane ze Sketchfab na licencji [CC BY 4.0](https://creativecommons.org/licenses/by/4.0/) (wymaga podania autora). Przerabia je `narzedzia/modele.py` z `build/modele/*.glb`.
+
+| Model | Autor | Co zmieniono |
+| --- | --- | --- |
+| [light bulb](https://sketchfab.com/3d-models/light-bulb-02618a49c8e44df98fa55f2ff2661501) | [White_sniper](https://sketchfab.com/White_sniper) | mniej trójkątów, żarnik i bańka jako osobne materiały |
+| [Old Fridge](https://sketchfab.com/3d-models/old-fridge-6b2862c241754f5d81690e8664e41091) | [sergeilihandristov](https://sketchfab.com/sergeilihandristov) | usunięte magnesy, drzwiczki oddzielone od korpusu, skala |
+| [Old Kettle with Lid](https://sketchfab.com/3d-models/old-kettle-with-lid-5c109d4cc69946b4add01824b9e8aed8) | [Odin Branigan](https://sketchfab.com/Odin.Branigan) | przemalowany na czerwoną emalię, mniej trójkątów |
+
 ## Dźwięki
 
 Wszystkie nagrania: Joseph Sardin, [BigSoundBank](https://bigsoundbank.com), [CC0 1.0](https://bigsoundbank.com/licenses.html). Pobiera i tnie je `narzedzia/dzwieki.py` do `build/dzwieki/`. Numer jest końcówką adresu strony (`-s<numer>.html`).
@@ -35,6 +45,7 @@ Wszystkie nagrania: Joseph Sardin, [BigSoundBank](https://bigsoundbank.com), [CC
 | Pociąg w oddali | 3341 |
 | Drzwi | 3205, 3206, 3207, 3208, 3209, 3210 |
 | Zawiasy okien | 1159, 1160, 0305 |
+| Lodówka | 1158 |
 
 Wiatr jest syntezowany w `web/dzwiek.js`.
 

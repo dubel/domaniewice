@@ -1,8 +1,10 @@
 """Wnętrze: pokój, kuchnia, sień. Położenia mebli z kamer SfM (narzedzia/sfm/pokoj.py, kuchnia.py), ±10–20 cm; to, czego nie widać, opisane w docs/ZALOZENIA.md."""
+import os
+
 import numpy as np
 
 import bryla as B
-from lib import fbm1, nrm, rot, szum2
+from lib import ROOT, fbm1, nrm, rot, szum2
 from zewnatrz import DRZWI_SK, OKNA, pr
 
 W = B.WN; P0, PS, SU = B.PODLOGA, B.PODLOGA_SIEN, B.SUFIT; X0, X1, YK0, YK1, YP0, YP1 = (W[k] for k in ('x0', 'x1', 'yk0', 'yk1', 'yp0', 'yp1')); DP = (1.66, 2.50); HD = P0 + 1.84   # drzwi kuchnia → pokój
@@ -14,7 +16,10 @@ MATERIALY = {
     'cerata': ('cerata', 1.4, None, .4, 0, ''), 'kafel_bialy': ('kafel_bialy', .6, None, .16, 0, ''), 'kafel_braz': ('kafel_braz', .7, None, .14, 0, ''), 'szklo_fakt': ('szklo_fakt', .4, None, .15, 0, ''), 'panterka': ('panterka', .55, None, .95, 0, ''),
     'plamy': ('plamy', 1, None, .9, 0, 'dwie alfa'), 'kilim': ('kilim', 1, None, .95, 0, ''), 'obraz_lodz': ('obraz_lodz', 1, None, .35, 0, ''), 'obraz_mb': ('obraz_mb', 1, None, .3, 0, ''),
     'krem': ('krem', 1.2, None, .4, 0, ''), 'krem_kr': ('krem_kr', .5, None, .5, 0, ''), 'drzwi_biale_kr': ('drzwi_biale_kr', .5, None, .5, 0, ''), 'plast_krem': ('plast_krem', .5, None, .4, 0, ''), 'plast_zolty': (None, 1, (.55, .42, .08), .4, 0, ''),
-    'klepisko': ('klepisko', 1.6, None, .95, 0, ''), 'schodek': ('schodek', 1.1, None, .9, 0, ''), 'glosnik': ('glosnik', .12, None, .95, 0, ''), 'skala': ('skala', 1, None, .15, 0, ''), 'zarowka_kuchnia': (None, 1, (.55, .55, .52), .1, 0, ''), 'zarowka_pokoj': (None, 1, (.55, .55, .52), .1, 0, ''),
+    'klepisko': ('klepisko', 1.6, None, .95, 0, ''), 'schodek': ('schodek', 1.1, None, .9, 0, ''), 'glosnik': ('glosnik', .12, None, .95, 0, ''), 'skala': ('skala', 1, None, .15, 0, ''), 'zarowka_kuchnia': (None, 1, (.10, .10, .10), .4, 0, ''), 'zarowka_pokoj': (None, 1, (.10, .10, .10), .4, 0, ''),
+    # pobrane modele: narzedzia/modele.py
+    'trzonek': ('zarowka', 1, None, .4, 0, 'dwie'), 'banka_kuchnia': ('banka', 1, None, .1, 0, 'dwie alfa'), 'banka_pokoj': ('banka', 1, None, .1, 0, 'dwie alfa'), 'czajnik': ('czajnik', 1, None, .2, 0, 'dwie'), 'czajnik_pokr': ('czajnik_pokr', 1, None, .2, 0, 'dwie'),
+    'lodowka_a': ('lodowka_a', 1, None, .5, 0, ''), 'lodowka_b': ('lodowka_b', 1, None, .5, 0, ''), 'lodowka_wn_a': ('lodowka_a', 1, None, .5, 0, ''), 'lodowka_wn_b': ('lodowka_b', 1, None, .5, 0, ''), 'lodowka_polka': ('lodowka_polka', 1, None, .5, 0, 'alfa'),
     'emalia': ('emalia', .9, None, .2, 0, ''), 'emalia_nieb': (None, 1, (.035, .06, .17), .22, 0, ''), 'emalia_czerw': (None, 1, (.30, .012, .020), .16, 0, ''), 'emalia_jasnonieb': (None, 1, (.16, .34, .46), .25, 0, ''),
     'zeliwo': (None, 1, (.028, .025, .023), .55, .4, ''), 'chrom': (None, 1, (.48, .48, .47), .25, .25, ''), 'plast_czarny': (None, 1, (.014, .014, .015), .4, 0, ''), 'kineskop': (None, 1, (.12, .20, .165), .10, 0, ''), 'lustro': (None, 1, (.30, .28, .19), .12, 0, ''),
     'posciel': ('plotno', .25, None, .95, 0, 'dwie'), 'posciel_szara': ('koc', .4, None, .95, 0, 'dwie'), 'sukno_ciemne': (None, 1, (.022, .025, .035), .95, 0, 'dwie'), 'sukno_nieb': (None, 1, (.40, .50, .60), .95, 0, 'dwie'), 'sukno_turk': (None, 1, (.10, .42, .42), .95, 0, 'dwie'),
@@ -24,6 +29,27 @@ MATERIALY = {
     'kwiat_bialy': (None, 1, (.68, .60, .60), .8, 0, 'dwie'), 'kwiat_czerw': (None, 1, (.35, .02, .03), .8, 0, 'dwie'), 'lisc_szt': (None, 1, (.03, .09, .035), .7, 0, 'dwie'), 'szklo_waz': (None, 1, (.62, .66, .62), .08, 0, ''), 'papier': (None, 1, (.66, .62, .52), .9, 0, 'dwie'), 'skaj': (None, 1, (.20, .23, .15), .5, 0, ''),
 }
 rng = np.random.default_rng(77); lin = np.linspace
+
+
+def model(Z, plik, czesc, mat, o, R=np.eye(3), skala=1, dwustr=False):
+    """Część pobranego modelu (narzedzia/modele.py): R i skala wokół zera modelu, potem przesunięcie o; dwustr = także odwrócone ściany."""
+    d = np.load(os.path.join(ROOT, 'build', 'modele', plik + '.npz')); V, N, U, F = (d[f'{czesc}_{k}'] for k in 'VNUF'); V = V * skala @ np.asarray(R).T + np.array(o, float); N = N / skala @ np.asarray(R).T
+    for s in (1, -1)[:1 + dwustr]: Z._put(mat, V, N * s, U, np.concatenate([F[:, ::s], F[:, ::s][:, 2:]], 1))
+
+
+def zarowka(Z, x, y, izba):
+    """Goła żarówka na przewodzie: oprawka, gwint wkręcony do połowy, bańka w dół. Środek światła w bake'u: narzedzia/warianty.sh."""
+    Z.rurka('plast_czarny', [(x, y, SU), (x, y, SU - .32)], .003, 5); Z.toczony('plast_czarny', (x, y, SU - .40), [(0, .09), (.012, .085), (.018, .05), (.018, 0), (.0155, .001), (.0155, .02)], 16)
+    for c, m in (('trzonek', 'trzonek'), ('banka', 'banka_' + izba), ('zarnik', 'zarowka_' + izba)): model(Z, 'zarowka', c, m, (x, y, SU - .402), rot((1, 0, 0), 180))
+
+
+def lodowka(Z, x, y, h):
+    """Lodówka tyłem do ściany x, środek y, góra na h; drzwi w pozie zamkniętej, zawiasy po prawej (przy ścianie płn.). Wnętrze (strefa wneka_) dostaje światło z sond dopiero po otwarciu."""
+    k = (h - P0) / 1.231; s = np.array([.975, 1.08, k]); R = rot((0, 0, 1), 90); o = np.array([x + .259 * s[1], y, P0 + .011 * k]); m = lambda c, mt, d=False: model(Z, 'lodowka', c, mt, o, R, s, d)
+    przod = o[0] + .29 * s[1]; os_ = o + R @ (np.array([.2765, -.238, 0]) * s)
+    m('korpus', 'lodowka_a'); m('okucia', 'lodowka_b')
+    with Z.ruchome('lodowka', os_, 92, typ='lodowka', srodek=[przod - .03, .80, -y], przed=[przod + .35, .85, -y]): m('drzwi', 'lodowka_b'); m('drzwi_wn', 'lodowka_wn_b', True)
+    s0, Z.strefa = Z.strefa, 'wneka_lodowka'; m('wneka_a', 'lodowka_wn_a', True); m('wneka_b', 'lodowka_wn_b'); m('polki', 'lodowka_polka'); Z.strefa = s0
 
 
 def plat(Z, mat, o, u, v, w, h, na, n=(2, 2), wyb=None, uvs=None, kr=1.0, uvo=(0, 0)):
@@ -237,7 +263,7 @@ def pokoj(Z):
     Z.box('kafel_braz', (x0 - .03, y0, zz), (x1 + .03, y1 + .03, zz + .05), faza=.014); Z.box('zeliwo', (x0 + .24, y1 - .005, P0 + .32), (x0 + .46, y1 + .012, P0 + .56), faza=.006); Z.box('zeliwo', (x0 + .24, y1 - .005, P0 + .15), (x0 + .46, y1 + .012, P0 + .27), faza=.006)
     k_ = np.radians(98); o = (DP[1] - .01, YP0 + .02, P0 + .012)
     with Z.ruchome('drzwi_pokoj', o, 82, typ='drzwi', srodek=[o[0] + .42 * np.cos(k_), 1.05, -(o[1] + .42 * np.sin(k_))]): drzwi(Z, o, 98, DP[1] - DP[0] - .01, 1.82)
-    Z.rurka('plast_czarny', [(2.75, 3.95, SU), (2.75, 3.95, SU - .32)], .003, 5); Z.toczony('plast_czarny', (2.75, 3.95, SU - .40), [(0, .09), (.012, .085), (.018, .05), (.018, 0)], 12); Z.toczony('zarowka_pokoj', (2.75, 3.95, SU - .50), [(0, 0), (.022, .012), (.031, .04), (.024, .072), (.014, .10)], 14)
+    zarowka(Z, 2.75, 3.95, 'pokoj')
 
 
 def kuchnia(Z):
@@ -261,8 +287,7 @@ def kuchnia(Z):
     Z.rurka('chrom', [(x0 + .05, y0 - .055, .70), (x1 + .02, y0 - .055, .70)], .010, 8, True); [Z.rurka('chrom', [(a, y0, .70), (a, y0 - .055, .70)], .007, 6) for a in (x0 + .1, x1 - .05)]
     for i, (a, l, k) in enumerate(((3.42, .9, 9), (3.50, .78, 13), (3.57, .7, 6))): Z.box('deski', (a - .03, y0 - .09 - .022 * i, P0), (a + .03, y0 - .072 - .022 * i, P0 + l * .72), uv='drewno', faza=.003, R=rot((0, 1, 0), k - 8) @ rot((1, 0, 0), -7))
     # czajnik, garnek, talerz, drewienko, pogrzebacz
-    c = np.array([2.86, 2.63, zt]); Z.toczony('emalia', c, [(0, 0), (.10, 0), (.125, .012), (.13, .03), (.118, .03), (.10, .012), (0, .01)], 30); c = c + (0, 0, .02); Z.toczony('emalia_czerw', c, [(0, 0), (.088, 0), (.098, .02), (.097, .07), (.083, .125), (.060, .148), (.058, .156), (.03, .168), (0, .172)], 30); Z.toczony('plast_czarny', c + (0, 0, .172), [(.006, 0), (.012, .010), (.010, .02), (0, .024)], 12)
-    Z.rurka('emalia_czerw', c + np.array([(-.07, -.05, .05), (-.115, -.075, .085), (-.128, -.085, .135)]), [.022, .015, .011], 10); u = lin(0, np.pi, 14); Z.rurka('emalia_czerw', c + np.stack([.08 * np.cos(u), .06 * np.cos(u), .14 + .085 * np.sin(u)], -1), .006, 7)
+    c = np.array([2.86, 2.63, zt]); Z.toczony('emalia', c, [(0, 0), (.10, 0), (.125, .012), (.13, .03), (.118, .03), (.10, .012), (0, .01)], 30); [model(Z, 'czajnik', q, m, c + (0, 0, .012), rot((0, 0, 1), -115), .245) for q, m in (('korpus', 'czajnik'), ('pokrywka', 'czajnik_pokr'))]
     naczynie(Z, 'emalia_nieb', (3.24, 2.71, zt), .115, .118, .17); Z.toczony('rdza', (3.24, 2.71, zt + .165), [(.124, 0), (.12, .012), (.06, .024), (0, .028)], 30); Z.toczony('plast_czarny', (3.24, 2.71, zt + .19), [(.008, 0), (.016, .012), (.012, .024), (0, .026)], 12)
     Z.box('drewno_jasne2', (2.66, 2.80, zt), (2.84, 2.85, zt + .04), R=rot((0, 0, 1), 25), uv='drewno', faza=.004); u = lin(0, np.pi, 18); Z.rurka('rdza', np.stack([np.full(18, x0 - .03) - .02 * np.sin(u), 2.60 + .13 * np.cos(u), zt + .02 - .20 * np.sin(u) ** .8], -1), .004, 6)
     # wałek ceraty na ściance, półka z szufladkami, pokrywki
@@ -297,7 +322,7 @@ def kuchnia(Z):
     poducha(Z, 'mata_nieb', (2.0, .55, P0 + .56), .5, .42, .11, seed=4, zg=.05)
     # stół pod oknem, krzesło, lodówka z radiem
     x0, x1, y0, y1, zt = X0 + .07, .86, 1.16, 2.18, .88; [Z.box('meblowe', (a, b, P0), (a + .05, b + .05, zt - .02), uv='drewno', faza=.004) for a in (x0 + .03, x1 - .08) for b in (y0 + .03, y1 - .08)]; Z.box('meblowe', (x0 + .03, y0 + .03, zt - .12), (x1 - .03, y1 - .03, zt - .003), uv='drewno'); zawin(Z, 'cerata', (x0, x1), (y0, y1), zt, .20, zao=.004, fala=.010, seed=7); naczynie(Z, 'emalia', (.62, 1.36, zt + .004), .032, .042, .085); naczynie(Z, 'szklo_waz', (.48, 1.75, zt + .004), .03, .036, .10); naczynie(Z, 'emalia', (.60, 1.88, zt + .004), .06, .115, .02)
-    x0, x1, y0, y1, h = X0 + .06, .80, 2.30, 2.88, P0 + 1.24; Z.box('emalia', (x0, y0, P0 + .06), (x1, y1, h), faza=.03); Z.box('emalia', (x1 + .004, y0 + .008, P0 + .10), (x1 + .045, y1 - .008, h - .01), faza=.018); Z.box('chrom', (x1 + .045, y0 + .04, .96), (x1 + .072, y0 + .062, 1.20), faza=.006); Z.box('plast_czarny', (x0 + .03, y0 + .03, P0), (x1 - .03, y1 - .03, P0 + .07))
+    h = P0 + 1.24; lodowka(Z, X0 + .06, 2.59, h)
     c = np.array([.44, 2.60, h]); b_, l_ = np.meshgrid(lin(0, 1, 41), [-.215, -.209, .209, .215]); an = 2 * np.pi * b_ + np.pi / 4; e = (np.abs(np.cos(an)) ** 7 + np.abs(np.sin(an)) ** 7) ** (-1 / 7); s_ = np.where(np.abs(l_) > .21, .965, 1)
     P = np.stack([c[0] + .092 * np.cos(an) * e * s_, c[1] + l_, c[2] + .122 + .110 * np.sin(an) * e * s_], -1); t_ = Z.kafel['plast_krem']; Z.siatka('plast_krem', P, uvs=np.stack([l_ / t_, b_ * .8 / t_], -1), odwroc=True)
     for q, sg in ((0, 1), (-1, -1)): R_ = P[q, :-1]; m = R_.mean(0); Z.faces('plast_krem', [np.array([m, R_[k], R_[(k + 1) % 40]][::sg]) for k in range(40)])
@@ -308,7 +333,7 @@ def kuchnia(Z):
     c = np.array([1.16, 1.62, P0]); R = rot((0, 0, 1), -86); f = lambda p: np.array(p, float) @ R.T + c
     for s in (-1, 1): Z.rurka('orzech', f([(s * .19, .19, 0), (s * .175, .18, .44)]), [.014, .02], 9, True); Z.rurka('orzech', f([(s * .20, -.23, 0), (s * .175, -.18, .44), (s * .17, -.22, .86)]), [.014, .02, .015], 9, True)
     for lo, hi in (((-.205, -.20, .42), (.205, .21, .455)), ((-.17, -.225, .74), (.17, -.20, .86)), ((-.17, -.215, .58), (.17, -.195, .63))): Z.box('orzech', c + lo, c + hi, R=R, o=c, uv='drewno', faza=.008)
-    Z.rurka('plast_czarny', [(2.3, 1.45, SU - .1), (2.3, 1.45, SU - .30)], .003, 5); Z.toczony('plast_czarny', (2.3, 1.45, SU - .38), [(0, .09), (.012, .085), (.018, .05), (.018, 0)], 12); Z.toczony('zarowka_kuchnia', (2.3, 1.45, SU - .48), [(0, 0), (.022, .012), (.031, .04), (.024, .072), (.014, .10)], 14)
+    zarowka(Z, 2.3, 1.45, 'kuchnia')
 
 
 def wlacznik(Z, o, na, klawisze=1):

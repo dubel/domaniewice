@@ -57,6 +57,34 @@ for (const [nazwa, skad] of [['okno_W1_l', [1.5, 1.6, -5.9]], ['okno_W2_l', [1.5
   const s = (await stan()).skrzydla;
   proba(`${nazwa}: otwiera się para`, s[nazwa].otwarte && s[nazwa.replace(/l$/, 'p')].otwarte);
 }
+// Lodówka: E otwiera i zamyka, uchylone drzwiczki nie blokują przejścia do pokoju
+{
+  const c = await celuj([1.9, 1.6, -2.3], [0.8, 0.9, -2.6]);
+  proba('lodówka: celownik', c?.co === 'lodowka' && c.opis === 'otwórz lodówkę', c);
+  await page.keyboard.press('e');
+  await spoczynek();
+  proba('lodówka: E otwiera', (await stan()).skrzydla.lodowka.otwarte);
+  proba('lodówka: otwarta przepuszcza do pokoju', await idz([2.0, -2.2], [2.0, -4.2]));
+  const d = await celuj([1.9, 1.6, -2.0], await page.evaluate(() => window.__view.skrzydla.poz('lodowka').miejsce.value.toArray()));
+  proba('lodówka: celownik na otwartych drzwiczkach', d?.opis === 'zamknij lodówkę', d);
+  await page.keyboard.press('e');
+  await spoczynek();
+  proba('lodówka: E zamyka', !(await stan()).skrzydla.lodowka.otwarte);
+}
+// Firanki: przy otwartych oknach (otwarte wyżej) wiatr wydyma je mocniej niż przy zamkniętym
+{
+  const f = await page.evaluate(async () => {
+    const v = window.__view, k = v.skrzydla, s = v.firanki, 
+      krok = () => { // średnia z 40 s: wiatr ma przerwy, więc pojedyncza chwila nic nie mówi
+        const suma = [0, 0, 0];
+        for (let i = 0; i < 2700; i++) { s.update(1 / 60, 'pochmurno'); if (i >= 300) s.u.firWiatr.value.toArray().forEach((x, k) => { suma[k] += x / 2400; }); }
+        return suma.map((x) => +x.toFixed(4));
+      };
+    const otwarte = krok(); k.przelacz(k.poz('okno_W2_l'), true);
+    return { otwarte, zamkniete_W2: krok() };
+  });
+  proba('firanki: falują mocniej przy otwartym oknie', f.otwarte.every((x) => x > 0.03) && f.zamkniete_W2[1] < 0.012 && f.zamkniete_W2[0] > 0.03, f);
+}
 for (const [izba, skad, wl] of [['kuchnia', [3.3, 1.65, -2.17], [4.42, 1.53, -2.17]], ['pokoj', [1.46, 1.65, -4.2], [1.46, 1.53, -3.02]]]) {
   const c = await celuj(skad, wl);
   proba(`włącznik ${izba}: celownik`, c?.co === izba, c);
@@ -71,6 +99,17 @@ for (const [k, pole] of [['t', 'pora'], ['p', 'pogoda']]) {
   await page.waitForFunction((f, x) => window.__view.swiatlo[f] !== x, { timeout: 15000 }, pole, przed).then(() => {}, () => {});
   const po = (await stan())[pole];
   proba(`${k.toUpperCase()} zmienia: ${pole}`, po !== przed, `${przed} -> ${po}`);
+}
+// Złota godzina zdejmuje chmury na swój czas i oddaje poprzednią pogodę
+{
+  const z = await page.evaluate(async () => {
+    const v = window.__view, s = v.swiatlo, wy = [];
+    await v.zmienSwiatlo({ pora: 'dzień', pogoda: 'pochmurno' });
+    for (const pora of ['złota godzina', 'noc']) { await v.zmienSwiatlo({ pora }); wy.push(`${s.pora}, ${s.pogoda}`); }
+    await v.zmienSwiatlo({ pora: 'dzień' });
+    return wy;
+  });
+  proba('złota godzina: słońce, potem znów chmury', z[0] === 'złota godzina, słońce' && z[1] === 'noc, pochmurno', z);
 }
 // Kucanie: wysokość oczu, wolniejszy chód, wstawanie pod niskim stropem
 const kucanie = await page.evaluate(() => {

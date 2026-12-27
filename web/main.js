@@ -16,9 +16,10 @@
 //   detal=0                         bez mikrodetalu na ortofoto (web/materialy.js)
 //   ukryj=<regex>                   bez materiałów o tej nazwie (profilowanie)
 //   dir=0                           lightmapa bez kierunku
-//   pora=rano|dzień|wieczór|noc     pogoda=pochmurno|słońce|deszcz|mgła     lampy=kuchnia,pokoj
+//   pora=rano|dzień|wieczór|złota godzina|noc     pogoda=pochmurno|słońce|deszcz|mgła     lampy=kuchnia,pokoj
 //   ruch=okno_W3_l,drzwi_dwor       skrzydła przestawione na starcie (nazwy z ruch.json)
 //   kolysanie=0..2                  siła kołysania kamery przy chodzeniu i oddechu w miejscu (domyślnie 1)
+//   taa=0                           bez wygładzania w czasie, za to MSAA 4× (porównania, profilowanie)
 //   film=0..1                       ziarno, winieta, rozszczepienie barw i poświata obiektywu (domyślnie 1, klawisz F)
 // Sterowanie: klik = chodzenie (pointer lock), WASD / strzałki, Shift bieg, C kucanie, Esc koniec; E drzwi, okna i włączniki,
 // L żarówka w izbie, T pora dnia, P pogoda, M dźwięk, F obraz filmowy/surowy, H panel, [ ] ekspozycja.
@@ -36,6 +37,7 @@ import { Dzwiek } from './dzwiek.js';
 import { Swiatlo, PORY, POGODY, LAMPY } from './swiatlo.js';
 import { Niebo } from './niebo.js';
 import { Celownik, CZAS_RUCHU, Skrzydla } from './akcje.js';
+import { Firanki } from './firanki.js';
 import { Kurz } from './kurz.js';
 import { Pad } from './pad.js';
 import { wczytajDetale } from './materialy.js';
@@ -62,7 +64,7 @@ renderer.setSize(innerWidth, innerHeight);
 // Neutral: liniowo w cieniach i półtonach, przepalone niebo i okna, czyli jak kamera z nagrań (AgX był zbyt płaski).
 renderer.toneMapping = params.has('agx') ? THREE.AgXToneMapping : THREE.NeutralToneMapping;
 renderer.info.autoReset = false; // licznik draw calli z całej klatki (reset w pętli)
-const pipeline = new HdrPipeline(renderer, { ev: Number(params.get('ev') ?? -0.15) });
+const pipeline = new HdrPipeline(renderer, { taa: params.get('taa') !== '0', ev: Number(params.get('ev') ?? -0.15) });
 pipeline.density = 0; // bez smug
 pipeline.film = Number(params.get('film') ?? 1);
 const resizePipeline = () => {
@@ -111,16 +113,18 @@ const envBox = {
 // Siatka ogrodzenia, koronkowe firanki i zacieki na tapecie: z maską alfa oczka znikają albo się zlewają, więc zostają półprzezroczyste.
 const isMesh = (m) => /^(siatka|firanka)/.test(m.name);
 const isGlass = (m) => /szyba|glass/i.test(m.name);
+const isBanka = (m) => m.name.startsWith('banka_'); // szkło żarówki: zabrudzenia z tekstury, reszta przezroczysta
 const detal = await wczytajDetale(renderer);
 function odblaskBezKrycia(m) {
   const poprzedni = m.onBeforeCompile, klucz = m.customProgramCacheKey();
   m.onBeforeCompile = (s, r) => {
     poprzedni.call(m, s, r);
-    s.fragmentShader = s.fragmentShader.replace('#include <premultiplied_alpha_fragment>', '');
+    s.fragmentShader = s.fragmentShader.replace('#include <premultiplied_alpha_fragment>', 'gl_FragColor.rgb -= totalDiffuse * (1.0 - gl_FragColor.a);');
   };
   m.customProgramCacheKey = () => `${klucz}|szyba`;
 }
 const MOKRE = /^(grunt|ziemia|papa|orto_dach_tyl|beton|slup_beton|schodek|gruz_beton|orto_szczyt|orto_front|orto_tyl|cegla|cegla_komin|pustak|blacha|sciolka)$/;
+const firanki = new Firanki(skrzydla);
 const materials = new Map(); // materiał -> { lit, white }
 root.traverse((o) => {
   if (!o.isMesh || !(o.geometry.attributes.uv1 || o.geometry.attributes._irr)) return;
@@ -135,7 +139,8 @@ root.traverse((o) => {
   }
   const vertexIrr = !!o.geometry.attributes._irr;
   // Skrzydła mają własne kopie materiałów (własny obrót w shaderze), program zostaje wspólny
-  const skrzydlo = o.userData.skrzydlo, ruch = skrzydlo ? { probes, obrot: skrzydlo.obrot, poza: skrzydlo.poza, srodek: skrzydlo.miejsce } : null;
+  const { skrzydlo, wneka } = o.userData, ruch = skrzydlo ? { probes, obrot: skrzydlo.obrot, poza: skrzydlo.poza, srodek: skrzydlo.miejsce }
+    : wneka ? { probes, obrot: new THREE.Matrix3(), poza: wneka.poza, srodek: { value: new THREE.Vector3(...wneka.przed) }, wneka: true } : null;
   if (ruch) o.material = Object.assign(o.material.clone(), { userData: { ruch: true } });
   const lit = o.material;
   if (isGlass(lit) && !lit.userData.glass) {
@@ -146,10 +151,11 @@ root.traverse((o) => {
     lit.color.setRGB(0.14, 0.15, 0.155);
     lit.userData.glass = true;
   }
+  if (isBanka(lit)) Object.assign(lit, { alphaTest: 0, transparent: true, depthWrite: false, premultipliedAlpha: true });
   // Pędy, gałązki i źdźbła mają po kilka pikseli: mapy normalnych nie widać, a kosztuje ~1 ms GPU.
   if (/^(pnacza|galezie|liscie|zdzbla|kielki)$/.test(lit.name)) Object.assign(lit, { normalMap: null, roughnessMap: null, metalnessMap: null, roughness: 0.9, metalness: 0 });
   if (isMesh(lit)) Object.assign(lit, { alphaTest: 0, transparent: true, depthWrite: false, side: THREE.DoubleSide });
-  const viaProbes = !vertexIrr &&
+  const viaProbes = !vertexIrr && !wneka &&
     (meta.probeMaterials ? meta.probeMaterials.includes(lit.name) : lit.side === THREE.DoubleSide);
   lit.lightMap = viaProbes || vertexIrr ? null : lightmap;
   lit.lightMapIntensity = 1;
@@ -161,8 +167,9 @@ root.traverse((o) => {
     const baked = vertexIrr ? { vertexIrr: true, box: envBox, ruch, mokro } : viaProbes ? { probes, box: envBox } : { lightMapDir, box: envBox, ruch, mokro };
     useBakedIndirect(lit, baked);
     if (params.get('detal') !== '0') detal(lit);
-    if (isGlass(lit)) odblaskBezKrycia(lit);
+    if (isGlass(lit) || isBanka(lit)) odblaskBezKrycia(lit);
     useBakedIndirect(white, baked);
+    if (Firanki.dotyczy(lit)) { firanki.naloz(lit); firanki.naloz(white); }
     materials.set(lit, { lit, white });
   }
 });
@@ -229,17 +236,24 @@ swiatlo.poZmianie = () => {
   pipeline.adapt = noc ? 0.72 : swiatlo.pora === 'dzień' ? bazaEkspozycji.adapt : 0.95;
   pipeline.adaptJasne = swiatlo.pogoda === 'słońce' && !noc ? 0.6 : null;
   pipeline.mgla.color.copy(swiatlo.niebo.horyzont);
-  pipeline.mgla.density = { 'mgła': 0.055, deszcz: 0.007 }[swiatlo.pogoda] ?? 0;
+  pipeline.mgla.density = { 'mgła': 0.055, deszcz: 0.007, 'słońce': swiatlo.pora === 'złota godzina' ? 0.0012 : 0 }[swiatlo.pogoda] ?? 0; // o zachodzie lekka, złota zamglona dal
   mokrosc.value = swiatlo.pogoda === 'deszcz' ? 1 : 0;
   droOdbarwienie.value = pal ? 0.08 : swiatlo.pogoda === 'słońce' && !noc ? 0.15 : 0.6;
   for (const { lit } of materials.values()) {
-    const n = /^zarowka_(\w+)$/.exec(lit.name)?.[1];
-    if (n) { lit.emissive.setRGB(1, 0.62, 0.28); lit.emissiveIntensity = swiatlo.lampy.has(n) ? 14 : 0; }
+    // Żarnik jest cienki i bardzo jasny, a blask wypełnia całą bańkę
+    const [, czesc, n] = /^(zarowka|banka)_(\w+)$/.exec(lit.name) ?? [];
+    if (n) { lit.emissive.setRGB(1, 0.62, 0.28); lit.emissiveIntensity = !swiatlo.lampy.has(n) ? 0 : czesc === 'zarowka' ? 220 : 0.7; }
   }
+  pipeline.zebrane = 0;
   dzwiek.nastroj(swiatlo.pora, swiatlo.pogoda);
   applyMode();
 };
+// Złota godzina to przede wszystkim słońce: zdejmuje chmury na swój czas, chyba że wybrano inną pogodę
+let pogodaPrzed = null;
 const zmienSwiatlo = async (zmiany) => {
+  if (zmiany.pogoda) pogodaPrzed = null;
+  else if (zmiany.pora === 'złota godzina' && swiatlo.pogoda === 'pochmurno') { pogodaPrzed = swiatlo.pogoda; zmiany = { ...zmiany, pogoda: 'słońce' }; }
+  else if (zmiany.pora && zmiany.pora !== 'złota godzina' && pogodaPrzed) { zmiany = { ...zmiany, pogoda: pogodaPrzed }; pogodaPrzed = null; }
   try { await swiatlo.ustaw(zmiany); } catch (e) { console.error(e); komunikat('brak tego wariantu światła w bake\'u'); }
 };
 const przelaczLampe = (n) => {
@@ -332,6 +346,7 @@ addEventListener('keydown', (e) => {
 });
 
 function setCamera(pos, target, fovDeg, up = [0, 1, 0]) {
+  pipeline.zebrane = 0;
   walker.offset.set(0, 0, 0);
   walker.roll = walker.pitch = 0;
   camera.position.set(...pos);
@@ -347,7 +362,7 @@ if (cam?.length === 6) setCamera(cam.slice(0, 3), cam.slice(3));
 else setCamera(START.pos, START.target);
 for (const n of params.get('ruch')?.split(',') ?? []) if (skrzydla.poz(n)) skrzydla.przelacz(skrzydla.poz(n), true);
 const zListy = (n, l, d) => (l.includes(params.get(n)) ? params.get(n) : d);
-await swiatlo.ustaw({ pora: zListy('pora', PORY, 'dzień'), pogoda: zListy('pogoda', POGODY, 'pochmurno'),
+await swiatlo.ustaw({ pora: zListy('pora', PORY, 'dzień'), pogoda: zListy('pogoda', POGODY, params.get('pora') === 'złota godzina' ? 'słońce' : 'pochmurno'),
   lampy: new Set((params.get('lampy') ?? '').split(',').filter((n) => LAMPY.includes(n))) });
 
 addEventListener('resize', () => {
@@ -360,7 +375,7 @@ addEventListener('resize', () => {
 const timer = new THREE.Timer();
 const gpuTimer = new GpuTimer(renderer.getContext());
 window.__view = {
-  THREE, renderer, scene, camera, walker, pipeline, colliders, gpuTimer, meta, dzwiek, swiatlo, skrzydla, celownik, pad, kurz, przelaczLampe, przelaczSkrzydlo, setCamera,
+  THREE, renderer, scene, camera, walker, pipeline, colliders, gpuTimer, meta, dzwiek, swiatlo, skrzydla, celownik, pad, kurz, firanki, zmienSwiatlo, przelaczLampe, przelaczSkrzydlo, setCamera,
   resetExposure: () => { pipeline.reset = true; },
   zrzut: () => renderer.domElement.toDataURL('image/jpeg', 0.93),
 };
@@ -374,6 +389,7 @@ renderer.setAnimationLoop(() => {
   const dwor = skrzydla.poz('drzwi_dwor');
   zamknietaSien.value = dwor ? dwor.t : 0;
   niebo.update(dt);
+  firanki.update(dt, swiatlo.pogoda);
   kurz.update(dt, renderer.domElement.height);
   dzwiek.update(camera.position, walker);
   pipeline.wnetrze += ((wewnatrz(camera.position) ? 1 : 0) - pipeline.wnetrze) * (pipeline.reset ? 1 : 1 - Math.exp(-dt * 3));

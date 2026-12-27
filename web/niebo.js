@@ -49,6 +49,7 @@ export class Niebo {
     g.instanceCount = N;
     this.deszcz = new THREE.Mesh(g, new THREE.ShaderMaterial({
       uniforms: { czas: { value: 0 }, barwa: u.horyzont }, transparent: true, depthWrite: false, side: THREE.DoubleSide,
+      blending: THREE.CustomBlending, blendSrc: THREE.SrcAlphaFactor, blendDst: THREE.OneMinusSrcAlphaFactor, blendSrcAlpha: THREE.ZeroFactor, blendDstAlpha: THREE.OneMinusSrcAlphaFactor, // alfa celu = znacznik ruchu dla TAA
       vertexShader: /* glsl */ `attribute vec4 los; uniform float czas; varying float vA;
         void main() {
           const vec3 PUDLO = vec3(16.0, 9.0, 16.0);

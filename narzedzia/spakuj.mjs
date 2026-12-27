@@ -29,7 +29,7 @@ const doc = (await io.readJSON({ json, resources })).setLogger(new Logger(Logger
 
 // Zera na końcu mantysy znikają w kompresji: irradiancja do 8 bitów mantysy (błąd < 0,4%), pozycje do wspólnego
 // rastra 1/16384 m. Zwykła kwantyzacja daje każdej siatce własny raster, a wtedy kafle przenikają się ze ścianą.
-const WARIANTY = ['rano', 'dzien', 'wieczor', 'kuchnia', 'pokoj'].filter((w) => fs.existsSync(path.join(src, w, 'bake.json')));
+const WARIANTY = ['rano', 'dzien', 'wieczor', 'zlota', 'kuchnia', 'pokoj'].filter((w) => fs.existsSync(path.join(src, w, 'bake.json')));
 const wierzcholkowe = doc.getRoot().listMeshes().flatMap((m) => m.listPrimitives()).filter((p) => p.getAttribute('_IRR'));
 const bufor = doc.getRoot().listBuffers()[0];
 function rgb9e5(v) {

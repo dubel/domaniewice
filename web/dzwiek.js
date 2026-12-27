@@ -91,7 +91,7 @@ export class Dzwiek {
     Object.assign(this, { pora, pogoda });
     if (!this.petle) return;
     const t = this.ctx.currentTime;
-    const ptaki = { rano: 1.25, 'dzień': 1, 'wieczór': 0.7, noc: 0 }[pora] * ({ deszcz: 0.25, 'mgła': 0.6 }[pogoda] ?? 1);
+    const ptaki = { rano: 1.25, 'dzień': 1, 'wieczór': 0.7, 'złota godzina': 0.85, noc: 0 }[pora] * ({ deszcz: 0.25, 'mgła': 0.6 }[pogoda] ?? 1);
     this.petle.ptaki.gain.setTargetAtTime(ptaki, t, 1.5);
     this.petle.deszcz.gain.setTargetAtTime(pogoda === 'deszcz' ? 1.6 : 0, t, 1.2);
   }
@@ -117,6 +117,10 @@ export class Dzwiek {
 
   // Skrzypienie zawiasów przez cały ruch skrzydła, na koniec zamykania stuk o futrynę
   skrzydlo(typ, zamyka, czas, pan = 0) {
+    if (typ === 'lodowka') { // uszczelka puszcza od razu, domyka się na końcu ruchu
+      this.graj(zamyka ? 'lodowka_zam' : 'lodowka_otw', { glosnosc: los(0.75, 0.95), wysokosc: los(0.9, 1), pan, za: zamyka ? Math.max(0, czas * 0.95 - 0.3) : 0 });
+      return;
+    }
     const okno = typ === 'okno';
     this.graj(okno ? 'zawias' : 'drzwi', { glosnosc: okno ? los(0.26, 0.34) : los(0.34, 0.44), wysokosc: okno ? los(1.12, 1.35) : los(0.9, 1.08), pan, dlugosc: czas + 0.1 });
     if (zamyka) this.graj('drewno', { glosnosc: okno ? 0.22 : 0.5, wysokosc: okno ? 1.9 : 0.75, pan, za: czas * 0.93 });

@@ -10,7 +10,8 @@ Plik do wznowienia pracy po utracie kontekstu. Potok: docs/POTOK.md, założenia
 - [x] Etap 5: bake finalny (sześć wariantów, 4096), paczka 217 MB, GPU 12–12,5 ms, trasa i akcje na finale, raport, test z czystego klona.
 - [x] Uwagi zleceniodawcy: równe tekstury, bez pierzyn i torby, kroki, dźwięki otoczenia, kołysanie, żarówki, drzwi i okna, pora dnia i pogoda.
 - [x] Druga tura uwag: sień od nowa, wersalka w L, bez obręczy koła, cerata, kucanie, pad, skrzypienie zawiasów, efekty obrazu.
-- [ ] Dalej: punkt 7 w docs/RAPORT.md (zdjęcia z bliska, nieregularności w izbach, TAA).
+- [x] Trzecia tura uwag: TAA, falujące firanki, złota godzina, model żarówki, lodówki (bez magnesów, otwierana, z dźwiękiem) i czerwonego czajnika.
+- [ ] Dalej: punkt 7 w docs/RAPORT.md (zdjęcia z bliska, nieregularności w izbach).
 
 ## Zasady
 - Ciężkie polecenia tylko przez `narzedzia/lim.sh` (24 GB, 900 s; `CZAS=` dla długich). Nigdy dwa naraz.
@@ -19,6 +20,9 @@ Plik do wznowienia pracy po utracie kontekstu. Potok: docs/POTOK.md, założenia
 - Pełna jakość: `npm run bake` (w tle, ok. 37 min; same sondy: `SONDY=1 narzedzia/warianty.sh`, 5 s na wariant), potem `npm run paczka`. Spacer domyślnie czyta `build/bake/paczka`.
 
 ## Wnioski
+- TAA pozwala zejść z MSAA 4× na 2×: migotanie pędów spada ok. 5 razy, a klatka jest tańsza niż bez TAA. Krople i kurz muszą się oznaczać w alfie, inaczej przycinanie historii je gasi.
+- Mgła zakrywa kopułę nieba w całości, więc o złotej godzinie musi być bardzo rzadka (0,0012), inaczej niebo jest jednolicie rude.
+- Komora za ruchomym skrzydłem (lodówka) jest w bake'u czarna; po otwarciu światło trzeba brać z sondy przed nią.
 - Jasne kropki w szczelinach desek to nie dziury w geometrii: przy MSAA UV lightmapy wychodzi poza płat. `centroid` na `vLightMapUv` (`web/probes.js`) usuwa je bez nowego bake'u.
 - Zasłonięte teksele baker wypełnia tylko z własnego płata (`fillBuried`); zwykła dylatacja brała kolor sąsiada z atlasu i rysowała jasne łaty.
 - Jednostronna blacha blisko ściany (łopata) daje na ścianie czarne i jasne łaty, bo ściana widzi jej tył. Cienkie przedmioty przy ścianach muszą mieć obie strony.

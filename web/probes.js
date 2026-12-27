@@ -67,6 +67,7 @@ for (const chunk of ['uv_pars_vertex', 'uv_pars_fragment'])
 // so reflections stay put instead of sliding with the viewer.
 // ruch: { probes, obrot, poza } for doors and window wings baked in their rest pose: away from it (poza > 0) the light comes
 // from the probes at the new place. Geometry is in rest-pose world space; obrot (Matrix3) is the turn, poza a { value } 0..1, srodek a { value } with the wing's centre in the world.
+// ruch.wneka: a cavity behind such a wing (the fridge): srodek is a point in front of its opening.
 // mokro: the surface gets wet in the rain (uniform `mokrosc`).
 export const droGamma = { value: 0.2 }; // 0 = fizycznie, wyżej = jaśniejsze cienie
 export const droOdbarwienie = { value: 0.6 }; // balans bieli cieni przy pochmurnym niebie; przy słońcu i żarówkach mniej
@@ -135,8 +136,10 @@ export function useBakedIndirect(material, { probes = null, lightMapDir = null, 
           vec3 przed = bakedIrradiance, nP = inverseTransformDirection(nonPerturbedNormal, viewMatrix);
           // Sześć kierunków sondy przesadza z reliefem: normalna osłabiona
           vec3 nS = normalize(mix(nP, inverseTransformDirection(normal, viewMatrix), 0.35)), zSond = vec3(0.0);
-          // Kilka punktów przed skrzydłem i najjaśniejszy z nich: sonda zagrzebana w murze lub piecu tylko przyciemnia
-          for (int i = 0; i < 4; ++i) zSond = max(zSond, probeIrradiance(ruchSrodek + nP * (0.5 + 0.3 * float(i)), nS));
+          ${ruch.wneka ? `// Komora lodówki stoi w miejscu, a światło wpada tylko przodem: im głębiej, tym ciemniej
+          zSond = probeIrradiance(ruchSrodek, nS) * mix(1.0, 0.35, smoothstep(0.0, 0.5, ruchSrodek.x - 0.35 - vProbePos.x));`
+    : `// Kilka punktów przed skrzydłem i najjaśniejszy z nich: sonda zagrzebana w murze lub piecu tylko przyciemnia
+          for (int i = 0; i < 4; ++i) zSond = max(zSond, probeIrradiance(ruchSrodek + nP * (0.5 + 0.3 * float(i)), nS));`}
           zSond = mix(zSond, vec3(dot(zSond, vec3(0.2126, 0.7152, 0.0722))), droOdbarwienie);
           bakedIrradiance = mix(bakedIrradiance, zSond, smoothstep(0.0, 0.35, ruchPoza));
           irradiance += bakedIrradiance - przed;
@@ -213,6 +216,6 @@ export function useBakedIndirect(material, { probes = null, lightMapDir = null, 
   };
   material.customProgramCacheKey = () =>
     (vertexIrr ? 'baked-vertex' : probes ? 'baked-probes' : lightMapDir ? 'baked-lightmap-dir' : 'baked-lightmap') + (mirror ? '-mirror' : '') +
-    (box ? '-box' : '') + (ruch ? '-ruch' : '') + (mokro ? '-mokro' : '');
+    (box ? '-box' : '') + (ruch ? '-ruch' : '') + (ruch?.wneka ? '-wneka' : '') + (mokro ? '-mokro' : '');
   material.needsUpdate = true;
 }
