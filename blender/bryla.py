@@ -10,7 +10,7 @@ T = 0.16                     # grubość ścian zewnętrznych
 Y_SIEN, Y_KOM = 2.75, 4.00   # sień | komórka | obora
 XK, YK0, YK1 = 2.40, -0.12, 7.82   # kalenica; zasięg dachu wzdłuż Y
 PODLOGA, PODLOGA_SIEN = 0.14, -0.22
-SUFIT = 2.26
+SUFIT = 2.38
 Y_DZ, T_DZ = 2.98, 0.12      # oś i grubość ściany kuchnia | pokój
 WN = dict(x0=T + .02, x1=D - T - .02, yk0=T + .02, yk1=Y_DZ - T_DZ / 2, yp0=Y_DZ + T_DZ / 2, yp1=L - T - .02)   # wnętrza w świetle ścian
 

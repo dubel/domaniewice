@@ -35,8 +35,8 @@ const MODE_LABEL = {
   mask: 'maska tekseli: biały policzony, czerwony odrzucony, czarny poza atlasem',
 };
 let mode = MODES.includes(params.get('mode')) ? params.get('mode') : 'full';
-// Start: podjazd ~6 m na południe od drzwi zewnętrznych (x 6,2..7,0 na linii z=0), wzrok na północ.
-const START = { pos: [6.6, 1.67, 6.0], target: [6.6, 1.55, 0.0] };
+// Start: podjazd ~6 m na południe od turkusowych drzwi (x 4,93..5,72 na linii z=0), wzrok na szczyt domu.
+const START = { pos: [5.6, 1.5, 6.0], target: [4.2, 1.5, 0.0] };
 
 const renderer = new THREE.WebGLRenderer({ antialias: false, preserveDrawingBuffer: true });
 const SCALES = [1, 0.75, 0.5];
@@ -162,10 +162,12 @@ root.traverse((o) => {
   }
 });
 
-// Kolizje: wszystko z lightmapą (szyby nie, ale okna i tak blokuje ściana pod parapetem).
+// Kolizje: wszystko z lightmapą (szyby nie, ale okna i tak blokuje ściana pod parapetem) i duże sprzęty
+// z GI na wierzchołkach (lodówka, wałek tapczanu, pufa). Firanki, ubrania i rośliny nie zatrzymują.
+const SOLID = /^(emalia|skaj|panterka)$/;
 const colliders = [];
 root.traverse((o) => {
-  if (o.isMesh && o.geometry.attributes.uv1 && o.material.lightMap) colliders.push(o);
+  if (o.isMesh && ((o.geometry.attributes.uv1 && o.material.lightMap) || SOLID.test(o.material.name))) colliders.push(o);
 });
 const walker = new Walker(camera, renderer.domElement, colliders, { eye: 1.65, step: 0.25, radius: 0.3 });
 renderer.domElement.addEventListener('click', () => {
@@ -235,6 +237,7 @@ if (params.get('hud') === '0') perf.style.display = hud.style.display = 'none';
 window.__view = {
   THREE, renderer, scene, camera, walker, pipeline, colliders, gpuTimer, meta, setCamera,
   resetExposure: () => { pipeline.reset = true; },
+  zrzut: () => renderer.domElement.toDataURL('image/jpeg', 0.93),
 };
 let frameSum = 0, frameCount = 0, perfAt = 0, frames = 0;
 renderer.setAnimationLoop(() => {

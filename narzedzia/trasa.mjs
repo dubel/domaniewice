@@ -10,16 +10,17 @@ import { openViewer } from './shot.mjs';
 
 const [query = '', file] = process.argv.slice(2);
 const spec = file ? JSON.parse(fs.readFileSync(file, 'utf8')) : {
-  // Podjazd -> drzwi płd. przybudówki -> sień -> drzwi x=5,5 -> kuchnia -> drzwi y=4 -> pokój.
-  start: [6.6, 1.7, 6.0],
-  punkty: [[6.6, 0.8], [6.6, -0.9], [6.2, -1.42], [4.6, -1.42], [4.42, -2.8], [4.42, -5.0], [2.6, -6.0]],
+  // Podjazd -> turkusowe drzwi -> sień -> drzwi x=4,6 -> kuchnia -> drzwi y=2,98 -> żółty pokój.
+  start: [5.3, 1.7, 5.0],
+  punkty: [[5.32, 0.8], [5.32, -1.1], [5.0, -1.55], [3.4, -1.55], [2.0, -1.95], [2.0, -3.5], [1.75, -4.6]],
   sciany: [
-    { nazwa: 'kuchnia -> ściana y=4 (bez drzwi)', od: [2.0, -2.5], do: [2.0, -6.0] },
-    { nazwa: 'kuchnia -> okno zach.', od: [2.0, -2.45], do: [-2.0, -2.45] },
-    { nazwa: 'pokój -> ściana płn.', od: [2.5, -6.0], do: [2.5, -10.0] },
-    { nazwa: 'sień -> ściana x=5,5 (bez drzwi)', od: [7.0, -5.0], do: [3.0, -5.0] },
-    { nazwa: 'dwór -> ściana zach.', od: [-3.0, -3.5], do: [3.0, -3.5] },
-    { nazwa: 'dwór -> ściana płd. domu', od: [2.5, 3.0], do: [2.5, -3.0] },
+    { nazwa: 'kuchnia -> ściana y=2,98 (za lodówką)', od: [1.2, -2.0], do: [1.2, -5.0] },
+    { nazwa: 'kuchnia -> ściana płd.', od: [3.3, -1.5], do: [3.3, 3.0] },
+    { nazwa: 'pokój -> okno zach. W1', od: [1.6, -5.9], do: [-3.0, -5.9] },
+    { nazwa: 'pokój -> ściana płn.', od: [2.0, -4.6], do: [2.0, -10.0] },
+    { nazwa: 'sień -> komórka', od: [5.8, -1.5], do: [5.8, -5.0] },
+    { nazwa: 'dwór -> ściana zach.', od: [-3.0, -3.0], do: [3.0, -3.0] },
+    { nazwa: 'dwór -> szczyt płd.', od: [2.4, 4.0], do: [2.4, -3.0] },
   ],
 };
 

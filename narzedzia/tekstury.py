@@ -72,6 +72,7 @@ def fbm(h, w, oct=5, base=8, seed=0):
 
 
 def normal_from_height(hgt, strength=2.0):
+    hgt = np.asarray(hgt, np.float32)
     gx = cv2.Sobel(hgt, cv2.CV_32F, 1, 0, ksize=3) * strength
     gy = cv2.Sobel(hgt, cv2.CV_32F, 0, 1, ksize=3) * strength
     n = np.dstack([-gx, gy, np.ones_like(hgt)])
@@ -91,13 +92,13 @@ def zdjeciowe():
         'papa': ('bitumen', L(44, 44, 46), 0.9, 1.3, 1.0, 0.0, 1024),
         'przyb': ('moss_wood', L(90, 108, 58), 0.15, 1.0, 1.0, 0.1, 1024),
         'deski_obora': ('weathered_planks', L(150, 146, 136), 0.85, 0.8, 1.0, 0.05, 1024),
-        'sien': ('blue_painted_planks', L(70, 150, 142), 0.05, 1.0, 1.0, 0.0, 1024),
+        'sien': ('blue_painted_planks', L(112, 158, 146), 0.35, 1.0, 1.0, 0.0, 1024),
         'cegla': ('brick_4', L(112, 52, 42), 0.25, 1.05, 1.0, 0.0, 1024),
         'kamien': ('stone_wall', L(140, 136, 128), 0.6, 1.1, 1.0, 0.0, 1024),
         'trawa': ('sparse_grass', L(70, 125, 40), 0.0, 1.0, 1.0, 0.0, 1024),
         'ziemia': ('forest_ground_06', L(78, 66, 54), 0.4, 1.0, 1.0, 0.0, 1024),
         'beton': ('concrete_floor_worn_001', L(146, 142, 134), 0.85, 1.0, 1.0, 0.0, 1024),
-        'podloga_pokoj': ('wood_floor_worn', L(112, 46, 32), 0.3, 1.0, 0.8, 0.05, 1024),
+        'podloga_pokoj': ('wood_floor_worn', L(98, 48, 38), 0.3, 1.0, 0.8, 0.05, 1024),
         'podloga': ('raw_wooden_floor_01', L(70, 60, 52), 0.6, 1.0, 1.0, 0.05, 1024),
         'sufit': ('white_plaster_rough_01', L(214, 212, 204), 1.0, 0.5, 1.0, 0.1, 1024),
         'kora': ('tree_bark_03', L(88, 84, 76), 0.6, 1.2, 1.0, 0.0, 1024),
@@ -121,7 +122,7 @@ def farba_biala():
     white = np.array(s2l(np.array([214, 214, 206]) / 255), np.float32) * (0.92 + 0.08 * lum[..., None])
     n = load('wood_peeling_paint_weathered', 'normal', 1024)
     r = load('wood_peeling_paint_weathered', 'szorstkosc', 1024)[..., 0] / 255.0
-    for nm, keep in (('farba_biala', 0.0), ('drzwi_biale', 0.55)):
+    for nm, keep in (('farba_biala', 0.0), ('drzwi_biale', 0.86)):
         m = np.clip(paint + keep, 0, 1)[..., None]
         save(nm, white * m + wood * (1 - m), n, r * (1 - 0.4 * m[..., 0]) + 0.1); print(nm)
 

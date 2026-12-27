@@ -245,7 +245,7 @@ def firanki(Z):
     """Koronki (W1, W2) i zasłonka (W3) za szybami, w miejscu z ortofoto; dół firanki opada w pokoju poniżej parapetu."""
     for n, c0, c1 in (('W1', 470, 698), ('W2', 1105, 1338)):
         y = np.linspace(Fy(c0), Fy(c1), 90); v = np.linspace(0, 1, 40); z = Fz(100) + (Fz(660) - Fz(100)) * v; yy, zz = np.meshgrid(y, z); s = (yy - y[0]) / (y[-1] - y[0]); po = np.clip((Fz(500) - zz) / .3, 0, 1)
-        x = .10 + .012 * np.sin(s * 42 + 2 * np.sin(zz * 2)) * (.6 + v[:, None]) + po * .14; Z.siatka('firanka_' + n, np.stack([x, yy, zz], -1), uvs=np.stack([s, np.broadcast_to(1 - v[:, None], s.shape)], -1))
+        x = .10 + .012 * np.sin(s * 42 + 2 * np.sin(zz * 2)) * (.6 + v[:, None]) + np.clip((Fz(455) - zz) / .10, 0, 1) * .175 + po * .015; Z.siatka('firanka_' + n, np.stack([x, yy, zz], -1), uvs=np.stack([s, np.broadcast_to(1 - v[:, None], s.shape)], -1))
     w = pr(OKNA['W3']['g']); y = np.linspace(w['y0'] - .02, w['y1'] + .02, 70); z = np.linspace(w['z1'] + .03, Fz(300), 10); yy, zz = np.meshgrid(y, z); Z.siatka('zaslona', np.stack([.095 + .012 * np.sin(yy * 75), yy, zz], -1))
     p = pr(OKNA['W3']['p']); y = np.linspace(p['y0'] - .03, p['y0'] + .17, 26); z = np.linspace(Fz(250), p['z0'] - .02, 12); yy, zz = np.meshgrid(y, z); Z.siatka('zaslona', np.stack([.10 + .014 * np.sin(yy * 110), yy - .05 * ((zz - z[0]) / (z[-1] - z[0])) * (yy > p['y0'] + .07), zz], -1))
 
@@ -256,4 +256,4 @@ def buduj(Z):
     rdzen_z_otworami(Z, 'rdzen', D - T, D, T, L - T, -.45, 2.2, [(*DRZWI_SK, B.PODLOGA, B.PODLOGA + 1.80)])
 
 
-DRZWI_SK = (1.12, 1.92)     # drzwi sień → kuchnia: zakres y
+DRZWI_SK = (1.16, 2.00)     # drzwi sień → kuchnia: zakres y

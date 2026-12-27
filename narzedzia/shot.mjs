@@ -117,7 +117,7 @@ async function cameras(file, outDir, query) {
     }, conv(c.pos), conv(c.target), c.fov_pionowy_deg ?? 65, conv(c.up ?? (blender ? [0, 0, 1] : [0, 1, 0])));
     await frames(page, 8);
     const out = path.join(outDir, `${c.nazwa}.jpg`);
-    await page.screenshot({ path: out, type: 'jpeg', quality: 92 });
+    fs.writeFileSync(out, Buffer.from((await page.evaluate(() => window.__view.zrzut())).split(',')[1], 'base64')); // odczyt z płótna: dużo szybszy niż screenshot
     console.log('zapisano', out);
   }
   await browser.close();

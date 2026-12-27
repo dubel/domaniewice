@@ -8,10 +8,10 @@ LISTA = {
     'tyl': ('t', 't_c2/t0135.28'), 'tyl_daleko': ('t', 't_c2/t0125.28'), 'tyl_ukos': ('t', 't_c1/t0065.52'), 'od_wschodu': ('t', 't_c0/t0019.64'),
 }
 M = {k: dom(k) for k in 'ft'}
-try: W = json.load(open(ROOT / 'narzedzia/sfm/wnetrze.json'))
-except FileNotFoundError: W = None
-if W:
-    m = Model(W['model']); m.A, m.b, m.s = np.array(W['A']), np.array(W['b']), W['s']; M['w'] = m; LISTA.update({k: ('w', v) for k, v in W['kamery'].items()})
+import kuchnia, pokoj  # noqa: E402  kamery wnętrza: osobne modele SfM wpasowane w układ domu
+M.update(d=pokoj.model('d'), p=pokoj.model('p'), k=kuchnia.model())
+LISTA.update({'pokoj_drzwi': ('d', 'e_d0/t0054.36'), 'pokoj_obraz': ('p', 'e_d1/t0105.72'), 'pokoj_tv': ('p', 'e_d1/t0103.24'), 'pokoj_szafa': ('p', 'e_d2/t0155.56'), 'pokoj_lozko': ('p', 'e_d2/t0165.96'), 'pokoj_dywan': ('d', 'e_d0/t0068.80'),
+              'kuchnia_piec': ('k', 'e_d0/t0064.44'), 'kuchnia_kafle': ('k', 'e_d0/t0059.36'), 'kuchnia_szafka': ('k', 'e_d0/t0043.56'), 'sien': ('k', 'e_d0/t0040.64')})
 out = {}
 for n, (k, f) in LISTA.items():
     f += '.jpg'; m = M[k]
