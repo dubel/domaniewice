@@ -264,7 +264,7 @@ const zmienSwiatlo = async (zmiany) => {
 const przelaczLampe = (n) => {
   const l = new Set(swiatlo.lampy);
   if (!l.delete(n)) l.add(n);
-  dzwiek.graj('drewno', { glosnosc: 0.12, wysokosc: 3.2 }); // pstryk
+  dzwiek.graj('pstryk', { glosnosc: 0.5, wysokosc: l.has(n) ? 1 : 0.93 }); // gaszenie odrobinę niżej
   return zmienSwiatlo({ lampy: l });
 };
 const przelaczSkrzydlo = (s) => {

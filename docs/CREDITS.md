@@ -61,7 +61,9 @@ Wszystkie nagrania: Joseph Sardin, [BigSoundBank](https://bigsoundbank.com), [CC
 | Drzwi | 3205, 3206, 3207, 3208, 3209, 3210 |
 | Zawiasy okien | 1159, 1160, 0305 |
 | Lodówka | 1158 |
+| Palenisko: ciąg, trzaski | 1127, 0031 |
+| Włącznik światła | 0052 |
 
-Wiatr i ogień w piecu są syntezowane w `web/dzwiek.js`.
+Wiatr jest syntezowany w `web/dzwiek.js`.
 
 Wzory tapet, kilimu, obrazów, chodnika oraz ortofoto elewacji pochodzą z prywatnych nagrań rodziny. Nie są przeznaczone do publikacji; leżą wyłącznie w `build/` poza repozytorium.

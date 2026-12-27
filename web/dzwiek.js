@@ -41,11 +41,10 @@ export class Dzwiek {
     this.dworGlosnosc = new GainNode(ctx, { gain: 1 });
     this.dwor.connect(this.dworGlosnosc).connect(this.wyjscie);
     this.wiatr();
-    this.ognisko();
     this.ustaw(this.wlaczony);
 
     const plik = async (n) => ctx.decodeAudioData(await fetch(`${this.katalog}/${n}.ogg`).then((r) => r.arrayBuffer()));
-    const [indeks, petla, deszcz, kroki, zdarzenia] = await Promise.all([fetch(`${this.katalog}/indeks.json`).then((r) => r.json()), ...['petla', 'deszcz', 'kroki', 'zdarzenia'].map(plik)]);
+    const [indeks, petla, deszcz, ogien, kroki, zdarzenia] = await Promise.all([fetch(`${this.katalog}/indeks.json`).then((r) => r.json()), ...['petla', 'deszcz', 'ogien', 'kroki', 'zdarzenia'].map(plik)]);
     this.probki = {};
     for (const [bufor, spis] of [[kroki, indeks.kroki], [zdarzenia, indeks.zdarzenia]]) for (const [n, l] of Object.entries(spis)) this.probki[n] = l.map(([od, ile]) => ({ bufor, od, ile }));
     this.petle = Object.fromEntries([['ptaki', petla], ['deszcz', deszcz]].map(([n, buffer]) => {
@@ -54,6 +53,10 @@ export class Dzwiek {
       z.start(0, los(0, buffer.duration));
       return [n, g];
     }));
+    this.palenisko = { bylo: 0, glos: new GainNode(ctx, { gain: 0 }), pan: new StereoPannerNode(ctx) };
+    const zar = new AudioBufferSourceNode(ctx, { buffer: ogien, loop: true });
+    zar.connect(this.palenisko.glos).connect(this.palenisko.pan).connect(this.wyjscie);
+    zar.start(0, los(0, ogien.duration));
     const t = ctx.currentTime; // pies po chwili, pociąg najwcześniej po paru minutach
     this.plan = { pies: t + los(40, 120), kot: t + los(90, 240), pociag: t + los(180, 600), skrzyp: 0, powiew: t + los(8, 20) };
     this.nastroj();
@@ -61,7 +64,7 @@ export class Dzwiek {
 
   // Wiatr: szum brązowy w dwóch pasmach z powolnymi podmuchami
   wiatr() {
-    const { ctx } = this, n = ctx.sampleRate * 8, braz = this.braz = ctx.createBuffer(2, n, ctx.sampleRate);
+    const { ctx } = this, n = ctx.sampleRate * 8, braz = ctx.createBuffer(2, n, ctx.sampleRate);
     for (let c = 0; c < 2; c++) {
       const d = braz.getChannelData(c);
       let v = 0;
@@ -81,29 +84,14 @@ export class Dzwiek {
     }
   }
 
-  // Ogień: niski szum paleniska; trzaski dokłada update()
-  ognisko() {
-    const { ctx } = this;
-    this.szumOgnia = new AudioBufferSourceNode(ctx, { buffer: this.braz, loop: true, playbackRate: 1.6 });
-    this.ogienPan = new StereoPannerNode(ctx);
-    this.ogienGlos = new GainNode(ctx, { gain: 0 });
-    this.szumOgnia.connect(new BiquadFilterNode(ctx, { type: 'bandpass', frequency: 210, Q: 0.5 })).connect(new GainNode(ctx, { gain: 0.5 })).connect(this.ogienGlos).connect(this.ogienPan).connect(this.wyjscie);
-    this.szumOgnia.start(0, 3);
-  }
-
-  // moc 0..1, dal [m] od paleniska
+  // Palenisko: moc 0..1, dal [m] od drzwiczek
   ogien(moc, dal, pan) {
-    if (!this.ctx) return;
-    const t = this.ctx.currentTime, g = moc / (1 + (dal / 1.3) ** 2);
-    if (Math.abs(g - (this.ogienBylo ?? 0)) > 0.004 || (!g && this.ogienBylo)) { this.ogienGlos.gain.setTargetAtTime(this.ogienBylo = g, t, 0.12); this.ogienPan.pan.setTargetAtTime(pan, t, 0.1); }
-    if (g < 0.01 || t < (this.trzask ?? 0)) return;
-    this.trzask = t + 0.03 + wykladniczo(0.22);
-    const mocny = Math.random() < 0.12, z = new AudioBufferSourceNode(this.ctx, { buffer: this.braz, playbackRate: los(3, 7) });
-    const f = new BiquadFilterNode(this.ctx, { type: 'bandpass', frequency: los(900, 4200), Q: los(1, 5) }), o = new GainNode(this.ctx, { gain: 0 });
-    o.gain.setValueAtTime(los(0.6, 1.6) * (mocny ? 3.2 : 1), t); o.gain.exponentialRampToValueAtTime(0.001, t + (mocny ? 0.06 : los(0.008, 0.03)));
-    z.connect(f).connect(o).connect(this.ogienGlos);
-    z.start(t, los(0, 7), 0.08);
-    z.onended = () => o.disconnect();
+    if (!this.palenisko) return;
+    const t = this.ctx.currentTime, g = 2.2 * moc / (1 + (dal / 1.3) ** 2);
+    if (Math.abs(g - this.palenisko.bylo) < 0.004 && (g || !this.palenisko.bylo)) return;
+    this.palenisko.bylo = g;
+    this.palenisko.glos.gain.setTargetAtTime(g, t, 0.12);
+    this.palenisko.pan.pan.setTargetAtTime(pan, t, 0.1);
   }
 
   ustaw(wlaczony) {

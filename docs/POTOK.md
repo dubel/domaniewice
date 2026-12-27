@@ -71,7 +71,7 @@ Drzwi i okna są osobnymi strefami `ruch_<nazwa>` (`lib.py: ruchome`, opis w `ru
 
 Meble i piec kuchni buduje `blender/kuchnia_meble.py`. Trzon kominowy z zamurowanym otworem ma teksturę wyprostowaną z kadru (`trzon.py`). Drzwiczki paleniska to zwykłe skrzydło `ruch_palenisko` typu `piec` z dodatkowym polem `ogien` w `ruch.json`: pudłem komory w osiach three.
 
-`ogien.js` rozpala po otwarciu drzwiczek (ok. 3 s) i gasi po zamknięciu. Żar i płomienie to dwie siatki instancjonowane bez tekstur, rysowane tylko wtedy, gdy się pali. Blask na kuchni nie jest wariantem bake'u, bo migocze: `probes.js` dodaje do światła z lightmapy jeden człon punktowy, ograniczony do pudła kuchni i półprzestrzeni przed licem pieca. Nie rzuca cieni.
+`ogien.js` rozpala po otwarciu drzwiczek (ok. 3 s) i gasi po zamknięciu. Żar i płomienie to dwie siatki instancjonowane bez tekstur, rysowane tylko wtedy, gdy się pali. Trzecia siatka to krążki tuż nad fajerkami: rysują żar w szczelinach między kręgami i poświatę na metalu; promienie szczelin (`szczeliny`) i środki (`fajerki`) też są w `ruch.json`. Blask na kuchni nie jest wariantem bake'u, bo migocze: `probes.js` dodaje do światła z lightmapy jeden człon punktowy, ograniczony do pudła kuchni i półprzestrzeni przed licem pieca. Nie rzuca cieni.
 
 ## Obraz „jak z kamery”
 

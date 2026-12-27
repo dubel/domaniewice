@@ -9,6 +9,7 @@ from lib import model, nrm, rot, szum2
 from wnetrze import P0, SU, X1, YK0, YK1, kubek, lin, naczynie, plat, poducha, zawin, zwis
 from zewnatrz import DRZWI_SK
 
+FAJ, SZCZ = ((3.43, 2.44), (3.05, 2.66)), (.034, .0575, .0905, .1160)      # środki palników i promienie szczelin między kręgami
 KT, YT = (2.37, 2.83), 2.62                                      # trzon: zakres x i lico
 PX, PY, PZ = (KT[1], 3.69), 2.13, .89                            # piec: zakres x, front, wierzch płyty
 FX, FZ, FG = (3.405, 3.555), (.47, .67), .36                     # otwór paleniska i jego głębokość
@@ -91,7 +92,11 @@ def piec(Z):
     # rama i płyta z fajerkami
     for lo, hi in (((x0, y0 - .012, zk), (x1 + .010, y0 + .075, zt)), ((x0 - .012, y0 - .012, zk), (x0 + .045, YT - .004, zt)), ((x0 + .012, YT - .05, zk), (x0 + .045, ys, zt)), ((x1 - .035, y0 + .07, zk), (x1 + .010, YK1, zt))): Z.box('plyta_rama', lo, hi, faza=.005)
     for a, b in ((x0 + .047, 3.235), (3.239, x1 - .037)): Z.box('zeliwo', (a, y0 + .077, zt - .02), (b, ys, zt - .002), faza=.002)
-    for c in ((3.43, 2.44), (3.05, 2.66)): [Z.toczony('zeliwo', (*c, zt - .002), [(r - .026, 0), (r - .024, .005 - .001 * i), (r - .003, .005 - .001 * i), (r, 0)], 32) for i, r in enumerate((.032, .062, .092, .120))]
+    # fajerki: krążek z rowkiem na pogrzebacz i trzy kręgi różnej szerokości, wszystkie w jednej płaszczyźnie; szczeliny SZCZ prześwitują, gdy się pali (web/ogien.js)
+    for c in FAJ:
+        Z.toczony('sadza', (*c, zt - .0018), [(SZCZ[-1] + .002, 0), (0, .0002)], 48)
+        for a, b in zip((0, *SZCZ), (*SZCZ, SZCZ[-1] + .015)): i, o = a + .0017 * (a > 0), b - .0017 * (b < .12); Z.toczony('fajerka', (*c, zt - .002), [(i, 0), (i + .0012 * (a > 0), .006), (o - .0012 - .004 * (b > .12), .006), (o, 0)] if a else [(o, 0), (o - .0012, .006), (0, .006)][::-1], 48)
+        Z.box('sadza', (c[0] - .0035, c[1] - .012, zt + .0035), (c[0] + .0035, c[1] + .012, zt + .0043))
     # piekarnik: rama i emaliowane drzwi z uchwytem
     a, b, c, d = 2.945, 3.325, .29, .705; Z.box('zeliwo', (a - .014, y0 - .010, c - .012), (b + .014, y0 + .01, d + .012), faza=.003); Z.box('zeliwo', (a, y0 - .040, c), (b, y0 - .008, d), faza=.004); Z.box('emalia', (a + .012, y0 - .047, c + .010), (b - .012, y0 - .030, d - .010), faza=.006)
     Z.rurka('plast_czarny', krzywa([(3.075, y0 - .045, .585), (3.075, y0 - .075, .583), (3.09, y0 - .092, .580), (3.135, y0 - .096, .578), (3.18, y0 - .092, .580), (3.195, y0 - .075, .583), (3.195, y0 - .045, .585)], 5), .0105, 10); [Z.rurka('zelazo', [(q, y0 - .030, z - .02), (q, y0 - .030, z + .02)], .008, 8, True) for q in (a - .004,) for z in (.36, .63)]
@@ -102,7 +107,7 @@ def piec(Z):
     # palenisko: rama i drzwiczki na zawiasach
     for lo, hi in (((f0 - .018, y0 - .010, h0 - .018), (f0, y0 + .02, h1 + .018)), ((f1, y0 - .010, h0 - .018), (f1 + .018, y0 + .02, h1 + .018)), ((f0, y0 - .010, h0 - .018), (f1, y0 + .02, h0)), ((f0, y0 - .010, h1), (f1, y0 + .02, h1 + .018))): Z.box('rdza', lo, hi, faza=.003)
     o = (f1 + .010, y0 - .018, .5 * (h0 + h1)); ya, yb = y0 - .026, y0 - .012; sr = .5 * (f0 + f1)
-    with Z.ruchome('palenisko', o, 112, typ='piec', srodek=[sr, o[2], -(y0 - .02)], ogien=[f0, h0, -(y0 + FG), f1, h1, -y0]):
+    with Z.ruchome('palenisko', o, 112, typ='piec', srodek=[sr, o[2], -(y0 - .02)], ogien=[f0, h0, -(y0 + FG), f1, h1, -y0], fajerki=[[x, zt + .004, -y, s] for (x, y), s in zip(FAJ, (1, .45))], szczeliny=list(SZCZ)):
         Z.box('drzwiczki', (f0 - .012, ya, h0 - .010), (f1 + .006, yb, h1 + .010), faza=.004); Z.box('drzwiczki', (f0 + .014, ya - .005, h0 + .018), (f1 - .020, ya + .002, h1 - .018), faza=.004); Z.box('sadza', (f0 - .008, yb, h0 - .006), (f1 + .002, yb + .002, h1 + .006))
         Z.toczony('drzwiczki', (sr, ya - .005, o[2]), [(.034, 0), (.030, .004), (.016, .005), (.012, .008), (0, .009)], 20, Rx(90)); Z.rurka('zelazo', [(f0 + .004, ya, o[2]), (f0 + .004, ya - .022, o[2]), (f0 - .002, ya - .030, o[2] - .022), (f0 - .002, ya - .030, o[2] - .042)], .0055, 8, True)
         for z in (h0 + .035, h1 - .035): Z.rurka('zelazo', [(o[0], o[1], z - .014), (o[0], o[1], z + .014)], .007, 8, True); Z.box('zelazo', (f1 - .05, ya - .004, z - .007), (o[0], ya + .002, z + .007), faza=.001)
@@ -110,7 +115,6 @@ def piec(Z):
     c = np.array([3.04, 2.40, zt]); Z.toczony('emalia', c, [(0, 0), (.098, 0), (.106, .022), (.132, .032), (.134, .054), (.120, .058), (.10, .044), (0, .044)], 32); [model(Z, 'czajnik', q, m, c + (0, 0, .046), Rz(-115), .245) for q, m in (('korpus', 'czajnik'), ('pokrywka', 'czajnik_pokr'))]
     Z.rurka('plast_czarny', krzywa([(3.02, 2.290, zt + .014), (2.99, 2.24, zt + .008), (2.90, 2.20, zt + .008), (2.825, 2.19, zt - .004), (2.800, 2.24, zt - .10), (2.798, 2.36, zt - .155), (2.800, 2.50, zt - .08), (2.800, 2.592, zt + .10), (2.792, 2.602, 1.20), (2.785, 2.597, 1.33)], 7), .0042, 7); Z.toczony('plast_krem', (3.02, 2.304, zt + .014), [(0, 0), (.012, .002), (.013, .022), (.008, .028)], 12, Rx(90))
     [model(Z, 'garnek', q, 'garnek_pokr' if q == 'pokrywka' else 'garnek', (3.40, 2.70, zt), Rz(20), 1.24) for q in ('korpus', 'ucha', 'pokrywka')]
-    Z.toczony('zeliwo', (3.05, 2.66, zt + .003), [(0, .006), (.10, .006), (.125, .045), (.121, .045), (.098, .011), (0, .011)], 30); Z.rurka('zeliwo', [(3.17, 2.69, zt + .042), (3.22, 2.705, zt + .055), (3.27, 2.72, zt + .058)], (.008, .010, .012), 8, True)
     Z.box('deski', (2.862, 2.50, zt), (2.955, 2.70, zt + .024), R=Rz(-14), uv='drewno', faza=.004); Z.box('drewno_jasne2', (2.868, 2.52, zt + .024), (2.945, 2.68, zt + .042), R=Rz(-20), uv='drewno', faza=.004)
     for _ in range(70): r = g.uniform(.0015, .006); p = np.array([2.87 + abs(g.normal(0, .07)), 2.36 + g.normal(0, .08), zt + r * .4]); Z.box('platki_wapno', p - (r, r * .8, r * .4), p + (r, r * .8, r * .4), R=Rz(g.uniform(0, 180)))
     # ciemna blacha wokół pieca z odgiętym brzegiem (kadry 59–61 s), wiadro z węglem, taboret

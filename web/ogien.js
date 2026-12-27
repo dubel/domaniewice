@@ -72,7 +72,36 @@ export class Ogien {
       plomien.setMatrixAt(i, m.makeTranslation(los(x0 + 0.040, x1 - 0.040), y0 + 0.034, z0 + 0.05 + f * (z1 - z0 - 0.12)));
     }
     siatka.setAttribute('dane', new THREE.InstancedBufferAttribute(dane, 4));
-    for (const o of [zar, plomien]) { o.frustumCulled = false; this.grupa.add(o); }
+
+    // Fajerki: żar prześwituje szczelinami między kręgami. Krążek leży tuż nad nimi i rysuje same szczeliny, rowek na pogrzebacz i poświatę na metalu
+    const { fajerki, szczeliny } = skrzydlo, krag = new THREE.CircleGeometry(szczeliny.at(-1) + 0.03, 48).rotateX(-Math.PI / 2);
+    krag.setAttribute('sila', new THREE.InstancedBufferAttribute(new Float32Array(fajerki.map((f) => f[3])), 1));
+    const plyta = new THREE.InstancedMesh(krag, new THREE.ShaderMaterial({ uniforms: this.u, transparent: true, depthWrite: false, polygonOffset: true, polygonOffsetFactor: -1, polygonOffsetUnits: -4, blending: plomien.material.blending,
+      blendSrc: plomien.material.blendSrc, blendDst: plomien.material.blendDst, blendSrcAlpha: plomien.material.blendSrcAlpha, blendDstAlpha: plomien.material.blendDstAlpha,
+      vertexShader: /* glsl */ `attribute float sila; varying vec3 vL, vK; varying float vS;
+        void main() { vL = position; vS = sila; vec4 w = instanceMatrix * vec4(position, 1.0); vK = cameraPosition - w.xyz; gl_Position = projectionMatrix * viewMatrix * w; }`,
+      fragmentShader: /* glsl */ `${SZUM} uniform float czas, moc; varying vec3 vL, vK; varying float vS;
+        const float R[${szczeliny.length}] = float[](${szczeliny.map((r) => r.toFixed(4)).join(', ')});
+        void main() {
+          float r = length(vL.xz), px = max(length(fwidth(vL.xz)), 1e-5), swiatlo = 0.0, aureola = 0.0;
+          vec3 k = vec3(vL.xz / max(r, 1e-4) * 1.6, vS * 9.0);
+          for (int i = 0; i < ${szczeliny.length}; i++) { // żar przesuwa się pod kręgami, każda szczelina świeci nierówno
+            float d = abs(r - R[i]), n = szum(k + vec3(0.0, 0.0, czas * 0.7 + float(i) * 3.0)), m = szum(k * 2.7 + vec3(czas * 1.9, float(i) * 5.0, -czas * 1.3));
+            float z = (0.12 + 1.15 * smoothstep(0.28, 0.78, n * 0.6 + m * 0.4 + 0.06)) * (1.0 - 0.18 * float(i));
+            swiatlo += z * clamp((0.0016 - d) / px + 0.5, 0.0, 1.0) * min(1.0, 0.0032 / px);
+            aureola += z * exp(-d / 0.007);
+          }
+          vec2 q = abs(vL.xz) - vec2(0.0030, 0.0115);
+          swiatlo += 0.8 * clamp(0.5 - max(q.x, q.y) / px, 0.0, 1.0) * min(1.0, 0.006 / px);
+          float skos = mix(0.35, 1.0, normalize(vK).y); // pod małym kątem widać ściankę kręgu, a nie żar
+          vec3 c = mix(vec3(1.0, 0.09, 0.006), vec3(3.0, 0.85, 0.12), clamp(swiatlo, 0.0, 1.0)) * swiatlo * skos + vec3(0.36, 0.030, 0.003) * aureola;
+          float a = vS * moc * smoothstep(0.0, 0.012, ${(szczeliny.at(-1) + 0.03).toFixed(4)} - r);
+          gl_FragColor = vec4(c * a, min(1.0, 2.0 * swiatlo * a));
+        }` }), fajerki.length);
+    fajerki.forEach(([x, y, z], i) => plyta.setMatrixAt(i, m.makeTranslation(x, y + 0.0006, z)));
+    ogien.fajerka.value.fromArray(fajerki[0]);
+    plyta.renderOrder = 4;
+    for (const o of [zar, plomien, plyta]) { o.frustumCulled = false; this.grupa.add(o); }
     plomien.renderOrder = 5;
   }
 
