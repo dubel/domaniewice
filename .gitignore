@@ -1,0 +1,9 @@
+materialy/
+referencje/
+geo/
+wrzutka/
+build/
+docs/postep/
+node_modules/
+.venv/
+__pycache__/
