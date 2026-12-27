@@ -94,10 +94,11 @@ class Zbior:
             q = np.array(q, float); P = tr(q); n = nrm(np.cross(P[1] - P[0], P[2] - P[0])); u = self._uv(uv, mat, P, n, d, q)
             self._put(mat, P, np.repeat(n[None], len(P), 0), u, [[0, 1, 2, 3]] if len(P) == 4 else [[0, 1, 2, 2]])
 
-    def siatka(self, mat, P, uv='swiat', uvs=None, odwroc=False, dwie=False):
-        """Gładka powierzchnia z siatki punktów P (h, w, 3); normalne z różnic. uvs (h,w,2) albo tryb."""
+    def siatka(self, mat, P, uv='swiat', uvs=None, odwroc=False, na=None):
+        """Gładka powierzchnia z siatki punktów P (h, w, 3); normalne z różnic. uvs (h,w,2) albo tryb. na = kierunek, w który ma patrzeć."""
         P = np.asarray(P, float); h, w = P.shape[:2]; N = nrm(np.cross(np.gradient(P, axis=1), np.gradient(P, axis=0)))
         i = np.arange(h * w).reshape(h, w); F = np.stack([i[:-1, :-1], i[:-1, 1:], i[1:, 1:], i[1:, :-1]], -1).reshape(-1, 4)
+        if na is not None: odwroc = float((N * np.asarray(na, float)).sum(-1).mean()) < 0
         if odwroc: N = -N; F = F[:, ::-1]
         if uvs is None:
             if uv.startswith('orto:'): uvs = orto_uv(uv[5:], P)

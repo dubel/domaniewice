@@ -16,6 +16,8 @@ PL = {  # nazwa: (model, O, U, V, u0,u1, v0,v1, filtry klatek (prefiks, od, do))
 POW = {
     'dach_tyl': ('t', B.dach_tyl, B.YK0, B.YK1, 3.52, (('t_c1', 64, 69), ('t_c2', 119, 156))),
     'dach_przyb': ('t', B.dach_przyb, -.16, 4.05, 2.85, (('t_c1', 64, 69), ('t_c2', 119, 156), ('t_c0', 17, 22))),
+    'grunt_f': ('f', lambda x, t: np.stack([x, 11 - 22 * t, B.grunt(x, 11 - 22 * t)], -1), -14, 16, 22, (('z_a2', 16, 28), ('z_a3', 68, 91), ('z_a4', 0, 999), ('z_b0', 0, 9), ('z_b0', 22, 24), ('z_a0', 1, 8), ('z_a1', 7, 13), ('z_b1', 203, 211))),
+    'grunt_t': ('t', lambda x, t: np.stack([x, 14 - 26 * t, B.grunt(x, 14 - 26 * t)], -1), -2, 26, 26, (('t_c0', 0, 22), ('t_c1', 64, 69), ('t_c2', 119, 156))),
 }
 SL = {'dach_przod': ((-.22, 2.40), (2.40, 4.03))}   # (x, z) okap → kalenica
 
@@ -26,6 +28,7 @@ def dom(k):
 
 
 def orto(name):
+    global PX; PX = 60 if name.startswith('grunt') else 300
     if name in POW:
         k, fn, u0, u1, dl, fl = POW[name]; m = dom(k); v0, v1 = 0, dl; W, H = int((u1 - u0) * PX), int(dl * PX)
         yy, tt = np.meshgrid(u0 + (np.arange(W) + .5) / PX, (np.arange(H) + .5) / H); P = fn(yy, tt); N = np.cross(np.gradient(P, axis=1), -np.gradient(P, axis=0)); N /= np.linalg.norm(N, axis=2, keepdims=True); F = P.reshape(-1, 3)
@@ -44,10 +47,10 @@ def orto(name):
         D = C - P; dist = np.linalg.norm(D, axis=2); cos = np.clip((D * N).sum(2) / dist, 0, 1); f = m.cam(n)[2][0]
         im = cv2.imread(str(ROOT / 'build/sfm/obrazy' / n)); g = cv2.resize(im, None, fx=.5, fy=.5, interpolation=cv2.INTER_AREA); sh = cv2.Laplacian(g, cv2.CV_32F).var()
         e = np.minimum(np.minimum(uv[..., 0], 1919 - uv[..., 0]), np.minimum(uv[..., 1], 1079 - uv[..., 1])) / 80
-        w = np.clip(e, 0, 1) * (z > .2) * cos ** 1.5 * np.minimum(f * cos ** .5 / dist / PX, 1.3) * min(sh / 500, 1.6) ** .5
-        if (w > .05).mean() < .02: continue
+        w = np.clip(e, 0, 1) * (z > .2) * (cos ** 1.5 if PX > 100 else np.minimum(cos * 3, 1)) * np.minimum(f * cos ** .5 / dist / PX, 1.3) * min(sh / 500, 1.6) ** .5
+        if (w > .05).mean() < (.02 if PX > 100 else .002): continue
         c = cv2.remap(im, uv[..., 0], uv[..., 1], cv2.INTER_AREA if 0 else cv2.INTER_CUBIC).astype(np.float32); layers.append((float(w.mean()), n, w.astype(np.float32), c))
-    layers.sort(key=lambda a: -a[0]); layers = layers[:22]
+    layers.sort(key=lambda a: -a[0]); layers = layers[:22 if PX > 100 else 70]
     for _, n, w, c in layers:
         if used:
             o = (w > .08) & (den[..., 0] > 0)

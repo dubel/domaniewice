@@ -57,11 +57,11 @@ def front(Z):
     dz = lambda y: np.interp(y, [0, 3.5, 7.6], [.02, 0, -.055])
     for y0, y1, xw in ((-.05, 2.72, .075), (2.70, 5.12, .085), (5.10, L + .06, .07)):
         n = 14; ys = np.linspace(y0, y1, n); prof = [(-xw * .55, -.165), (-xw * .95, -.12), (-xw, -.05), (-xw * .85, .03), (-xw * .4, .06), (0, .062)]
-        P = np.array([[(px * (1 + .16 * fbm1(y * 1.7 + 3 * k, 5)), y, pz * (1 + .1 * fbm1(y * 2 + k, 9)) + dz(y)) for y in ys] for k, (px, pz) in enumerate(prof)]); Z.siatka('orto_front', P, uv='orto:front')
+        P = np.array([[(px * (1 + .16 * fbm1(y * 1.7 + 3 * k, 5)), y, pz * (1 + .1 * fbm1(y * 2 + k, 9)) + dz(y)) for y in ys] for k, (px, pz) in enumerate(prof)]); Z.siatka('orto_front', P, uv='orto:front', na=(-1, 0, 0))
         for yk, s in ((y0, 1), (y1, -1)): Z.faces('orto_front', [np.array([(q[0], yk, q[1] + dz(yk)) for q in prof[:4]])[::s]], uv='orto:front')
     # kamienny cokół
     ys = np.linspace(-.08, L + .1, 150); zt = np.linspace(0, 1, 9)
-    P = np.array([[(-.02 - .05 * np.sin(np.pi * t) ** .5 * (1 + 1.2 * abs(np.sin(y * 7.3 + np.sin(y * 3)))) + .05 * szum2(y, t, 3, 4), y, (dz(y) - .13) * (1 - t) + (float(B.grunt(0, y)) - .12) * t) for y in ys] for t in zt]); Z.siatka('orto_front', P[::-1], uv='orto:front')
+    P = np.array([[(-.02 - .05 * np.sin(np.pi * t) ** .5 * (1 + 1.2 * abs(np.sin(y * 7.3 + np.sin(y * 3)))) + .05 * szum2(y, t, 3, 4), y, (dz(y) - .13) * (1 - t) + (float(B.grunt(0, y)) - .12) * t) for y in ys] for t in zt]); Z.siatka('orto_front', P[::-1], uv='orto:front', na=(-1, 0, 0))
 
 
 def okno(Z, n):
@@ -107,8 +107,8 @@ def szczyt(Z):
     Z.box(m, (Sx(690), -.05, 2.20), (Sx(880), -.03, Sz(258)), uv=u, faza=.004); Z.box('rdza', (Sx(866), -.058, Sz(328)), (Sx(896), -.05, Sz(312)), faza=.002)
     # podwalina i cokół
     xs = np.linspace(-.06, D + .02, 26); prof = [(-.045, -.175), (-.075, -.13), (-.082, -.06), (-.07, .015), (-.03, .045), (0, .047)]; dz = lambda x: .012 * np.sin(x * 1.9)
-    Z.siatka(m, np.array([[(x, py * (1 + .2 * fbm1(x * 1.5 + k, 3)), pz + dz(x)) for x in xs] for k, (py, pz) in enumerate(prof)]), uv=u, odwroc=True)
-    Z.siatka(m, np.array([[(x, -.02 - .06 * np.sin(np.pi * t) ** .5 * (1 + abs(np.sin(x * 4.1 + np.sin(x * 2)))) + .05 * szum2(x, t, 4, 4), -.14 * (1 - t) + (float(B.grunt(x, 0)) - .15) * t) for x in np.linspace(-.1, XA + .05, 110)] for t in np.linspace(0, 1, 8)][::-1]), uv=u, odwroc=True)
+    Z.siatka(m, np.array([[(x, py * (1 + .2 * fbm1(x * 1.5 + k, 3)), pz + dz(x)) for x in xs] for k, (py, pz) in enumerate(prof)]), uv=u, na=(0, -1, 0))
+    Z.siatka(m, np.array([[(x, -.02 - .06 * np.sin(np.pi * t) ** .5 * (1 + abs(np.sin(x * 4.1 + np.sin(x * 2)))) + .05 * szum2(x, t, 4, 4), -.14 * (1 - t) + (float(B.grunt(x, 0)) - .15) * t) for x in np.linspace(-.1, XA + .05, 110)] for t in np.linspace(0, 1, 8)][::-1]), uv=u, na=(0, -1, 0))
     # ściana płn.: bale na zrąb (prawie niewidoczna)
     Z.box('rdzen', (0, L - T, -.02), (D, L, 2.2)); z = -.02
     for a, b in zip(xs, xs[1:]): Z.faces('deski', [np.array([(a, L - .01, 2.1), (b, L - .01, 2.1), (b, L - .01, spod(b) - .2), (a, L - .01, spod(a) - .2)])[::-1]])
@@ -120,33 +120,33 @@ def dach(Z):
     fal = lambda y, t, s: .006 * szum2(y * 3, t * 9, s, 1.0, 4)
     def polac(mat, fn, ys, ts, uvs=None, brzeg=.055, spod='deski', odw=False, kraw=None):
         yy, tt = np.meshgrid(ys, ts); P = fn(yy, tt); P[..., 2] += fal(yy, tt, 7); U = np.stack([(yy - ys[0]) / (ys[-1] - ys[0]), 1 - tt], -1) if uvs == 'orto' else (np.stack([yy, tt * 3.5], -1) / 2.6)
-        Z.siatka(mat, P, uvs=U, odwroc=odw); Q = P - (0, 0, brzeg); Z.siatka(spod, Q, uvs=np.stack([yy, tt * 3], -1) / 1.7, odwroc=not odw)
-        for a, b, s in ((P[0], Q[0], 1), (P[-1], Q[-1], -1), (P[:, 0], Q[:, 0], -1), (P[:, -1], Q[:, -1], 1)):   # krawędzie
-            e = np.stack([b, a]); s = s * (-1 if odw else 1); Z.siatka('papa', e, uvs=np.stack(np.broadcast_arrays(np.linspace(0, 3, e.shape[1])[None], np.array([[0], [.02]])), -1), odwroc=s < 0)
+        Z.siatka(mat, P, uvs=U, na=(0, 0, 1)); Q = P - (0, 0, brzeg); Z.siatka(spod, Q, uvs=np.stack([yy, tt * 3], -1) / 1.7, na=(0, 0, -1))
+        for a, b, s in ((P[0], Q[0], (P[0] - P[1])[0]), (P[-1], Q[-1], (P[-1] - P[-2])[0]), (P[:, 0], Q[:, 0], (0, -1, 0)), (P[:, -1], Q[:, -1], (0, 1, 0))):   # krawędzie
+            e = np.stack([b, a]); Z.siatka('papa', e, uvs=np.stack(np.broadcast_arrays(np.linspace(0, 3, e.shape[1])[None], np.array([[0], [.02]])), -1), na=s)
     polac('papa', B.dach_front, ys, np.linspace(0, 1, 26)); polac('orto_dach_tyl', B.dach_tyl, ys, np.linspace(0, 1, 26), 'orto', odw=True)
     # podwinięcie papy na okapie frontu + deska
-    P = B.dach_front(ys, 0.0); e = np.stack([P + (-.0, 0, .002), P + (-.028, 0, -.02), P + (-.022, 0, -.075), P + (.02, 0, -.10)]); e[1:, :, 0] += .01 * fbm1(ys * 3, 4)[None]; Z.siatka('papa', e, uvs=np.stack(np.broadcast_arrays(ys[None] / 2.6, np.linspace(0, .06, 4)[:, None]), -1), odwroc=True)
+    P = B.dach_front(ys, 0.0); e = np.stack([P + (-.0, 0, .002), P + (-.028, 0, -.02), P + (-.022, 0, -.075), P + (.02, 0, -.10)]); e[1:, :, 0] += .01 * fbm1(ys * 3, 4)[None]; Z.siatka('papa', e, uvs=np.stack(np.broadcast_arrays(ys[None] / 2.6, np.linspace(0, .06, 4)[:, None]), -1), na=(-1, 0, 0))
     # zakłady papy (poziome) na froncie
     for t, h in ((.34, .008), (.66, .007)):
-        q = np.stack([B.dach_front(ys, t + .004 * np.sin(ys * 2)) + (0, 0, h), B.dach_front(ys, t - .012) + (0, 0, .001)]); Z.siatka('papa', q, uvs=np.stack(np.broadcast_arrays(ys[None] / 2.6, np.array([[.4], [.41]])), -1), odwroc=True)
+        q = np.stack([B.dach_front(ys, t + .004 * np.sin(ys * 2)) + (0, 0, h), B.dach_front(ys, t - .012) + (0, 0, .001)]); Z.siatka('papa', q, uvs=np.stack(np.broadcast_arrays(ys[None] / 2.6, np.array([[.4], [.41]])), -1), na=(-1, 0, .5))
     # gąsior kalenicy
-    P = np.array([[(B.XK + dx, y, float(B.kalen(y)) + dzz + .012 * float(fbm1(y * 2, 3))) for y in ys] for dx, dzz in ((-.16, -.085), (-.05, .008), (.05, .008), (.16, -.085))]); Z.siatka('papa', P, uvs=np.stack(np.broadcast_arrays(ys[None] / 2.6, np.linspace(0, .12, 4)[:, None]), -1))
+    P = np.array([[(B.XK + dx, y, float(B.kalen(y)) + dzz + .012 * float(fbm1(y * 2, 3))) for y in ys] for dx, dzz in ((-.16, -.085), (-.05, .008), (.05, .008), (.16, -.085))]); Z.siatka('papa', P, uvs=np.stack(np.broadcast_arrays(ys[None] / 2.6, np.linspace(0, .12, 4)[:, None]), -1), na=(0, 0, 1))
     # wiatrownice szczytu płd.
     for fn, m0 in ((B.dach_front, 'deski'), (B.dach_tyl, 'deski')):
-        q = fn(-.10, np.linspace(0, 1, 9)); e = np.stack([q - (0, .025, .19), q - (0, .025, .03)]); Z.siatka(m0, e, uvs=np.stack(np.broadcast_arrays(np.linspace(0, 1.8, 9)[None], np.array([[0], [.09]])), -1), odwroc=False)
+        q = fn(-.10, np.linspace(0, 1, 9)); e = np.stack([q - (0, .025, .19), q - (0, .025, .03)]); Z.siatka(m0, e, uvs=np.stack(np.broadcast_arrays(np.linspace(0, 1.8, 9)[None], np.array([[0], [.09]])), -1), na=(0, -1, 0))
     # dach przybudówki: ściółka, mech, gruby okap
     ys2 = np.concatenate([np.linspace(-.16, 3.3, 40), np.linspace(3.38, 4.02, 12)]); ts = np.linspace(0, 1, 34)
     def przyb(y, t):
         P = B.dach_przyb(y, t); P[..., 2] += .03 * szum2(y * 4, P[..., 0] * 4, 12, 1, 4) - .10 * np.clip((y - 3.5) / .5, 0, 1) ** 2 * t; P[..., 0] += .05 * szum2(y * 5, y * 0, 8, 1, 3) * t; return P
-    yy, tt = np.meshgrid(ys2, ts); P = przyb(yy, tt); Z.siatka('sciolka', P, uvs=np.stack([yy, P[..., 0]], -1) / 1.8, odwroc=True); Q = P - np.array([0, 0, 1])[None, None] * (.06 + .10 * tt[..., None] ** 3); Z.siatka('deski', Q, uvs=np.stack([yy, P[..., 0]], -1) / 1.7)
-    for a, b, s in ((P[-1], Q[-1], 1), (P[:, 0], Q[:, 0], 1), (P[:, -1], Q[:, -1], -1)):
-        m_ = (a + b) / 2; m_[..., 0] += .03 if s == 1 and a is P[-1] else 0; Z.siatka('papa_tyl', np.stack([b, m_, a]), uvs=np.stack(np.broadcast_arrays(np.linspace(0, 1.6, len(a))[None], np.linspace(0, .06, 3)[:, None]), -1), odwroc=s < 0)
+    yy, tt = np.meshgrid(ys2, ts); P = przyb(yy, tt); Z.siatka('sciolka', P, uvs=np.stack([yy, P[..., 0]], -1) / 1.8, na=(0, 0, 1)); Q = P - np.array([0, 0, 1])[None, None] * (.06 + .10 * tt[..., None] ** 3); Z.siatka('deski', Q, uvs=np.stack([yy, P[..., 0]], -1) / 1.7, na=(0, 0, -1))
+    for a, b, s in ((P[-1], Q[-1], (1, 0, 0)), (P[:, 0], Q[:, 0], (0, -1, 0)), (P[:, -1], Q[:, -1], (0, 1, 0))):
+        m_ = (a + b) / 2; m_[..., 0] += .03 * s[0]; Z.siatka('papa_tyl', np.stack([b, m_, a]), uvs=np.stack(np.broadcast_arrays(np.linspace(0, 1.6, len(a))[None], np.linspace(0, .06, 3)[:, None]), -1), na=s)
     # kępy mchu przy okapie
     for _ in range(620):
         y = g.uniform(-.1, 3.75); t = 1 - abs(g.normal(0, .12)); w = szum2(np.array(y * 1.4), np.array(t * 3), 31, 1, 3)
         if w < -.04 or t < .5: continue
         c = przyb(np.array(y), np.array(t)); r = g.uniform(.025, .085); k = 7; an = np.linspace(0, 2 * np.pi, k + 1); rr = r * (1 + g.uniform(-.25, .25, k + 1)); rr[-1] = rr[0]
-        pr_ = [(1.0, -.01), (.92, .35), (.55, .62), (.08, .72)]; V = np.array([[(c[0] + rr[j] * q * np.cos(an[j]), c[1] + rr[j] * q * np.sin(an[j]) * 1.3, c[2] + h * r * .75) for j in range(k + 1)] for q, h in pr_]); Z.siatka('mech', V)
+        pr_ = [(1.0, -.01), (.92, .35), (.55, .62), (.08, .72)]; V = np.array([[(c[0] + rr[j] * q * np.cos(an[j]), c[1] + rr[j] * q * np.sin(an[j]) * 1.3, c[2] + h * r * .75) for j in range(k + 1)] for q, h in pr_]); Z.siatka('mech', V, na=(0, 0, 1))
 
 
 def komin(Z):
@@ -167,10 +167,10 @@ def komin(Z):
         rzad(b0, b0 + .12, a0, a1, 0, 0); rzad(b1 - .12, b1, a0, a1, 0, 0); rzad(a0, a0 + .12, b0 + .12, b1 - .12, 1, 0); rzad(a1 - .12, a1, b0 + .12, b1 - .12, 1, 0); z += .078; w += 1
     # fartuch z papy wokół komina
     for s in (-1, 1):
-        P = np.array([[(x, (y0 if s < 0 else y1) + s * d, zz) for x in np.linspace(x0 - .14, x1 + .14, 9) for zz in [float((B.dach_front(y0, (x + .24) / (B.XK + .24)) if x < B.XK else B.dach_tyl(y0, (x - B.XK) / 2.97))[2]) + hh]] for d, hh in ((.13, .008), (.04, .05), (.028, .20))]); Z.siatka('papa', P, uvs=np.stack(np.broadcast_arrays(np.linspace(0, .3, 9)[None], np.linspace(0, .1, 3)[:, None]), -1), odwroc=s > 0)
+        P = np.array([[(x, (y0 if s < 0 else y1) + s * d, zz) for x in np.linspace(x0 - .14, x1 + .14, 9) for zz in [float((B.dach_front(y0, (x + .24) / (B.XK + .24)) if x < B.XK else B.dach_tyl(y0, (x - B.XK) / 2.97))[2]) + hh]] for d, hh in ((.13, .008), (.04, .05), (.028, .20))]); Z.siatka('papa', P, uvs=np.stack(np.broadcast_arrays(np.linspace(0, .3, 9)[None], np.linspace(0, .1, 3)[:, None]), -1), na=(0, s, .5))
     for xx, s in ((x0, -1), (x1, 1)):
         fn = (lambda d: float(B.dach_front(2.7, (xx + s * d + .24) / (B.XK + .24))[2])) if s < 0 else (lambda d: float(B.dach_tyl(2.7, (xx + s * d - B.XK) / 2.97)[2]))
-        P = np.array([[(xx + s * d, y, fn(d) + hh) for y in np.linspace(y0 - .12, y1 + .12, 7)] for d, hh in ((.20, .008), (.05, .05), (.03, .24))]); Z.siatka('papa', P, uvs=np.stack(np.broadcast_arrays(np.linspace(0, .25, 7)[None], np.linspace(0, .1, 3)[:, None]), -1), odwroc=s < 0)
+        P = np.array([[(xx + s * d, y, fn(d) + hh) for y in np.linspace(y0 - .12, y1 + .12, 7)] for d, hh in ((.20, .008), (.05, .05), (.03, .24))]); Z.siatka('papa', P, uvs=np.stack(np.broadcast_arrays(np.linspace(0, .25, 7)[None], np.linspace(0, .1, 3)[:, None]), -1), na=(s, 0, .5))
     # sucha gałąź leżąca na dachu przez kalenicę i antena
     Z.rurka('pnacza', [(1.55, 3.55, 3.72), (1.9, 3.35, 3.98), (2.15, 3.2, 4.12), (2.42, 3.02, 4.12), (2.9, 2.95, 3.86), (3.6, 2.9, 3.40), (4.3, 2.98, 2.92), (4.8, 3.2, 2.62), (5.3, 3.55, 2.25)], np.linspace(.018, .045, 9), 7)
     Z.rurka('pnacza', [(2.05, 3.27, 4.08), (1.8, 3.42, 4.22), (1.62, 3.62, 4.20), (1.5, 3.7, 4.30)], np.linspace(.018, .008, 4), 5); Z.rurka('pnacza', [(1.72, 3.5, 4.2), (1.6, 3.38, 4.3)], [.010, .005], 5)
@@ -209,7 +209,7 @@ def przybudowka(Z):
     Z.box('ciemne', (D, Y1 := B.Y_SIEN, -.5), (XA - .05, Y1 + .06, 1.6)); Z.box('orto_tyl', (D + .02, B.Y_KOM - .02, gz(4)), (XA - .25, B.Y_KOM + .05, 1.35), uv='swiat')
     for y0, y1, z0, z1, x, k in ((2.76, 3.9, -.35, -.12, 7.0, 4), (2.72, 3.98, -.42, -.20, 7.25, -6), (2.95, 3.9, -.1, .06, 6.7, 9), (3.0, 4.0, -.45, -.28, 7.45, 2)): Z.box(m, (x - .06, y0, z0), (x + .06, y1, z1), uv='orto:tyl', faza=.012, R=rot((1, 0, 0), k))
     for c, r0, r1, dx, an in ((948, 380, 690, .35, 24), (1165, 470, 660, .30, -42)): Z.box(m, (XA + dx - .035, Ty(c - 26), Tz(r1)), (XA + dx, Ty(c + 26), Tz(r0)), uv='orto:tyl', faza=.008, R=rot((1, 0, 0), -an) @ rot((0, 1, 0), 18))
-    n = 26; a, b = np.meshgrid(np.linspace(0, 2 * np.pi, n), np.linspace(.08, 1.45, 14)); rr = .30 * (1 + .55 * szum2(np.cos(a) * 2 + 3, np.sin(a) * 2 + b * 2.6, 6, 1.4, 4) * 2); Z.siatka('folia', np.stack([6.95 + rr * np.sin(b) * np.cos(a) * .8, 3.35 + rr * np.sin(b) * np.sin(a) * 1.25, .04 + rr * np.cos(b) * 1.1], -1))
+    n = 26; a, b = np.meshgrid(np.linspace(0, 2 * np.pi, n), np.linspace(.08, 1.45, 14)); rr = .30 * (1 + .55 * szum2(np.cos(a) * 2 + 3, np.sin(a) * 2 + b * 2.6, 6, 1.4, 4) * 2); Z.siatka('folia', np.stack([6.95 + rr * np.sin(b) * np.cos(a) * .8, 3.35 + rr * np.sin(b) * np.sin(a) * 1.25, .04 + rr * np.cos(b) * 1.1], -1), na=(0, 0, 1))
     # obora: pobielona ściana w głębi, drzwi z okienkiem, płyty, deski
     xw = 5.12; Z.box(m, (xw - .1, Ty(1290), -.5), (xw, L + .12, 1.50), uv='orto:tyl'); Z.box('ciemne', (D, 4.05, -.5), (xw - .09, L, 1.9)); Z.box('deski', (xw - .06, 4.05, 1.18), (xw + .05, L, 1.62), uv='drewno', faza=.01)
     def plyta(cs, r0, r1, x, tilt, th=.028, dr=0, uvm='orto:tyl'):
@@ -223,8 +223,11 @@ def przybudowka(Z):
     for c0, c1, r0, r1, dx, k in ((2222, 2262, 270, 680, .10, -5), (2285, 2318, 280, 660, .14, -7), (2305, 2335, 330, 670, .20, -9)): Z.box(m, (XA + dx, Ty(c0), Tz(r1)), (XA + dx + .05, Ty(c1), Tz(r0)), uv='orto:tyl', faza=.006, R=rot((1, 0, 0), k) @ rot((0, 1, 0), -8))
     Z.box(m, (XA + .05, Ty(1925), Tz(565)), (XA + .08, Ty(2100), Tz(500)), uv='orto:tyl', faza=.006, R=rot((1, 0, 0), 12)); Z.box(m, (XA - .5, Ty(1880), Tz(320)), (XA - .4, Ty(2030), Tz(200)), uv='orto:tyl', faza=.01, R=rot((1, 0, 0), -34))
     Z.box(m, (XA - .10, Ty(1905), -.5), (XA - .02, Ty(1945), Tz(200)), uv='orto:tyl', faza=.008)
+    z = -.48
+    while z < 1.5: h = g.uniform(.16, .21); xe = float(np.interp(z, [-.5, .9, 1.5], [7.25, 7.1, 6.0])) + g.uniform(-.18, .08); Z.box('wapno', (4.6, L - .10, z), (xe, L + .03 + g.uniform(-.01, .015), z + h - .008), uv='drewno', faza=.015); z += h
+    for y, zz in ((7.15, 1.50), (6.4, 1.56), (5.6, 1.62)): Z.box('deski', (5.0, y - .05, zz), (7.0 + g.uniform(-.5, .3), y + .05, zz + .11), uv='drewno', faza=.012, R=rot((0, 1, 0), 8))
     # urwany okap nad oborą: strzępy papy
-    for _ in range(9): y = g.uniform(4.2, 7.5); w = g.uniform(.15, .5); p = B.dach_tyl(np.array([y, y + w / 2, y + w]), 1.0); h = g.uniform(.06, .22); Z.siatka('zaprawa' if 0 else 'papa_tyl', np.stack([p - (0, 0, h) + (.02, 0, 0), p + (.015, 0, -.02)]), uvs=np.stack(np.broadcast_arrays(np.linspace(0, w / 2.6, 3)[None], np.array([[0], [.08]])), -1))
+    for _ in range(9): y = g.uniform(4.2, 7.5); w = g.uniform(.15, .5); p = B.dach_tyl(np.array([y, y + w / 2, y + w]), 1.0); h = g.uniform(.06, .22); Z.siatka('zaprawa' if 0 else 'papa_tyl', np.stack([p - (0, 0, h) + (.02, 0, 0), p + (.015, 0, -.02)]), uvs=np.stack(np.broadcast_arrays(np.linspace(0, w / 2.6, 3)[None], np.array([[0], [.08]])), -1), na=(1, 0, 0))
 
 
 def drabina(Z):

@@ -255,7 +255,7 @@ def pojedyncze():
     L = lambda *s: s2l(np.array(s) / 255)
     zad = {  # nazwa: (źródło, wycinek r0,r1,c0,c1 @2048, kolor, desat, kontrast)
         'turkus': ('blue_painted_planks', (250, 560, 0, 2048), L(58, 104, 98), .25, 1.25), 'drabina': ('weathered_brown_planks', (250, 380, 0, 2048), L(126, 92, 68), .3, .9),
-        'cegla_pojed': ('brick_4', None, L(92, 52, 45), .3, 1.2), 'pnacza': ('weathered_brown_planks', (720, 850, 0, 2048), L(134, 120, 113), .8, 1.7), 'drewno_jasne': ('weathered_planks', None, L(150, 118, 84), .4, .7)}
+        'wapno': ('weathered_brown_planks', (250, 560, 0, 2048), L(176, 172, 160), .9, .9), 'cegla_pojed': ('brick_4', None, L(92, 52, 45), .3, 1.2), 'pnacza': ('weathered_brown_planks', (720, 850, 0, 2048), L(134, 120, 113), .8, 1.7), 'drewno_jasne': ('weathered_planks', None, L(150, 118, 84), .4, .7)}
     for n, (src, w, kol, ds, ct) in zad.items():
         if NAMES and n not in NAMES: continue
         c = s2l(load(src, 'kolor', 2048)[..., ::-1].astype(np.float32) / 255); r = load(src, 'szorstkosc', 2048).astype(np.float32) / 255; r = r[..., 0] if r.ndim == 3 else r
@@ -305,3 +305,36 @@ def pnacza_karta():
 
 
 pnacza_karta()
+
+
+def roslinne():
+    """lisc, kielek, zdzblo, siatka, las, pole – drobne tekstury z alfą rysowane tutaj."""
+    g = np.random.default_rng(3); L = lambda *s: s2l(np.array(s) / 255)
+    if not NAMES or 'lisc' in NAMES:
+        S = 128; yy, xx = np.mgrid[0:S, 0:S] / S; w = .40 * np.sin(np.pi * np.clip(yy, 0, 1)) ** .7; a = (np.abs(xx - .5) < w * (1 - .1 * np.abs(np.sin(yy * 30)))).astype(np.float32); c = L(140, 172, 74) * (.8 + .35 * (1 - np.abs(xx - .5) * 2))[..., None]; c = np.where((np.abs(xx - .5) < .012)[..., None], c * 1.3, c); save('lisc', c, alpha=a)
+    if not NAMES or 'kielek' in NAMES:
+        S = 256; m = np.zeros((S, S), np.float32); v = np.ones((S, S), np.float32)
+        for x, y, r, an in ((128, 70, 58, 90), (70, 105, 50, 150), (186, 105, 50, 30), (96, 150, 36, 170), (160, 152, 36, 10)):
+            dx, dy = np.cos(np.radians(an)), -np.sin(np.radians(an)); t = g.uniform(.75, 1.15); q = np.zeros((S, S), np.float32); cv2.ellipse(q, (x, y), (r, int(r * .48)), -an, 0, 360, 1, -1, cv2.LINE_AA); cv2.line(m, (128, 255), (x - int(dx * r * .8), y - int(dy * r * .8)), 1, 5, cv2.LINE_AA); m = np.maximum(m, q); v = np.where(q > .5, t, v); cv2.line(v, (x - int(dx * r), y - int(dy * r)), (x + int(dx * r), y + int(dy * r)), t * 1.3, 2)
+        save('kielek', L(136, 160, 66) * v[..., None], alpha=m)
+    if not NAMES or 'zdzblo' in NAMES:
+        u = np.linspace(0, 1, 256)[None, :, None]; v = np.linspace(1, 0, 64)[:, None, None]; c = L(66, 104, 34) * (1 - np.clip(u * 2, 0, 1)) + L(112, 140, 58) * np.clip(u * 2, 0, 1); c = np.where(u > .5, c * (1 - (u - .5) * 2) + L(186, 164, 104) * (u - .5) * 2, c); save('zdzblo', c * (.35 + .75 * v))
+    if not NAMES or 'siatka' in NAMES:
+        S = 512; yy, xx = np.mgrid[0:S, 0:S].astype(np.float32); p = S / 12; d = np.minimum(np.abs(((xx + yy) / p) % 1 - .5), np.abs(((xx - yy) / p) % 1 - .5)) * p; save('siatka', np.ones((S, S, 3), np.float32) * L(96, 88, 80), alpha=np.clip(1.6 - d, 0, 1))
+    if not NAMES or 'las' in NAMES:
+        H, W_ = 512, 2048; out = []
+        for wr in range(2):   # kolejność: góra obrazu = wariant 1 (v 0,5–1)
+            col = np.zeros((H, W_, 3), np.float32); al = np.zeros((H, W_), np.float32)
+            for d in range(5):
+                for _ in range(46):
+                    x = g.uniform(0, W_); h = H * g.uniform(.35, .92) * (1 - .10 * d) * (.75 if d > 2 else 1); w = h * g.uniform(.16, .34); igl = g.random() < (.55 if wr else .25); t = g.uniform(.55, 1.15) * (.75 + .1 * d); k = L(74, 92, 60) if igl else [L(122, 142, 84), L(128, 118, 96), L(142, 152, 104)][g.integers(3)]
+                    for q in range(90 if igl else 150):
+                        f = g.random() ** .8; ww = w * ((1 - f) ** .8 * .9 + .05) if igl else w * np.sin(np.pi * np.clip(f * .85 + .18, 0, 1)) ** .7; cx = x + g.normal(0, .42) * ww; cy = H - 1 - (h * (.12 + .88 * f)); r = max(2, int(w * g.uniform(.05, .16))); c = (k * t * g.uniform(.7, 1.25) * (.75 + .4 * f)).tolist()
+                        for dx in (-W_, 0, W_): cv2.circle(col, (int(cx + dx), int(cy)), r, c, -1); cv2.circle(al, (int(cx + dx), int(cy)), r, 1, -1)
+            al[-40:] = 1; col[-40:] = np.where(col[-40:].sum(2, keepdims=True) > 0, col[-40:], L(70, 78, 52)); n = fbm(H, W_, 5, 64, 9 + wr); al = np.clip((al * (.55 + n) - .62) * 9 + .5, 0, 1) * (al > 0); al[-60:] = np.maximum(al[-60:], 1); hz = L(196, 204, 208); out.append((np.where(col.sum(2, keepdims=True) > 0, col, L(110, 122, 84)) * .72 + hz * .16, al))
+        save('las', np.vstack([out[1][0], out[0][0]]), alpha=np.vstack([out[1][1], out[0][1]]))
+    if not NAMES or 'pole' in NAMES:
+        S = 1024; n = fbm(S, S, 6, 8, 4); yy = np.mgrid[0:S, 0:S][0]; r = .5 + .5 * np.sin(yy * 2 * np.pi / 32); c = L(74, 128, 44) * (.62 + .55 * n + .18 * r)[..., None]; save('pole', c)
+
+
+roslinne()
