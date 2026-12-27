@@ -134,4 +134,32 @@ def kamien_brama():
 def silikat(): c, n, r = graded('brick_4', L(158, 151, 138), 1024, .9, .8); save('silikat', c, n, r)
 
 
-for n in ARG or ('silikat', 'stodola', 'kora', 'galazki', 'pole', 'zboze', 'las', 'kamien_brama'): globals()[n](); print(n)
+def ubytki():
+    """Kuchnia nad kredensem: odparzona i podarta tapeta, pod nią glina i wapno, pęknięcia. 2048×768 px = 1,6 × 0,6 m, góra obrazu przy suficie."""
+    H, W = 768, 2048; y, x = np.mgrid[0:H, 0:W].astype(np.float32); f = fbm(H, W, 6, 5, 11); d = fbm(H, W, 5, 24, 12); w = np.zeros((H, W), np.float32)
+    for cx, cy, sx, sy, s in ((930, 210, 130, 80, 1.), (1110, 250, 100, 60, .95), (1330, 140, 46, 150, 1.), (700, 120, 130, 60, .7), (1660, 600, 22, 34, .9), (1500, 40, 170, 34, .6), (1250, 330, 60, 40, .7)): w = np.maximum(w, s * np.exp(-((x - cx) / sx) ** 2 - ((y - cy) / sy) ** 2))
+    k = w * 1.1 + (f - .5) * 1.5 + (d - .5) * .7; dz = np.clip((k - .78) * 14, 0, 1); br = np.clip((k - .70) * 14, 0, 1) - dz      # dziura i odstający, jasny brzeg papieru
+    rys = np.zeros((H, W), np.float32)
+    for x0, y0, n, a in ((1110, 260, 26, 1.3), (1190, 230, 30, .5), (1335, 180, 34, 1.55), (900, 200, 24, 2.6), (1400, 20, 26, .4), (1330, 40, 30, .9)):
+        p = np.array([x0, y0], float)
+        for _ in range(n): q = p + 14 * np.array([np.cos(a), np.sin(a)]) + g.normal(0, 3, 2); cv2.line(rys, tuple(int(v) for v in p), tuple(int(v) for v in q), 1., int(g.integers(2, 5)), cv2.LINE_AA); p = q; a += g.normal(0, .35)
+    glina = L(122, 98, 76) * (.55 + .9 * d[..., None]); C = np.where(br[..., None] > dz[..., None], L(168, 176, 170) * (.8 + .3 * f[..., None]), glina); C = np.where((rys > .4)[..., None] & (dz < .5)[..., None], L(58, 52, 46), C).astype(np.float32)
+    h = -dz * .8 + br * .5 + d * .25 * dz; save('ubytki', C, normal_from_height(cv2.GaussianBlur(h.astype(np.float32), (0, 0), 1.5), 3), alpha=np.maximum(np.maximum(dz, br), rys))
+
+
+def pajeczyny():
+    """Zakurzone pajęczyny pod sufitem: wiszące nitki i filcowe kłaczki, powtarzalne w poziomie. 2048×512 px = 2 × 0,5 m, góra przy suficie."""
+    H, W = 512, 2048; A = np.zeros((H, W), np.float32)
+    def nit(p, q, zw, w):
+        t = np.linspace(0, 1, 24); X = p[0] + (q[0] - p[0]) * t; Y = p[1] + (q[1] - p[1]) * t + zw * np.sin(np.pi * t)
+        for a in range(23):
+            for o in (-W, 0, W): cv2.line(A, (int(X[a] + o), int(Y[a])), (int(X[a + 1] + o), int(Y[a + 1])), 1., w, cv2.LINE_AA)
+    for _ in range(12):
+        x0 = g.uniform(0, W); k = g.uniform(.3, 1)
+        for _ in range(int(9 * k)): a = x0 + g.normal(0, 40 * k); nit((a, g.uniform(0, 40)), (a + g.normal(0, 90 * k), g.uniform(10, 170 * k)), g.uniform(5, 50), int(g.choice([1, 1, 1, 2])))
+        for _ in range(int(5 * k)): c = (int(x0 + g.normal(0, 40)) % W, int(abs(g.normal(0, 60 * k)))); cv2.ellipse(A, c, (int(g.uniform(4, 16)), int(g.uniform(3, 9))), g.uniform(0, 180), 0, 360, 1., -1, cv2.LINE_AA)
+    for _ in range(16): a = g.uniform(0, W); nit((a, g.uniform(0, 20)), (a + g.uniform(-260, 260), g.uniform(0, 30)), g.uniform(20, 120), 1)
+    A = A * np.clip(fbm(H, W, 5, 60, 5) * 2.2 - .1, 0, 1); save('pajeczyny', L(128, 120, 108) * (.6 + .8 * fbm(H, W, 4, 30, 6)[..., None]), alpha=np.clip(A * 1.3, 0, 1))
+
+
+for n in ARG or ('ubytki', 'pajeczyny', 'silikat', 'stodola', 'kora', 'galazki', 'pole', 'zboze', 'las', 'kamien_brama'): globals()[n](); print(n)

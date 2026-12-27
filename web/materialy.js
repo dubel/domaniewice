@@ -68,6 +68,8 @@ export async function wczytajDetale(renderer, base = '../build/tekstury') {
 // Rośliny i pole: zmienność, której nie ma w powtarzalnej teksturze, i alfa odporna na mipmapy.
 const SZUM = /* glsl */ `
   float losO(vec2 p) { vec3 q = fract(vec3(p.xyx) * 0.1031); q += dot(q, q.yzx + 33.33); return fract((q.x + q.y) * q.z); }
+  float chropO = 0.0;
+  float odcO(vec2 p, vec2 a, vec2 b) { vec2 u = p - a, v = b - a; return length(u - v * clamp(dot(u, v) / dot(v, v), 0.0, 1.0)); }
   float szumO(vec2 p) { vec2 i = floor(p), f = fract(p); f = f * f * (3.0 - 2.0 * f);
     return mix(mix(losO(i), losO(i + vec2(1, 0)), f.x), mix(losO(i + vec2(0, 1)), losO(i + vec2(1, 1)), f.x), f.y); }`;
 // Mipmapa uśrednia alfę cienkich gałązek poniżej progu i z daleka by znikały: krycie rośnie z poziomem mipmapy.
@@ -87,8 +89,37 @@ const TAPETA = (n, tlo, sila) => /* glsl */ `{
     diffuseColor.rgb *= mix(vec3(1.0), vec3(0.66, 0.54, 0.40), clamp(0.75 * zaciek + 0.35 * gora, 0.0, 1.0));
     diffuseColor.rgb *= mix(vec3(1.0), vec3(0.62, 0.57, 0.52), 0.55 * dol + 0.20 * smoothstep(0.72, 0.9, drobne) * srednie);
   }`;
+// Kurz na poziomych powierzchniach; matowi też połysk (chropO)
+const KURZ = /* glsl */ `{
+    float g = inverseTransformDirection(normalize(vNormal), viewMatrix).y;
+    chropO = smoothstep(0.6, 0.95, g) * (0.30 + 0.70 * szumO(vOdm.xz * 6.0)) * (0.75 + 0.25 * szumO(vOdm.xz * 70.0));
+    diffuseColor.rgb = mix(diffuseColor.rgb, vec3(0.27, 0.245, 0.21), 0.34 * chropO);
+    diffuseColor.rgb *= 1.0 - 0.35 * smoothstep(0.28, 0.0, vOdm.y + 0.12 * szumO(vOdm.xz * 9.0)) * (1.0 - smoothstep(0.3, 0.6, g));
+  }`;
+// Podłoga: na przejściach farba wytarta i wyślizgana, pod ścianami i meblami szary kurz. droga = odległość od ścieżek w metrach
+const PODLOGA = (droga, wytarte, sila) => /* glsl */ `{
+    vec2 p = vOdm.xz; float d = ${droga}, n = szumO(p * 4.0), m = szumO(p * vec2(30.0, 34.0));
+    float w = smoothstep(0.62, 0.12, d + 0.5 * (n - 0.5));
+    diffuseColor.rgb = mix(diffuseColor.rgb, ${wytarte} * (0.55 + 0.9 * m), ${sila} * w * (0.35 + 0.65 * m));
+    chropO = (1.0 - w) * (0.35 + 0.65 * n) * 0.8;
+    diffuseColor.rgb = mix(diffuseColor.rgb, vec3(0.15, 0.135, 0.115), 0.28 * chropO);
+  }`;
+const ODC = (ax, az, bx, bz) => `odcO(p, vec2(${ax.toFixed(2)}, ${az.toFixed(2)}), vec2(${bx.toFixed(2)}, ${bz.toFixed(2)}))`;
+const BIALE = /* glsl */ `{
+    float n = szumO(vec2(vOdm.x + vOdm.z, vOdm.y) * 5.0), m = szumO(vec2(vOdm.x * 1.3 - vOdm.z, vOdm.y * 0.5) * 38.0);
+    float dol = smoothstep(0.45, 0.02, vOdm.y + 0.25 * n), rece = smoothstep(0.30, 0.0, abs(vOdm.y - 1.05)) * smoothstep(0.45, 0.8, n);
+    diffuseColor.rgb *= mix(vec3(1.0), vec3(0.60, 0.54, 0.46), clamp((0.65 * dol + 0.35 * rece) * (0.4 + 0.8 * m) + 0.12 * m, 0.0, 1.0));
+  }`;
 const ODMIANY = {
-  tap_kuchnia: TAPETA('3.0', '0.115, 0.170, 0.190', '0.45'),
+  meblowe: KURZ, orzech: KURZ, krem: KURZ, stol_okragly: KURZ, boazeria: KURZ, drzwi_biale: BIALE,
+  podl_kuchnia: PODLOGA(`min(${ODC(4.6, -1.5, 1.9, -1.9)}, ${ODC(1.9, -1.9, 1.86, -3.0)})`, 'vec3(0.105, 0.082, 0.062)', '0.55'),
+  podl_pokoj: PODLOGA(`min(${ODC(1.86, -3.0, 1.9, -5.6)}, ${ODC(1.9, -4.4, 3.0, -5.4)})`, 'vec3(0.150, 0.092, 0.060)', '0.50'),
+  sufit: /* glsl */ `{
+    vec2 p = vOdm.xz; float n = szumO(p * 1.1 + 4.0) * 0.6 + szumO(p * 3.7) * 0.4, sadza = smoothstep(1.5, 0.2, distance(p, vec2(3.1, -2.4))) * step(-3.0, p.y);
+    diffuseColor.rgb *= mix(vec3(1.0), vec3(0.70, 0.60, 0.47), clamp(0.55 * smoothstep(0.52, 0.80, n) + 0.55 * sadza * (0.5 + 0.7 * n), 0.0, 1.0));
+  }`,
+  tap_kuchnia: 'diffuseColor.rgb *= vec3(0.98, 1.13, 1.04);' + TAPETA('3.0', '0.105, 0.185, 0.205', '0.42'), // turkus z kadru 35 s
+  trzon: 'diffuseColor.rgb *= mix(vec3(1.0), vec3(0.95, 1.16, 1.0), smoothstep(1.3, 2.0, diffuseColor.b / max(diffuseColor.r, 0.004)));', // ta sama tapeta na ściance przy trzonie
   tap_pokoj: TAPETA('2.0', '0.555, 0.490, 0.275', '0.30'),
   liscie: ALFA('0.24') + 'diffuseColor.rgb *= 0.78 + 0.5 * szumO(vOdm.xz * 1.7 + vOdm.y);',
   zboze: ALFA('0.14') + 'diffuseColor.rgb *= mix(vec3(1.15, 1.02, 1.35), vec3(1.55, 1.28, 1.65), szumO(vOdm.xz * 0.35));',
@@ -118,7 +149,8 @@ export function odmiana(material) {
     shader.vertexShader = shader.vertexShader.replace('void main() {', 'varying vec3 vOdm;\nvoid main() {')
       .replace('#include <project_vertex>', '#include <project_vertex>\nvOdm = (modelMatrix * vec4(transformed, 1.0)).xyz;');
     shader.fragmentShader = shader.fragmentShader.replace('void main() {', `varying vec3 vOdm;\n${SZUM}\nvoid main() {`)
-      .replace('#include <map_fragment>', `#include <map_fragment>\n${kod}`);
+      .replace('#include <map_fragment>', `#include <map_fragment>\n${kod}`)
+      .replace('#include <roughnessmap_fragment>', '#include <roughnessmap_fragment>\nroughnessFactor = mix(roughnessFactor, 0.95, 0.8 * chropO);');
   };
   material.customProgramCacheKey = () => `${klucz}|odmiana:${material.name}`;
   material.needsUpdate = true;
