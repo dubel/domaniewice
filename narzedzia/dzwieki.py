@@ -2,7 +2,7 @@
 
 petla.ogg       wiejski świt z ptakami, zapętlony bez szwu (kwiecień)      deszcz.ogg   deszcz, pętla
 ogien.ogg       palenisko, pętla: niski ciąg kotła i rzadkie trzaski z kominka
-kroki.ogg       pojedyncze kroki i skrzypnięcia jeden za drugim              zdarzenia.ogg pies, koty, pociąg, drzwi, zawiasy okien, lodówka, włącznik
+kroki.ogg       pojedyncze kroki i skrzypnięcia jeden za drugim              zdarzenia.ogg pies, koty, pociąg, drzwi, zawiasy okien, lodówka, włącznik, grzmoty
 indeks.json     {plik: {nazwa: [[początek, długość], ...]}}
 .venv/bin/python narzedzia/dzwieki.py"""
 import json, os, subprocess, urllib.request
@@ -58,7 +58,8 @@ p = czytaj('2954', 'highpass=f=150'); d = [brzegi(szczyt(p[int(a * SR):int(b * S
 poc = brzegi(szczyt(czytaj('3341', 'highpass=f=50,lowpass=f=1500'), .8), 5, 7); koty = [brzegi(szczyt(czytaj(n, 'highpass=f=200'), .6), .02, .08) for n in ('0494', '1472', '1898')]; wytnij = lambda n, a, b, hp=100: brzegi(szczyt(czytaj(n, f'highpass=f={hp}')[int(a * SR):int(b * SR)], .6), .03, .25)
 drzwi = [wytnij(*x) for x in (('3205', 0, 3.2), ('3206', 2.0, 4.6), ('3207', 2.9, 5.7), ('3208', .8, 3.4), ('3209', .2, 2.9), ('3210', .8, 3.5))]; zawias = [wytnij(*x, 220) for x in (('1159', .3, 2.75), ('1159', 3.9, 6.45), ('1160', .15, 2.6), ('1160', 4.0, 6.7), ('0305', 0, 1.6))]      # drzwi i lżejsze zawiasy okien
 lod = czytaj('1158', 'highpass=f=60,afftdn=nr=14:nf=-48'); lodowka = lambda czasy, przed, po: [brzegi(szczyt(lod[int((t - przed) * SR):int((t + po) * SR)], .7), .04, .25) for t in czasy]      # puszczająca uszczelka i domknięcie, każde po pięć razy
-idx['zdarzenia'] = sklej('zdarzenia', dict(pies=d, kot=koty, pociag=[poc], drzwi=drzwi, zawias=zawias, lodowka_otw=lodowka((2.52, 11.27, 18.47, 27.02, 36.87), .22, .8), pstryk=[brzegi(szczyt(czytaj('0052', 'highpass=f=90')[int((t - .02) * SR):int((t + .22) * SR)], .7), .003, .08) for t in (.23, 1.295, 2.29, 3.19)], lodowka_zam=lodowka((7.3, 15.15, 21.72, 30.62, 41.18), .3, .55)))
+grzmoty = [brzegi(szczyt(czytaj(n, 'highpass=f=28')[int(a * SR):int(b * SR)], .9), .01, 4) for n, a, b in (('2718', .35, 17), ('3179', .1, 13.5), ('3180', 0, 12.5), ('3182', .4, 19))]
+idx['zdarzenia'] = sklej('zdarzenia', dict(grzmot=grzmoty, pies=d, kot=koty, pociag=[poc], drzwi=drzwi, zawias=zawias, lodowka_otw=lodowka((2.52, 11.27, 18.47, 27.02, 36.87), .22, .8), pstryk=[brzegi(szczyt(czytaj('0052', 'highpass=f=90')[int((t - .02) * SR):int((t + .22) * SR)], .7), .003, .08) for t in (.23, 1.295, 2.29, 3.19)], lodowka_zam=lodowka((7.3, 15.15, 21.72, 30.62, 41.18), .3, .55)))
 pisz('petla', glosno(petla(czytaj('0999', 'highpass=f=320,highpass=f=320', 2), 8, 98), -27)); pisz('deszcz', glosno(petla(czytaj('1019', 'highpass=f=120', 2), 95, 135), -25))
 ciag = czytaj('1127', 'highpass=f=85,highpass=f=85,equalizer=f=330:t=q:w=0.7:g=11,lowpass=f=1400', 2); trzask = czytaj('0031', 'highpass=f=350,lowpass=f=9000,afftdn=nr=18:nf=-50', 2); n = min(len(ciag), len(trzask)); pisz('ogien', petla(glosno(ciag[:n], -26) + .5 * np.tanh(glosno(trzask[:n], -31) * 2), 4, 50))      # węgiel: głównie ciąg, trzaska mało
 json.dump(idx, open(os.path.join(OUT, 'indeks.json'), 'w'), indent=1); print({k: {n: len(v) for n, v in g.items()} for k, g in idx.items()}); os.system(f'ls -la {OUT}')

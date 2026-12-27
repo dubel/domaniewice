@@ -1,6 +1,7 @@
 // Niebo i deszcz. Kopuła ma ten sam rozkład jasności co niebo w bakerze (horyzont → zenit z pierwiastkiem z wysokości),
 // do tego chmury, tarcza słońca i gwiazdy. Deszcz to smugi w pudle wokół kamery, bez tych pod dachem.
 import * as THREE from 'three';
+import { pada } from './swiatlo.js';
 
 const SZUM = /* glsl */ `
   float los(vec2 p) { vec3 q = fract(vec3(p.xyx) * 0.1031); q += dot(q, q.yzx + 33.33); return fract((q.x + q.y) * q.z); }
@@ -11,12 +12,13 @@ const SZUM = /* glsl */ `
 export class Niebo {
   constructor(scene) {
     const u = this.u = { zenit: { value: new THREE.Color() }, horyzont: { value: new THREE.Color() }, slonceKier: { value: new THREE.Vector3(0, 1, 0) },
-      slonce: { value: new THREE.Color(0, 0, 0) }, chmury: { value: 1 }, gwiazdy: { value: 0 }, noc: { value: 0 } };
+      slonce: { value: new THREE.Color(0, 0, 0) }, chmury: { value: 1 }, gwiazdy: { value: 0 }, noc: { value: 0 },
+      burza: { value: 0 }, blysk: { value: new THREE.Color(0, 0, 0) }, blyskKier: { value: new THREE.Vector3(1, 0, 0) } };
     const kopula = new THREE.Mesh(new THREE.SphereGeometry(280, 48, 24), new THREE.ShaderMaterial({
       uniforms: u, side: THREE.BackSide, depthWrite: false, depthTest: true,
       vertexShader: 'varying vec3 vKier; void main() { vKier = position; vec4 p = projectionMatrix * mat4(mat3(viewMatrix)) * vec4(position, 1.0); gl_Position = p.xyww; }',
       fragmentShader: /* glsl */ `
-        varying vec3 vKier; uniform vec3 zenit, horyzont, slonceKier, slonce; uniform float chmury, gwiazdy, noc;
+        varying vec3 vKier; uniform vec3 zenit, horyzont, slonceKier, slonce, blysk, blyskKier; uniform float chmury, gwiazdy, noc, burza;
         ${SZUM}
         void main() {
           vec3 d = normalize(vKier);
@@ -28,7 +30,11 @@ export class Niebo {
           float f = fbm(p * 1.3 + 7.0), g = smoothstep(0.52, 0.82, f) * smoothstep(0.02, 0.25, y);
           float cosS = max(dot(d, slonceKier), 0.0);
           vec3 oblok = jasnosc * vec3(1.35) + slonce * 0.10 * (0.6 + pow(cosS, 4.0));
-          c = mix(mix(c, oblok, g * 0.75 * (1.0 - 0.8 * noc)), c * (0.86 + 0.28 * f), chmury);
+          c = mix(mix(c, oblok, g * 0.75 * (1.0 - 0.8 * noc)), c * mix(0.86 + 0.28 * f, 0.35 + 1.25 * smoothstep(0.25, 0.8, f), burza), chmury);
+          if (blysk.g > 0.0) { // chmury podświetlone od środka wokół wyładowania
+            float b = max(dot(d, blyskKier), 0.0);
+            c += blysk * (0.10 + 0.5 * pow(b, 6.0) + 1.3 * pow(b, 40.0)) * (0.3 + 1.4 * f);
+          }
           c += slonce * ((1.0 - chmury) * (pow(cosS, 900.0) * 6.0 + pow(cosS, 60.0) * 0.25 + pow(cosS, 6.0) * 0.05));
           if (gwiazdy > 0.0) {
             vec2 q = vec2(atan(d.z, d.x) * 90.0, asin(d.y) * 90.0), k = floor(q);
@@ -82,7 +88,8 @@ export class Niebo {
       u.slonceKier.value.set(...slonce.sunDirection);
       u.slonce.value.setRGB(...slonce.sunColor).multiplyScalar(slonce.sunIrradiance);
     }
-    this.deszcz.visible = swiatlo.pogoda === 'deszcz';
+    this.deszcz.visible = pada(swiatlo.pogoda);
+    u.burza.value = swiatlo.pogoda === 'burza' ? 1 : 0;
   }
 
   update(dt) { this.deszcz.material.uniforms.czas.value = (this.deszcz.material.uniforms.czas.value + dt) % 600; }

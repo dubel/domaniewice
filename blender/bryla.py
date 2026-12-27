@@ -42,7 +42,9 @@ def okap_tyl_x(y):
 def dach_tyl(y, t):
     """Połać tylna; t=0 kalenica, t=1 okap (x≈5,37 → 5,15)."""
     y, t = np.broadcast_arrays(np.asarray(y, float), np.asarray(t, float)); xe = okap_tyl_x(y); x = XK + (xe - XK) * t
-    ze = 2.15 - .30 * np.clip((y - 2.8) / 1.6, 0, 1) - .10 * np.clip((y - 5) / 2.5, 0, 1); z = kalen(y) + (ze - kalen(y)) * t - .05 * np.sin(np.pi * t); return np.stack([x, y, z], -1)
+    ze = 2.15 - .30 * np.clip((y - 2.8) / 1.6, 0, 1) - .10 * np.clip((y - 5) / 2.5, 0, 1); z = kalen(y) + (ze - kalen(y)) * t - .05 * np.sin(np.pi * t)
+    # nad pokojem połać leży na końcach belek stropu, więc nie schodzi poniżej nich (belki są na nagraniu proste), a załamuje się dopiero za ścianą
+    z = z + (.10 + .115 * np.clip((y - 3.6) / 3.6, 0, 1)) * np.clip((y - 3.0) / .8, 0, 1) * 6.75 * t ** 2 * (1 - t); return np.stack([x, y, z], -1)
 
 
 def dach_z(x, y):

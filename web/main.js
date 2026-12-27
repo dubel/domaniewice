@@ -16,9 +16,10 @@
 //   detal=0                         bez mikrodetalu na ortofoto (web/materialy.js)
 //   ukryj=<regex>                   bez materiałów o tej nazwie (profilowanie)
 //   dir=0                           lightmapa bez kierunku
-//   pora=rano|dzień|wieczór|złota godzina|noc     pogoda=pochmurno|słońce|deszcz|mgła     lampy=kuchnia,pokoj
+//   pora=rano|dzień|wieczór|złota godzina|noc     pogoda=pochmurno|słońce|deszcz|burza|mgła     lampy=kuchnia,pokoj
 //   ruch=okno_W3_l,drzwi_dwor       skrzydła przestawione na starcie (nazwy z ruch.json); ruch=palenisko = ogień w piecu
 //   kolysanie=0..2                  siła kołysania kamery przy chodzeniu i oddechu w miejscu (domyślnie 1)
+//   lustro=0                        lustro w pokoju bez odbicia (profilowanie)
 //   taa=0                           bez wygładzania w czasie, za to MSAA 4× (porównania, profilowanie)
 //   film=0..1                       ziarno, winieta, rozszczepienie barw i poświata obiektywu (domyślnie 1, klawisz F)
 // Sterowanie: klik = chodzenie (pointer lock), WASD / strzałki, Shift bieg, C kucanie, Esc koniec; E drzwi, okna, włączniki i ogień w piecu,
@@ -34,8 +35,10 @@ import { HdrPipeline } from './post.js';
 import { Walker } from './walk.js';
 import { GpuTimer } from './gputimer.js';
 import { Dzwiek } from './dzwiek.js';
-import { Swiatlo, PORY, POGODY, LAMPY } from './swiatlo.js';
+import { Swiatlo, PORY, POGODY, LAMPY, pada } from './swiatlo.js';
 import { Niebo } from './niebo.js';
+import { Burza } from './burza.js';
+import { Lustro } from './lustro.js';
 import { Celownik, CZAS_RUCHU, Skrzydla } from './akcje.js';
 import { Firanki } from './firanki.js';
 import { Kurz } from './kurz.js';
@@ -211,7 +214,7 @@ dzwiek.powiew = () => {
   const dal = (s) => s.miejsce.value.distanceTo(camera.position);
   const s = skrzydla.lista.filter((x) => x.typ === 'okno' && x.t === 1 && x.podmuch === 1).sort((a, b) => dal(a) - dal(b))[0];
   if (!s || dal(s) > 9) return null;
-  const sila = (swiatlo.pogoda === 'deszcz' ? 1.3 : 0.85) * (0.7 + 0.5 * Math.random());
+  const sila = ({ deszcz: 1.3, burza: 1.6 }[swiatlo.pogoda] ?? 0.85) * (0.7 + 0.5 * Math.random());
   skrzydla.powiew(s, sila);
   return { sila, blisko: 1 / (1 + (dal(s) / 2.5) ** 2), pan: kierunekPan(s.miejsce.value) };
 };
@@ -225,6 +228,9 @@ const otwory = ['okno_W1', 'okno_W2', 'okno_W3'].map((para) => {
 });
 const ogien = skrzydla.poz('palenisko') ? new Ogien(scene, skrzydla.poz('palenisko')) : null; // brak w starszych bake'ach
 const kurz = new Kurz(scene, [...otwory, new THREE.Box3(new THREE.Vector3(4.93, -0.2, 0), new THREE.Vector3(5.72, 1.5, 0))]);
+
+const burza = new Burza(scene, niebo, pipeline, (km, a) => dzwiek.grzmot(km, kierunekPan(camera.position.clone().add(new THREE.Vector3(Math.cos(a), 0, Math.sin(a))))));
+const lustro = new Lustro(root, params.get('lustro') !== '0');
 
 // Stan światła: suma wariantów, ekspozycja, niebo, mokre powierzchnie, żarówki, ptaki
 const bazaEkspozycji = { adapt: Number(params.get('adapt') ?? 1.08) };
@@ -241,8 +247,9 @@ swiatlo.poZmianie = () => {
   pipeline.limit = noc ? 64 : 64 * Math.max(1, 1.68 / (lum(zenit) + lum(horyzont))) ** 0.8;
   pipeline.adaptJasne = swiatlo.pogoda === 'słońce' && !noc ? 0.6 : null;
   pipeline.mgla.color.copy(swiatlo.niebo.horyzont);
-  pipeline.mgla.density = { 'mgła': 0.055, deszcz: 0.007, 'słońce': swiatlo.pora === 'złota godzina' ? 0.0012 : 0 }[swiatlo.pogoda] ?? 0; // o zachodzie lekka, złota zamglona dal
-  mokrosc.value = swiatlo.pogoda === 'deszcz' ? 1 : 0;
+  pipeline.mgla.density = { 'mgła': 0.055, deszcz: 0.007, burza: 0.006, 'słońce': swiatlo.pora === 'złota godzina' ? 0.0012 : 0 }[swiatlo.pogoda] ?? 0; // o zachodzie lekka, złota zamglona dal
+  mokrosc.value = pada(swiatlo.pogoda) ? 1 : 0;
+  burza.ustaw(swiatlo.pogoda === 'burza', lum(horyzont), pipeline.mgla.density);
   droOdbarwienie.value = pal ? 0.08 : swiatlo.pogoda === 'słońce' && !noc ? 0.15 : 0.6;
   for (const { lit } of materials.values()) {
     // Żarnik jest cienki i bardzo jasny, a blask wypełnia całą bańkę
@@ -386,7 +393,7 @@ addEventListener('resize', () => {
 const timer = new THREE.Timer();
 const gpuTimer = new GpuTimer(renderer.getContext());
 window.__view = {
-  THREE, renderer, scene, camera, walker, pipeline, colliders, gpuTimer, meta, dzwiek, swiatlo, skrzydla, celownik, pad, kurz, firanki, ogien, zmienSwiatlo, przelaczLampe, przelaczSkrzydlo, setCamera,
+  THREE, renderer, scene, camera, walker, pipeline, colliders, gpuTimer, meta, dzwiek, swiatlo, skrzydla, celownik, pad, kurz, firanki, ogien, niebo, burza, lustro, zmienSwiatlo, przelaczLampe, przelaczSkrzydlo, setCamera,
   resetExposure: () => { pipeline.reset = true; },
   zrzut: () => renderer.domElement.toDataURL('image/jpeg', 0.93),
 };
@@ -410,6 +417,7 @@ renderer.setAnimationLoop(() => {
   }
   pipeline.wnetrze += ((wewnatrz(camera.position) ? 1 : 0) - pipeline.wnetrze) * (pipeline.reset ? 1 : 1 - Math.exp(-dt * 3));
   const jasnaIzba = swiatlo.lampy.has(izba(camera.position)) || (ogien?.moc > 0.5 && izba(camera.position) === 'kuchnia'), noc = swiatlo.pora === 'noc' && !jasnaIzba ? 1 : 0; // przy żarówce i ogniu oko widzi barwy
+  burza.update(dt, camera, jasnaIzba);
   pipeline.noc += (noc - pipeline.noc) * (pipeline.reset ? 1 : 1 - Math.exp(-dt * 2));
   if (walker.active && performance.now() - celAt > 90) {
     celAt = performance.now();
@@ -418,6 +426,7 @@ renderer.setAnimationLoop(() => {
   } else if (!walker.active && performance.now() > komunikatDo) podpowiedz.hidden = true;
   renderer.info.reset();
   gpuTimer.begin();
+  lustro.odbij(renderer, scene, camera);
   if (mode === 'mask') renderer.render(scene, camera);
   else pipeline.render(scene, camera, dt);
   gpuTimer.end();

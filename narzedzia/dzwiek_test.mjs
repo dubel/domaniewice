@@ -1,5 +1,5 @@
 // Sprawdza dźwięki otoczenia w headless Chrome: start po kliknięciu, głośność na dworze, w kuchni i po wyciszeniu (M),
-// ogień w piecu, odgłos kroku na każdym podłożu trasy, plan pociągu, psa i kota oraz kołysanie kamery.
+// ogień w piecu, grzmot, odgłos kroku na każdym podłożu trasy, plan pociągu, psa i kota oraz kołysanie kamery.
 // Użycie: node narzedzia/dzwiek_test.mjs ["bake=../build/bake/paczka"]. Kod wyjścia 1, gdy coś nie działa.
 import { openViewer } from './shot.mjs';
 
@@ -81,6 +81,24 @@ await rozpal(); ogien.pali = await poziom(przyPiecu);
 await rozpal(); ogien.zgaszony = await poziom(przyPiecu);
 const pstryk = await page.evaluate(async () => { const v = window.__view, n = v.dzwiek.dziennik.length; await v.przelaczLampe('kuchnia'); await v.przelaczLampe('kuchnia'); return v.dzwiek.dziennik.slice(n).filter((x) => x === 'pstryk').length; });
 const ogienOk = pstryk === 2 && ogien.pali.dB > ogien.zimny.dB + 3 && ogien.pali.szczyt < 1 && ogien.zgaszony.dB < ogien.pali.dB - 3;
+// Grzmot: bliski razem z ulewą głośniejszy od niej i bez przesterowania, daleki cichszy i później
+const burza = await page.evaluate(async () => {
+  const v = window.__view, { dzwiek: d } = v, b = new Float32Array(32768), wy = {}, czekaj = (ms) => new Promise((r) => setTimeout(r, ms)), za = new AnalyserNode(d.ctx, { fftSize: 32768 }), c = new Float32Array(32768);
+  d.limiter.connect(za); // szczyt za limiterem: to, co idzie do głośników
+  v.setCamera([-1.9, 1.55, 4.5], [3, 1.35, 0]);
+  await v.zmienSwiatlo({ pogoda: 'burza' });
+  v.burza.doNastepnej = 1e9;
+  await czekaj(4000);
+  const mierz = async () => { let s = 0, m = 0; for (let k = 0; k < 5; k++) { await czekaj(700); d.miernik.getFloatTimeDomainData(b); for (const x of b) s += x * x; za.getFloatTimeDomainData(c); for (const x of c) m = Math.max(m, Math.abs(x)); } return { dB: +(10 * Math.log10(s / 5 / b.length + 1e-12)).toFixed(1), szczyt: +m.toFixed(3) }; };
+  wy.ulewa = await mierz();
+  const n = d.dziennik.length;
+  d.grzmot(0.4, 0.3); await czekaj(1200);
+  wy.bliski = await mierz(); wy.zagrane = d.dziennik.slice(n).filter((x) => x === 'grzmot').length;
+  await v.zmienSwiatlo({ pogoda: 'pochmurno' });
+  return wy;
+});
+const burzaOk = burza.zagrane === 1 && burza.bliski.dB > burza.ulewa.dB + 3 && burza.bliski.szczyt < 1;
+console.log(burza, burzaOk);
 console.log(ogien, { pstryk }, ogienOk);
 console.log(lodowka, lodowkaOk);
 console.log(okna, oknaOk);
@@ -90,7 +108,7 @@ await page.keyboard.press('m');
 const cisza = await poziom();
 await browser.close();
 console.log({ menuZnika, przed, dwor, kuchnia, cisza });
-const ok = menuZnika && oknaOk && lodowkaOk && ogienOk && !przed && dwor.dB > -60 && dwor.szczyt < 1 && kuchnia.dB < dwor.dB - 3 && cisza.dB < -70
+const ok = menuZnika && burzaOk && oknaOk && lodowkaOk && ogienOk && !przed && dwor.dB > -60 && dwor.szczyt < 1 && kuchnia.dB < dwor.dB - 3 && cisza.dB < -70
   && kroki.every((k) => k.ok && k.pion_mm > 3 && k.pion_mm < 30) && ['pies', 'kot', 'pociag'].every((n) => plan.zagrane.includes(n)) && plan.za_s.pociag >= 899;
 console.log(ok ? 'OK' : 'ŹLE');
 process.exit(ok ? 0 : 1);

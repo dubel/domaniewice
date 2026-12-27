@@ -3,7 +3,7 @@
 import * as THREE from 'three';
 
 const OKNA = ['okno_W1_l', 'okno_W2_l', 'okno_W3_l'];
-const WIATR = { 'mgła': 0.55, deszcz: 1.35 }; // względem pochmurnego dnia
+const WIATR = { 'mgła': 0.55, deszcz: 1.35, burza: 1.8 }; // względem pochmurnego dnia
 
 export class Firanki {
   constructor(skrzydla) {

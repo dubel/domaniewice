@@ -36,7 +36,8 @@ export class Dzwiek {
     if (this.ctx) { if (this.ctx.state === 'suspended') this.ctx.resume(); return; } // pad nie zawsze liczy się jako gest
     const ctx = this.ctx = new AudioContext();
     this.wyjscie = new GainNode(ctx, { gain: 0 });
-    this.wyjscie.connect(new DynamicsCompressorNode(ctx, { threshold: -9, ratio: 6 })).connect(ctx.destination);
+    this.limiter = new DynamicsCompressorNode(ctx, { threshold: -9, ratio: 6 });
+    this.wyjscie.connect(this.limiter).connect(ctx.destination);
     this.dwor = new BiquadFilterNode(ctx, { type: 'lowpass', frequency: 16000 });
     this.dworGlosnosc = new GainNode(ctx, { gain: 1 });
     this.dwor.connect(this.dworGlosnosc).connect(this.wyjscie);
@@ -105,9 +106,9 @@ export class Dzwiek {
     Object.assign(this, { pora, pogoda });
     if (!this.petle) return;
     const t = this.ctx.currentTime;
-    const ptaki = { rano: 1.25, 'dzień': 1, 'wieczór': 0.7, 'złota godzina': 0.85, noc: 0 }[pora] * ({ deszcz: 0.25, 'mgła': 0.6 }[pogoda] ?? 1);
+    const ptaki = { rano: 1.25, 'dzień': 1, 'wieczór': 0.7, 'złota godzina': 0.85, noc: 0 }[pora] * ({ deszcz: 0.25, burza: 0, 'mgła': 0.6 }[pogoda] ?? 1);
     this.petle.ptaki.gain.setTargetAtTime(ptaki, t, 1.5);
-    this.petle.deszcz.gain.setTargetAtTime(pogoda === 'deszcz' ? 1.6 : 0, t, 1.2);
+    this.petle.deszcz.gain.setTargetAtTime({ deszcz: 1.6, burza: 1.75 }[pogoda] ?? 0, t, 1.2);
   }
 
   // Jedna próbka; pasmo = dolnoprzepust [Hz], dwor = przez tłumienie ścian
@@ -127,6 +128,11 @@ export class Dzwiek {
     z.onended = () => p.disconnect();
     this.dziennik.push(nazwa);
     return ile / wysokosc;
+  }
+
+  // Grzmot po czasie, w jakim dźwięk pokona km: z bliska ostry trzask, z daleka zostaje pomruk
+  grzmot(km, pan = 0) {
+    return this.graj('grzmot', { glosnosc: 1.7 / (1 + (km / 2.6) ** 1.5), wysokosc: los(0.88, 1.04), pasmo: 9000 / (1 + km * km * 0.9) + 220, pan, dwor: true, za: km / 0.343 });
   }
 
   // Skrzypienie zawiasów przez cały ruch skrzydła, na koniec zamykania stuk o futrynę

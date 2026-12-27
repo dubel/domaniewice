@@ -7,12 +7,13 @@ import { FullScreenQuad } from 'three/addons/postprocessing/Pass.js';
 import { loadProbeData, probeGrid, updateProbeGrid } from './probes.js';
 
 export const PORY = ['rano', 'dzień', 'wieczór', 'złota godzina', 'noc'];
-export const POGODY = ['pochmurno', 'słońce', 'deszcz', 'mgła'];
+export const POGODY = ['pochmurno', 'słońce', 'deszcz', 'burza', 'mgła'];
+export const pada = (pogoda) => pogoda === 'deszcz' || pogoda === 'burza';
 export const LAMPY = ['kuchnia', 'pokoj'];
 const SLONCE = { rano: 'rano', 'dzień': 'dzien', 'wieczór': 'wieczor', 'złota godzina': 'zlota' };
 // Zabarwienie pochmurnego nieba o danej porze i osłabienie przez pogodę
 const BARWA = { rano: [0.62, 0.60, 0.62], 'dzień': [1, 1, 1], 'wieczór': [0.36, 0.33, 0.35], 'złota godzina': [0.34, 0.27, 0.25], noc: [0.0050, 0.0065, 0.0090] };
-const OSLABIENIE = { pochmurno: 1, 'słońce': 1.5, deszcz: 0.62, 'mgła': 0.85 }; // słońce tylko nocą: bezchmurna noc z księżycem
+const OSLABIENIE = { pochmurno: 1, 'słońce': 1.5, deszcz: 0.62, burza: 0.30, 'mgła': 0.85 }; // słońce tylko nocą: bezchmurna noc z księżycem
 const LAMPA = [1.0, 1.02, 1.12]; // bake ma 0.30,0.18,0.08 (~2300 K); po części jak balans bieli aparatu
 const MAKS = 3;
 

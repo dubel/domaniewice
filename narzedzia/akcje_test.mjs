@@ -71,6 +71,38 @@ for (const [nazwa, skad] of [['okno_W1_l', [1.5, 1.6, -5.9]], ['okno_W2_l', [1.5
   await spoczynek();
   proba('lodówka: E zamyka', !(await stan()).skrzydla.lodowka.otwarte);
 }
+// Szeroki zakres: po E bez ruchu kamery jest od razu czynność odwrotna, na tym samym skrzydle
+{
+  const zle = [];
+  for (const [skad, dokad, co] of [[[5.3, 1.6, -1.4], [5.3, 1.2, 0], 'drzwi_dwor'], [[5.4, 1.6, 1.3], [5.3, 1.1, 0], 'drzwi_dwor'], [[3.4, 1.6, -1.5], [4.6, 1.2, -1.55], 'drzwi_kuchnia'], [[5.6, 1.5, -1.5], [4.6, 1.2, -1.55], 'drzwi_kuchnia'],
+    [[1.84, 1.6, -2.0], [1.84, 1.2, -3.0], 'drzwi_pokoj'], [[1.8, 1.6, -4.3], [1.84, 1.2, -3.0], 'drzwi_pokoj'], [[1.5, 1.6, -6.0], [0, 1.4, -6.0], 'okno_W1'], [[1.6, 1.6, -4.1], [0, 1.3, -3.9], 'okno_W2'], [[1.5, 1.6, -1.7], [0, 1.4, -1.7], 'okno_W3'],
+    [[1.9, 1.6, -2.4], [0.8, 0.9, -2.6], 'lodowka'], [[3.45, 1.55, -1.2], [3.45, 0.6, -2.1], 'palenisko'], [[3.45, 1.55, -1.0], [3.35, 0.95, -2.1], 'palenisko']]) {
+    const a = await celuj(skad, dokad);
+    await page.keyboard.press('e');
+    await spoczynek();
+    const b = await celuj(skad, dokad);
+    await page.keyboard.press('e');
+    await spoczynek();
+    const c = await celuj(skad, dokad);
+    if (!a?.co?.startsWith(co) || !b?.co?.startsWith(co) || a.opis === b.opis || c?.opis !== a.opis) zle.push([co, a, b, c]);
+  }
+  proba('szeroki zakres: E tam i z powrotem bez ruchu', !zle.length, zle);
+  // Rozgląda się po izbach: zawsze najwyżej jeden cel, nigdy zza ściany i nigdy zamiast tego, w co się celuje wprost
+  const sito = await page.evaluate(() => {
+    const v = window.__view, { celownik: c, skrzydla: k, THREE } = v, r = new THREE.Raycaster(), wy = { cele: 0, wszystkie: 0, inne: 0, daleko: 0 };
+    r.firstHitOnly = true;
+    for (const p of [[2.4, 1.6, -1.6], [3.3, 1.6, -1.2], [1.6, 1.6, -4.5], [2.6, 1.6, -5.6], [5.4, 1.4, -1.3]]) for (let i = 0; i < 72; i++) for (const y of [-0.5, -0.2, 0, 0.2]) {
+      const a = i * Math.PI / 36; v.setCamera(p, [p[0] + Math.cos(a), p[1] + y, p[2] + Math.sin(a)]); v.camera.updateMatrixWorld(true);
+      const x = c.sprawdz(); wy.wszystkie++; if (!x) continue;
+      wy.cele++; if (x.dl > c.zasieg) wy.daleko++;
+      r.set(v.camera.position, v.camera.getWorldDirection(new THREE.Vector3())); r.far = c.zasieg;
+      const t = r.intersectObjects([...c.przeszkody, ...k.lista.flatMap((s) => s.siatki)], false)[0]?.object.userData.skrzydlo;
+      if (t && x.skrzydlo && (t.para ?? t.nazwa) !== (x.skrzydlo.para ?? x.skrzydlo.nazwa)) wy.inne++;
+    }
+    return wy;
+  });
+  proba('szeroki zakres: celowanie wprost wygrywa', sito.inne === 0 && sito.daleko === 0 && sito.cele > 0.1 * sito.wszystkie, sito);
+}
 // Palenisko: E otwiera drzwiczki i rozpala, żar i blask narastają, ponowne E gasi; przycisk w menu robi to samo
 {
   const skad = [3.45, 1.55, -1.35], ogien = () => page.evaluate(() => { const o = window.__view.ogien; return { moc: +o.moc.toFixed(2), widac: o.grupa.visible, blask: +o.kolorBlasku().r.toFixed(3) }; });
@@ -149,6 +181,36 @@ const kucanie = await page.evaluate(() => {
 proba('kucanie: oczy niżej i z powrotem', Math.abs(kucanie.stoi - 1.65) < 0.02 && Math.abs(kucanie.kuca - 0.95) < 0.02 && Math.abs(kucanie.wstal - 1.65) < 0.02, kucanie);
 proba('kucanie: wolniejszy chód', kucanie.d2 > 0.1 && kucanie.d2 < 0.65 * kucanie.d1, kucanie);
 proba('kucanie: pod deską nie wstaje', kucanie.pod < 1.2, kucanie);
+// Burza: wyładowanie rozjaśnia scenę, gaśnie do zera i woła grzmot; po zmianie pogody nic z niego nie zostaje
+const burza = await page.evaluate(async () => {
+  const v = window.__view, { burza: b, pipeline: p, camera } = v, wy = {};
+  await v.zmienSwiatlo({ pogoda: 'burza' });
+  v.setCamera([-1.9, 1.55, 4.5], [3, 1.6, 0]);
+  b.doNastepnej = 1e9; b.zgas(); b.wiek = 9;
+  const n = v.dzwiek.dziennik.length, km = []; const g = b.grzmot; b.grzmot = (...a) => { km.push(a[0]); g(...a); };
+  b.uderz(0.5, 2);
+  b.update(0.016, camera, false);
+  Object.assign(wy, { blysk: +p.blysk.y.toFixed(2), widac: b.piorun.visible, odcinki: b.siatka.drawRange.count / 6, niebo: v.niebo.u.blysk.value.g > 0 });
+  for (let i = 0; i < 100; i++) b.update(0.016, camera, false);
+  Object.assign(wy, { zgasl: p.blysk.y === 0 && !b.piorun.visible && v.niebo.u.blysk.value.g === 0 });
+  b.doNastepnej = 0; b.update(0.016, camera, false);
+  Object.assign(wy, { samo: km.length === 2, przerwa: +b.doNastepnej.toFixed(1), deszcz: v.niebo.deszcz.visible });
+  await v.zmienSwiatlo({ pogoda: 'pochmurno' });
+  Object.assign(wy, { po: p.blysk.y === 0 && !b.piorun.visible && !v.niebo.deszcz.visible });
+  b.grzmot = g;
+  return wy;
+});
+proba('burza: piorun, błysk i grzmot', burza.blysk > 0.2 && burza.widac && burza.niebo && burza.odcinki > 80 && burza.odcinki <= 420 && burza.samo && burza.przerwa >= 7 && burza.deszcz, burza);
+proba('burza: gaśnie, a po zmianie pogody znika', burza.zgasl && burza.po, burza);
+// Lustro rysuje się tylko wtedy, gdy je widać
+const lustro = await page.evaluate(async () => {
+  const v = window.__view, wy = {};
+  for (const [n, a, b] of [['przed', [1.7, 1.6, -5.0], [0.2, 1.35, -5.1]], ['tylem', [1.7, 1.6, -5.0], [4, 1.35, -5.1]], ['kuchnia', [2.5, 1.6, -1.6], [0.2, 1.35, -5.1]], ['dwor', [-3, 1.6, -5.1], [0.2, 1.35, -5.1]]]) {
+    v.setCamera(a, b); await new Promise((r) => setTimeout(r, 200)); wy[n] = v.lustro.narysowane;
+  }
+  return wy;
+});
+proba('lustro: odbicie tylko w kadrze', lustro.przed && !lustro.tylem && !lustro.dwor, lustro);
 // Pad: Menu wchodzi bez blokady wskaźnika, gałki ruszają i obracają, B kuca, A używa, Menu wychodzi
 const pad = await page.evaluate(async () => {
   const v = window.__view, { walker: w, camera } = v, g = { connected: true, mapping: 'standard', axes: [0, 0, 0, 0], buttons: Array.from({ length: 17 }, () => ({ pressed: false, value: 0 })) };

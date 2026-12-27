@@ -181,7 +181,7 @@ def kredens(Z):
     z0, z1, zn, yd, yg = zl, 1.235, 2.02, .455, .490; Z.box('krem', (x0, ya, z0), (x1, ya + .012, zn))
     for a, b, s in ((x0, x0 + .335, 1), (x1 - .335, x1, -1)): Z.box('krem', (a, ya, z0 + .004), (b, yd - .016, z1), faza=.003); Z.box('krem', (a + .004, yd - .016, z0 + .010), (b - .004, yd, z1 - .004), faza=.006); galka(Z, (b - .040 if s > 0 else a + .040, yd, 1.07), kat=-9 * s)
     # nadstawka
-    Z.box('krem', (x0, ya, z1), (x1, yg - .016, z1 + .018), faza=.003); [Z.box('krem', (a, ya, z1), (a + .018, yg - .016, zn)) for a in (x0, x1 - .018)]; Z.box('krem', (x0 - .010, ya, zn), (x1 + .010, yg + .014, zn + .022), faza=.005); Z.box('ciemne', (x0 + .018, ya + .012, z1 + .018), (x1 - .018, yg - .075, zn)); Z.box('krem', (x0 + .02, yg - .073, 1.62), (x1 - .02, yg - .055, 1.633))
+    Z.box('krem', (x0, ya, z1), (x1, yg - .016, z1 + .018), faza=.003); [Z.box('krem', (a, ya, z1), (a + .018, yg - .016, zn)) for a in (x0, x1 - .018)]; Z.box('krem', (x0 - .010, ya, zn), (x1 + .010, yg + .014, zn + .022), faza=.005); Z.box('ciemne', (x0 + .018, ya + .012, z1 + .018), (x1 - .018, yg - .020, zn))
     for i in range(3):
         a, b = x0 + w * i + (.003 if i == 0 else .010), x0 + w * (i + 1) - (.003 if i == 2 else .010); p, r = z1 + .006, zn - .004; o0, o1 = p + .078, r - .062; t = np.r_[p, lin(o0, o1, 22), r]; f = np.clip((t - o0) / (o1 - o0), 0, 1); k = .050 + .017 * np.sin(np.pi * f) ** 1.3
         for s, e in ((1, a), (-1, b)):

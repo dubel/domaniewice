@@ -3,6 +3,8 @@ import * as THREE from 'three';
 
 const NAZWA = { okno: ['otwórz okno', 'zamknij okno'], drzwi: ['otwórz drzwi', 'zamknij drzwi'], lodowka: ['otwórz lodówkę', 'zamknij lodówkę'], piec: ['rozpal ogień w piecu', 'zgaś ogień'] };
 export const CZAS_RUCHU = { okno: 1.6, drzwi: 1.9, lodowka: 1.1, piec: 1.0 }, CZAS_PODMUCHU = 2.6; // sekundy, dopasowane do skrzypnięć
+// O ile [rad] można chybić, z odległości ramienia i dalej
+const LUZ = { okno: 0.35, drzwi: 0.45, lodowka: 0.4, piec: 0.4 };
 const PION = new THREE.Vector3(0, 1, 0);
 // Włączniki na ścianach (wnetrze.py): izba, której żarówkę zapala, i miejsce w osiach three
 export const WLACZNIKI = [['kuchnia', new THREE.Vector3(4.42, 1.56, -1.02)], ['pokoj', new THREE.Vector3(1.27, 1.56, -3.04)]];
@@ -46,16 +48,20 @@ export class Skrzydla {
       s.podmuch = Math.min(1, s.podmuch + dt / CZAS_PODMUCHU);
       if (Math.abs(s.t - s.cel) < 1e-3) s.t = s.cel;
       const wychylenie = 0.09 * s.sila * Math.sin(Math.PI * s.podmuch) ** 2; // wiatr przymyka skrzydło i puszcza
-      const m = s.grupa.matrix.makeRotationAxis(PION, THREE.MathUtils.degToRad(s.kat) * (THREE.MathUtils.smootherstep(s.t, 0, 1) - wychylenie));
+      const m = s.grupa.matrix.copy(this.macierz(s, THREE.MathUtils.smootherstep(s.t, 0, 1) - wychylenie));
       s.obrot.setFromMatrix4(m);
-      const c = s.os.clone().applyMatrix3(s.obrot);
-      m.setPosition(s.os.x - c.x, 0, s.os.z - c.z);
       s.poza.value = s.t;
       s.miejsce.value.set(...s.srodek).applyMatrix4(m);
       s.grupa.updateMatrixWorld(true);
       ruch = true;
     }
     return ruch;
+  }
+
+  // Obrót wokół zawiasów o ułamek u pełnego kąta
+  macierz(s, u) {
+    const m = new THREE.Matrix4().makeRotationAxis(PION, THREE.MathUtils.degToRad(s.kat) * u), c = s.os.clone().applyMatrix4(m);
+    return m.setPosition(s.os.x - c.x, 0, s.os.z - c.z);
   }
 
   // Wiatr rusza otwartym oknem (kąt liczony od pozy z bake'u, więc drzwi zostają w spokoju)
@@ -66,32 +72,67 @@ export class Skrzydla {
 
 export class Celownik {
   constructor(camera, skrzydla, przeszkody, swiatlo, zasieg = 2.3) {
-    Object.assign(this, { camera, skrzydla, przeszkody, swiatlo, zasieg, promien: new THREE.Raycaster(), cel: null });
+    Object.assign(this, { camera, skrzydla, swiatlo, zasieg, promien: new THREE.Raycaster(), cel: null });
+    this.przeszkody = przeszkody.filter((x) => !x.userData.skrzydlo);
     this.promien.firstHitOnly = true;
+    // Cel to skrzydło w bieżącej pozie i otwór, który zamyka (para okna to jeden otwór): po otwarciu drzwi patrzy się w otwór.
+    // Pudła liczone w pozie zamkniętej, bo wtedy skrzydło leży wzdłuż osi; drzwi są wypalone otwarte.
+    const pary = new Map(), p = new THREE.Vector3();
+    for (const s of skrzydla.lista) {
+      const zamk = s.typ === 'drzwi' ? skrzydla.macierz(s, 1) : new THREE.Matrix4(), b = new THREE.Box3();
+      for (const { geometry: { attributes: { position: a } } } of s.siatki) for (let i = 0; i < a.count; i++) b.expandByPoint(p.fromBufferAttribute(a, i).applyMatrix4(zamk));
+      Object.assign(s, { pudlo: b.clone(), odZamk: zamk.invert() });
+      const k = s.para ?? s.nazwa;
+      pary.set(k, pary.get(k)?.union(b) ?? b);
+      s.otwor = pary.get(k);
+    }
   }
 
-  // Co jest na środku ekranu: { opis, wykonaj: 'skrzydlo'|'lampa', ... } albo null
+  // Kąt [rad] między promieniem a najbliższym mu punktem pudła i ten punkt; poza: macierz pudła (brak = stoi w miejscu)
+  doPudla(o, k, b, poza) {
+    const odwr = poza?.clone().invert();
+    const p = odwr ? o.clone().applyMatrix4(odwr) : o, w = odwr ? k.clone().transformDirection(odwr) : k, q = new THREE.Vector3(), r = new THREE.Vector3();
+    const wprost = new THREE.Ray(p, w).intersectBox(b, r);
+    if (wprost) return { kat: 0, dl: r.distanceTo(p), punkt: poza ? r.applyMatrix4(poza) : r };
+    let naj = { kat: 9 };
+    for (let i = 0, t = b.distanceToPoint(p); i < 12; i++, t += this.zasieg / 12) { // punkt promienia, najbliższy mu punkt pudła
+      b.clampPoint(r.copy(p).addScaledVector(w, t), q);
+      const d = q.clone().sub(p), dl = d.length(), kat = dl < 0.05 ? 0 : d.angleTo(w);
+      if (kat < naj.kat) naj = { kat, dl, punkt: poza ? q.clone().applyMatrix4(poza) : q.clone() };
+    }
+    return naj;
+  }
+
+  zasloniete(o, cel, zapas) {
+    const d = cel.clone().sub(o), dl = d.length();
+    if (dl < 0.25) return false;
+    this.promien.set(o, d.divideScalar(dl));
+    this.promien.far = dl - zapas;
+    return !!this.promien.intersectObjects(this.przeszkody, false)[0];
+  }
+
+  // Jeden cel, najlepiej pasujący do patrzenia: { izba | skrzydlo, dl, opis } albo null. To, w co się celuje wprost, zawsze wygrywa;
+  // dopiero gdy niczego takiego nie ma, liczy się najmniejsze odchylenie od środka ekranu (z bliska dużo, z daleka mało).
   sprawdz() {
     const o = this.camera.getWorldPosition(new THREE.Vector3()), k = this.camera.getWorldDirection(new THREE.Vector3());
-    let naj = null;
+    const cele = [];
     for (const [izba, p] of WLACZNIKI) {
-      const d = p.clone().sub(o), dl = d.length();
-      if (dl < this.zasieg && d.divideScalar(dl).dot(k) > Math.cos(Math.atan(0.13 / dl))) naj = { izba, dl, opis: this.swiatlo.lampy.has(izba) ? 'zgaś światło' : 'zapal światło' };
+      const d = p.clone().sub(o), dl = d.length(), kat = d.angleTo(k);
+      if (dl < this.zasieg) cele.push({ izba, dl, punkt: p, ocena: kat < Math.atan(0.13 / dl) ? -1 : kat, luz: Math.atan(0.32 / dl) });
     }
-    if (!naj) {
-      this.promien.set(o, k);
-      this.promien.far = this.zasieg;
-      const s = this.promien.intersectObjects(this.skrzydla.lista.flatMap((x) => x.siatki), false)[0];
-      if (s) {
-        const skrzydlo = s.object.userData.skrzydlo;
-        naj = { skrzydlo, dl: s.distance, opis: NAZWA[skrzydlo.typ][this.skrzydla.otwarte(skrzydlo) ? 1 : 0] };
-      }
+    this.promien.set(o, k);
+    this.promien.far = this.zasieg;
+    const wprost = this.promien.intersectObjects(this.skrzydla.lista.flatMap((x) => x.siatki), false)[0];
+    if (wprost) cele.push({ skrzydlo: wprost.object.userData.skrzydlo, dl: wprost.distance, punkt: wprost.point, ocena: -0.5, luz: 0 });
+    for (const s of this.skrzydla.lista) {
+      for (const q of [this.doPudla(o, k, s.pudlo, s.grupa.matrix.clone().multiply(s.odZamk)), this.doPudla(o, k, s.otwor)])
+        if (q.dl < this.zasieg) cele.push({ skrzydlo: s, dl: q.dl, punkt: q.punkt, ocena: q.kat + 0.02 * q.dl, luz: LUZ[s.typ] });
     }
-    if (naj) { // przez ścianę się nie da
-      this.promien.set(o, k);
-      this.promien.far = naj.dl - 0.12;
-      if (naj.dl > 0.2 && this.promien.intersectObjects(this.przeszkody.filter((x) => !x.userData.skrzydlo), false)[0]) naj = null;
-    }
-    return this.cel = naj;
+    cele.sort((a, b) => a.ocena - b.ocena);
+    const naj = cele.find((c) => (c.ocena < 0 || c.ocena < c.luz) && !this.zasloniete(o, c.punkt, 0.12)); // przez ścianę się nie da
+    if (!naj) return this.cel = null;
+    const { izba, skrzydlo, dl } = naj;
+    const opis = izba ? (this.swiatlo.lampy.has(izba) ? 'zgaś światło' : 'zapal światło') : NAZWA[skrzydlo.typ][this.skrzydla.otwarte(skrzydlo) ? 1 : 0];
+    return this.cel = { izba, skrzydlo, dl, opis };
   }
 }

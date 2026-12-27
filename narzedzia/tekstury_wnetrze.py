@@ -141,7 +141,7 @@ def kafle():
 
 
 def szklo_fakt():
-    W, H = 512, 1024; n = cv2.GaussianBlur(g.normal(0, 1, (H, W)).astype(np.float32), (0, 0), sigmaX=2.2, sigmaY=14); n = n / n.std(); im = L(104, 107, 102) * (1 + .35 * np.clip(n, -1, 2))[..., None]; save('szklo_fakt', im, normal_from_height(n * .6, .5), np.full((H, W), .30))
+    W, H = 512, 1024; n = cv2.GaussianBlur(np.pad(g.normal(0, 1, (H, W)).astype(np.float32), 64, mode='wrap'), (0, 0), sigmaX=2.2, sigmaY=14)[64:-64, 64:-64]; n = n / n.std(); im = L(104, 107, 102) * (1 + .35 * np.clip(n, -1, 2))[..., None]; save('szklo_fakt', im, normal_from_height(n * .6, .5), np.full((H, W), .30))
 
 
 def panterka():
