@@ -61,11 +61,14 @@ class Geo:
         return ob
 
 
-# poziomy: (liczba, długość wzgl. rodzica, kąt°, grawitacja, segmenty, boki)
+# poziomy: (liczba, długość wzgl. rodzica, kąt°, grawitacja, segmenty, boki); drobniejsze gałązki i liście są na kartach
+# karta: (kwadrat atlasu 'galazki': 0 lipa, 1 klon, 2 śliwa w kwiecie, 3 krzew; długość karty w m; ile na końcowej gałęzi)
 GATUNKI = {
-    'lipa': dict(h=19.0, r=.50, start=.24, lean=.02, wob=.05, poz=[(15, .55, 52, .25, 10, 7), (9, .50, 46, .0, 6, 4), (8, .50, 42, -.25, 4, 3), (4, .5, 40, -.35, 2, 3)], lisc=.030, ile=4),
-    'jablon': dict(h=3.4, r=.13, start=.38, lean=.2, wob=.16, poz=[(9, .95, 72, -.10, 9, 6), (10, .5, 55, .05, 6, 4), (8, .45, 50, .1, 4, 3)], lisc=.028, ile=5),
-    'krzak': dict(h=1.6, r=.02, start=.05, lean=.2, wob=.12, poz=[(16, .8, 38, .1, 6, 3), (7, .5, 40, .1, 4, 3)], lisc=.026, ile=7),
+    'lipa': dict(h=19.0, r=.50, start=.24, lean=.02, wob=.05, poz=[(15, .55, 52, .25, 10, 7), (9, .50, 46, .0, 6, 4), (8, .50, 42, -.25, 4, 3)], karta=(0, 1.15, 3)),
+    'klon': dict(h=12.0, r=.42, start=.16, lean=.05, wob=.07, poz=[(9, .62, 48, .30, 9, 7), (8, .50, 48, .05, 6, 4), (7, .50, 45, -.10, 4, 3)], karta=(1, .95, 3)),
+    'jablon': dict(h=3.4, r=.13, start=.38, lean=.2, wob=.16, poz=[(9, .95, 72, -.10, 9, 6), (10, .5, 55, .05, 6, 4)], karta=(3, .62, 4)),
+    'sliwa': dict(h=3.6, r=.10, start=.26, lean=.12, wob=.13, poz=[(9, .85, 55, .10, 8, 6), (9, .5, 50, .05, 5, 4)], karta=(2, .72, 5)),
+    'krzak': dict(h=1.6, r=.02, start=.05, lean=.2, wob=.12, poz=[(16, .8, 38, .1, 6, 3), (4, .5, 40, .1, 3, 3)], karta=(3, .55, 2)),
 }
 
 
@@ -95,9 +98,9 @@ def drzewo(kind, seed, base=(0, 0, 0), skala=1.0, r=None, h=None, lean=None, ges
             if P2[-1][2] < base[2] + min_z: continue
             (pien if lev == 0 else gal).tube(P2, R2, sides, 1.0, g.uniform(0, 3)); dzieci(P2, R2, lev + 1, l)
             if lev >= len(K['poz']) - 2:
-                m = g.integers(1, K['ile'] + 1) if lev == len(K['poz']) - 1 else 1
-                for _ in range(m):
-                    j = g.integers(max(1, len(P2) // 2), len(P2)); LP.append(P2[j]); LD.append(_norm(P2[j] - P2[j - 1]) + g.normal(0, .5, 3) + (0, 0, -.35))
+                m = K['karta'][2] if lev == len(K['poz']) - 1 else 1
+                for e in range(m):      # pierwsza karta przedłuża gałąź, reszta odchodzi na boki
+                    j = len(P2) - 1 if e == 0 else int(g.integers(max(1, len(P2) // 3), len(P2))); LP.append(P2[j]); LD.append(_norm(_norm(P2[j] - P2[j - 1]) + g.normal(0, .12 if e == 0 else .55, 3) + (0, 0, -.12)))
 
     def trzon(b, kier, HH, RR, seg):
         T, Q = grow(b - np.array([0, 0, .25]), kier, HH, RR, 0, .35, seg, K['wob']); t = np.linspace(0, 1, seg + 1)
@@ -112,7 +115,9 @@ def drzewo(kind, seed, base=(0, 0, 0), skala=1.0, r=None, h=None, lean=None, ges
     seg = 16 if H > 6 else 8; trzon(base, kierunek, H, R0, seg)
     if blizniak is not None:   # drugi pień zrośnięty u podstawy: (dx, dy, pochylenie x, y, skala)
         dx, dy, lx, ly, sk = blizniak; trzon(base + (dx, dy, 0), np.array([lx, ly, 1.0]), H * sk, R0 * sk, seg)
-    if LP and K['lisc']:
-        LP, LD = np.array(LP), _norm(np.array(LD)); s = K['lisc'] * skala ** .3 * g.uniform(.6, 1.35, (len(LP), 1)); U = _norm(np.cross(LD, g.normal(0, 1, LD.shape)))
-        lisc.quads(LP, U * s * .55, LD * s * 1.25)
+    if LP:
+        kw, dl, _ = K['karta']; u0, v1 = .5 * (kw % 2), 1 - .5 * (kw // 2); LP, LD = np.array(LP), _norm(np.array(LD)); s = dl * skala ** .5 * g.uniform(.65, 1.25, (len(LP), 1)); U = _norm(np.cross(LD, g.normal(0, 1, LD.shape))) * g.choice([-1, 1], (len(LP), 1))
+        lisc.quads(LP - LD * s * .02, U * s * .5, LD * s, uv=((u0, v1), (u0 + .5, v1), (u0 + .5, v1 - .5), (u0, v1 - .5)))
+        # normalne na zewnątrz korony: karta oświetlona jak kawałek bryły, nie jak kartka
+        c = np.array([*LP[:, :2].mean(0), np.percentile(LP[:, 2], 30)]); V = lisc.V[-1]; lisc.N[-1] = _norm(_norm(V - c) + (0, 0, .5))
     return pien, gal, lisc

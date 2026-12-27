@@ -1,0 +1,10 @@
+{"osie": "blender", "kamery": [
+ {"nazwa": "podjazd", "pos": [-10, -5, 1.5], "target": [2, 2, 1.5]},
+ {"nazwa": "lipy", "pos": [-9, -1, 1.6], "target": [0, 6, 2]},
+ {"nazwa": "pole", "pos": [4, 8.2, 1.5], "target": [8, 14, 0.5]},
+ {"nazwa": "stodola", "pos": [13, -1, 1.6], "target": [22, 4, 1.5]},
+ {"nazwa": "brama", "pos": [17, -4.6, 1.6], "target": [27, -5, 1.2]},
+ {"nazwa": "korony", "pos": [-7, 0, 1.5], "target": [-2, 7, 9]},
+ {"nazwa": "powrot", "pos": [24, -4.5, 1.6], "target": [2, 2, 2]},
+ {"nazwa": "kuchnia", "pos": [0.9, 1.0, 1.6], "target": [4.4, 1.9, 1.0]}
+]}

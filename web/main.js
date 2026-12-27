@@ -13,7 +13,7 @@
 //   mode=full|irradiance|mask       tryb startowy (klawisze 1-3)
 //   scale=0.75|0.5                  skala renderowania (klawisz Q)
 //   dro=0..0.5                      rozjaśnienie cieni jak w kamerze (domyślnie 0.2)
-//   detal=0                         bez mikrodetalu na ortofoto (web/materialy.js)
+//   detal=0                         bez mikrodetalu na ortofoto i zmienności roślin (web/materialy.js)
 //   ukryj=<regex>                   bez materiałów o tej nazwie (profilowanie)
 //   dir=0                           lightmapa bez kierunku
 //   pora=rano|dzień|wieczór|złota godzina|noc     pogoda=pochmurno|słońce|deszcz|burza|mgła     lampy=kuchnia,pokoj
@@ -41,10 +41,10 @@ import { Burza } from './burza.js';
 import { Lustro } from './lustro.js';
 import { Celownik, CZAS_RUCHU, Skrzydla } from './akcje.js';
 import { Firanki } from './firanki.js';
-import { Kurz } from './kurz.js';
+import { Kurz, Pylki } from './kurz.js';
 import { Ogien } from './ogien.js';
 import { Pad } from './pad.js';
-import { wczytajDetale } from './materialy.js';
+import { odmiana, wczytajDetale } from './materialy.js';
 import { directionalAmount, droGamma, droOdbarwienie, mokrosc, probeIntensity, useBakedIndirect, zamknietaSien } from './probes.js';
 
 const params = new URLSearchParams(location.search);
@@ -127,7 +127,7 @@ function odblaskBezKrycia(m) {
   };
   m.customProgramCacheKey = () => `${klucz}|szyba`;
 }
-const MOKRE = /^(grunt|ziemia|papa|orto_dach_tyl|beton|slup_beton|schodek|gruz_beton|orto_szczyt|orto_wejscie|orto_front|orto_tyl|cegla|cegla_komin|pustak|blacha|sciolka)$/;
+const MOKRE = /^(grunt|ziemia|papa|orto_dach_tyl|beton|slup_beton|schodek|gruz_beton|orto_szczyt|orto_wejscie|orto_front|orto_tyl|cegla|cegla_komin|pustak|blacha|sciolka|kora|stodola|kamien_brama|brama|laka)$/;
 const firanki = new Firanki(skrzydla);
 const materials = new Map(); // materiał -> { lit, white }
 root.traverse((o) => {
@@ -157,7 +157,7 @@ root.traverse((o) => {
   }
   if (isBanka(lit)) Object.assign(lit, { alphaTest: 0, transparent: true, depthWrite: false, premultipliedAlpha: true });
   // Pędy, gałązki i źdźbła mają po kilka pikseli: mapy normalnych nie widać, a kosztuje ~1 ms GPU.
-  if (/^(pnacza|galezie|liscie|zdzbla|kielki)$/.test(lit.name)) Object.assign(lit, { normalMap: null, roughnessMap: null, metalnessMap: null, roughness: 0.9, metalness: 0 });
+  if (/^(pnacza|galezie|liscie|zdzbla|zboze|kielki)$/.test(lit.name)) Object.assign(lit, { normalMap: null, roughnessMap: null, metalnessMap: null, roughness: 0.9, metalness: 0 });
   if (isMesh(lit)) Object.assign(lit, { alphaTest: 0, transparent: true, depthWrite: false, side: THREE.DoubleSide });
   const viaProbes = !vertexIrr && !wneka &&
     (meta.probeMaterials ? meta.probeMaterials.includes(lit.name) : lit.side === THREE.DoubleSide);
@@ -170,7 +170,7 @@ root.traverse((o) => {
     const mokro = MOKRE.test(lit.name);
     const baked = vertexIrr ? { vertexIrr: true, box: envBox, ruch, mokro } : viaProbes ? { probes, box: envBox } : { lightMapDir, box: envBox, ruch, mokro };
     useBakedIndirect(lit, baked);
-    if (params.get('detal') !== '0') detal(lit);
+    if (params.get('detal') !== '0') { detal(lit); odmiana(lit); }
     if (isGlass(lit) || isBanka(lit)) odblaskBezKrycia(lit);
     useBakedIndirect(white, baked);
     if (Firanki.dotyczy(lit)) { firanki.naloz(lit); firanki.naloz(white); }
@@ -228,6 +228,7 @@ const otwory = ['okno_W1', 'okno_W2', 'okno_W3'].map((para) => {
 });
 const ogien = skrzydla.poz('palenisko') ? new Ogien(scene, skrzydla.poz('palenisko')) : null; // brak w starszych bake'ach
 const kurz = new Kurz(scene, [...otwory, new THREE.Box3(new THREE.Vector3(4.93, -0.2, 0), new THREE.Vector3(5.72, 1.5, 0))]);
+const pylki = new Pylki(scene, new THREE.Box3(new THREE.Vector3(-0.1, -1, -7.6), new THREE.Vector3(7.3, 4, 0.05)));
 
 const burza = new Burza(scene, niebo, pipeline, (km, a) => dzwiek.grzmot(km, kierunekPan(camera.position.clone().add(new THREE.Vector3(Math.cos(a), 0, Math.sin(a))))));
 const lustro = new Lustro(root, params.get('lustro') !== '0');
@@ -238,6 +239,7 @@ swiatlo.poZmianie = () => {
   const noc = swiatlo.pora === 'noc', pal = swiatlo.lampy.size > 0;
   niebo.ustaw(swiatlo);
   kurz.ustaw(pipeline.film > 0 ? swiatlo.niebo.slonce : null);
+  pylki.ustaw(params.get('pylki') !== '0' && !noc && !pada(swiatlo.pogoda) && swiatlo.pogoda !== 'mgła', (swiatlo.niebo.slonce ? swiatlo.niebo.horyzont.clone().multiplyScalar(1.6) : swiatlo.niebo.horyzont), swiatlo.niebo.slonce ? 0.7 : 1);
   scene.background = null;
   // Punkt odniesienia częściowej adaptacji: średnia jasność kadru na dworze (~połowa luminancji horyzontu) w pochmurny dzień
   pipeline.reference = 0.35;
@@ -411,6 +413,7 @@ renderer.setAnimationLoop(() => {
   niebo.update(dt);
   firanki.update(dt, swiatlo.pogoda);
   kurz.update(dt, renderer.domElement.height);
+  pylki.update(dt, renderer.domElement.height);
   dzwiek.update(camera.position, walker);
   if (ogien) {
     ogien.update(dt, swiatlo.pora === 'noc' && !swiatlo.lampy.has('kuchnia'));

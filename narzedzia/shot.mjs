@@ -3,6 +3,7 @@
 //
 //   node narzedzia/shot.mjs wyj.png "bake=../build/bake/dom&cam=x,y,z,tx,ty,tz"     jeden zrzut (1600x900)
 //   node narzedzia/shot.mjs --gpu "bake=../build/bake/dom&cam=..."                   czas GPU klatki w 1600x900
+//   node narzedzia/shot.mjs --gpu-kamery kamery.json "bake=..."                      czas GPU z każdej kamery przy jednym wczytaniu
 //   node narzedzia/shot.mjs --kamery kamery.json katalog_wyj ["bake=..."]            zrzut na każdą kamerę
 //
 // Plik kamer: lista [{ "nazwa", "pos": [x,y,z], "target": [x,y,z], "fov_pionowy_deg", "w", "h" }]
@@ -91,6 +92,21 @@ async function gpu(query) {
   if (median === null) console.log('UWAGA: timer query nie zwrócił czasu (null/0) - w tym trybie czasu GPU nie da się zmierzyć');
 }
 
+// Mediana czasu GPU dla kolejnych kamer (osie blendera), 1600x900; ok. 3 s na kamerę
+async function gpuKamery(file, query) {
+  const { browser, page } = await openViewer(`hud=0&${query}`, { width: 1600, height: 900 });
+  await sleep(3000);
+  for (const c of JSON.parse(fs.readFileSync(file, 'utf8')).kamery) {
+    await page.evaluate((p, t) => { window.__view.setCamera(p, t, 65); window.__view.resetExposure(); }, ...[c.pos, c.target].map((v) => [v[0], v[2], -v[1]]));
+    await sleep(1200);
+    const w = [];
+    for (let i = 0; i < 12; i++) { await sleep(150); w.push(await page.evaluate(() => window.__view.gpuTimer.ms)); }
+    const v = w.filter((x) => x > 0).sort((a, b) => a - b);
+    console.log(`${c.nazwa.padEnd(14)} ${v[v.length >> 1]?.toFixed(1)} ms  (max ${v.at(-1)?.toFixed(1)})  ${await page.evaluate(() => window.__view.renderer.info.render.triangles / 1e6)} mln trójkątów`);
+  }
+  await browser.close();
+}
+
 async function cameras(file, outDir, query) {
   let spec = JSON.parse(fs.readFileSync(file, 'utf8'));
   if (!Array.isArray(spec) && !spec.kamery) { // build/kamery.json z SfM (układ domu, oś Z w górę)
@@ -126,6 +142,7 @@ async function cameras(file, outDir, query) {
 if (import.meta.url === `file://${process.argv[1]}`) {
   const args = process.argv.slice(2);
   if (args[0] === '--gpu') await gpu(args[1] ?? '');
+  else if (args[0] === '--gpu-kamery') await gpuKamery(args[1], args[2] ?? '');
   else if (args[0] === '--kamery') await cameras(args[1], args[2] ?? 'build/zrzuty/kamery', args[3] ?? '');
   else await single(args[0] ?? 'shot.png', args[1] ?? '');
 }
