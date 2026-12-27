@@ -81,8 +81,8 @@ export function useBakedIndirect(material, { probes = null, lightMapDir = null, 
     shader.uniforms.droGamma = droGamma;
     shader.fragmentShader = shader.fragmentShader.replace('void main() {', 'uniform float droGamma;\nvoid main() {');
     if (vertexIrr) {
-      shader.vertexShader = shader.vertexShader.replace('void main() {', 'attribute vec3 _irr;\nvarying vec3 vIrr;\nvoid main() {\nvIrr = _irr;');
-      shader.fragmentShader = shader.fragmentShader.replace('void main() {', 'varying vec3 vIrr;\nvoid main() {');
+      shader.vertexShader = shader.vertexShader.replace('void main() {', 'attribute vec3 _irr;\ncentroid varying vec3 vIrr;\nvoid main() {\nvIrr = _irr;');
+      shader.fragmentShader = shader.fragmentShader.replace('void main() {', 'centroid varying vec3 vIrr;\nvoid main() {');
     }
     if (box) {
       Object.assign(shader.uniforms, { envBoxMin: { value: box.min }, envBoxMax: { value: box.max },

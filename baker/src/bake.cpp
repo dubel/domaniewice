@@ -3,6 +3,9 @@
 //
 // Each texel stores irradiance E (W/m^2-like): three.js adds lightMap texels to the diffuse
 // irradiance, so outgoing radiance = albedo / pi * E, the same convention the tracer uses.
+#include <cmath>
+#include <array>
+#include <map>
 #include <OpenImageDenoise/oidn.hpp>
 #include <algorithm>
 #include <atomic>
@@ -263,6 +266,39 @@ BakeResult bakeLightmap(const Scene& scene, const Lighting& light, const BakeOpt
   return {std::move(rgb), std::move(state), std::move(dir)};
 }
 
+// Path noise on neighbouring vertices reads as stains on cloth and enamel. Diffuse along triangle edges,
+// welding vertices split by UV seams; the normal weight keeps folds and corners.
+static void smoothVertices(Primitive& p, int iterations) {
+  std::map<std::array<int, 3>, uint32_t> weld;
+  std::vector<uint32_t> id(p.pos.size());
+  std::vector<V3> nrm, irr;
+  std::vector<float> count;
+  for (size_t i = 0; i < p.pos.size(); ++i) {
+    const V3 q = p.pos[i] * 5000.0f;
+    const auto [it, fresh] = weld.try_emplace({int(std::lround(q.x)), int(std::lround(q.y)), int(std::lround(q.z))}, uint32_t(nrm.size()));
+    if (fresh) { nrm.emplace_back(); irr.emplace_back(); count.push_back(0); }
+    id[i] = it->second;
+    nrm[id[i]] += p.nrm[i];
+    irr[id[i]] += p.irr[i];
+    count[id[i]] += 1;
+  }
+  for (size_t i = 0; i < nrm.size(); ++i) { nrm[i] = normalize(nrm[i]); irr[i] = irr[i] / count[i]; }
+  for (int k = 0; k < iterations; ++k) {
+    std::vector<V3> sum = irr;
+    std::vector<float> weight(irr.size(), 1.0f);
+    for (size_t t = 0; t + 2 < p.idx.size(); t += 3)
+      for (int e = 0; e < 3; ++e) {
+        const uint32_t a = id[p.idx[t + e]], b = id[p.idx[t + (e + 1) % 3]];
+        const float w = 0.5f * std::pow(std::max(dot(nrm[a], nrm[b]), 0.0f), 4.0f);
+        sum[a] += irr[b] * w; sum[b] += irr[a] * w; weight[a] += w; weight[b] += w;
+      }
+    for (size_t i = 0; i < irr.size(); ++i) irr[i] = sum[i] / weight[i];
+  }
+  // Hard edges welded only by position keep their own value there.
+  for (size_t i = 0; i < p.pos.size(); ++i)
+    if (dot(nrm[id[i]], normalize(p.nrm[i])) > 0.8f) p.irr[i] = irr[id[i]];
+}
+
 void bakeVertices(Scene& scene, const Lighting& light, const BakeOptions& opt) {
   auto t0 = std::chrono::steady_clock::now();
   size_t total = 0;
@@ -301,5 +337,7 @@ void bakeVertices(Scene& scene, const Lighting& light, const BakeOptions& opt) {
     for (int i = 0; i < threads; ++i) pool.emplace_back(worker);
     for (auto& th : pool) th.join();
   }
+  for (auto& p : scene.prims)
+    if (p.vertexLit) smoothVertices(p, 8);
   std::printf("  %zu vertices lit in %.1f s\n", total, seconds(t0));
 }

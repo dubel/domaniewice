@@ -231,21 +231,20 @@ def przybudowka(Z):
 
 
 def drabina(Z):
-    """Drabina oparta o szczyt; położenie z ortofoto szczytu (podstawa odsunięta od ściany)."""
-    f = lambda c, r, d: np.array([Sx(c), -d, Sz(r)]); A0, A1 = f(890, 900, .10), f(1085, 1500, .85); B0, B1 = f(1010, 900, .10), f(1290, 1500, .85)
-    sk = lambda p, q: p + (q - p) * 1.0
+    """Drabina oparta o szczyt; położenie ze szczebli zmierzonych na kadrach szczyt, drzwi i naroznik (zgodność do 17 mm)."""
+    A0, A1 = np.array([2.18, -.06, 1.92]), np.array([2.09, -.93, -.30]); B0, B1 = np.array([2.60, -.06, 1.92]), np.array([2.66, -.93, -.30])
     for p, q in ((A0, A1), (B0, B1)):
         n = q - p; n = n / np.linalg.norm(n); s = np.cross(n, (1, 0, 0)); s /= np.linalg.norm(s); w = np.array([1.0, 0, 0]) * .024; d = s * .042
         for a, b in ((-w - d, w - d), (w - d, w + d), (w + d, -w + d), (-w + d, -w - d)): P = np.array([p + a, p + b, q + b, q + a]); Z.faces('drabina', [P], uvs=[np.array([(0, 0), (0, .05), (1.5, .05), (1.5, 0)])])
         Z.faces('drabina', [np.array([p - w - d, p + w - d, p + w + d, p - w + d])[::-1]])
-    for t in np.linspace(.045, .93, 6): a, b = A0 + (A1 - A0) * t, B0 + (B1 - B0) * t; Z.box('drabina', (a[0] - .05, a[1] - .075, a[2] - .03), (b[0] + .05, a[1] - .045, a[2] + .03), uv='drewno', faza=.004)
+    for t in (.08, .205, .33, .455, .58, .705, .83): a, b = A0 + (A1 - A0) * t, B0 + (B1 - B0) * t; Z.box('drabina', (a[0] - .05, a[1] - .075, a[2] - .03), (b[0] + .05, a[1] - .045, a[2] + .03), uv='drewno', faza=.004)
 
 
 def firanki(Z):
     """Koronki (W1, W2) i zasłonka (W3) za szybami, w miejscu z ortofoto; dół firanki opada w pokoju poniżej parapetu."""
     for n, c0, c1 in (('W1', 470, 698), ('W2', 1105, 1338)):
         y = np.linspace(Fy(c0), Fy(c1), 90); v = np.linspace(0, 1, 40); z = Fz(100) + (Fz(660) - Fz(100)) * v; yy, zz = np.meshgrid(y, z); s = (yy - y[0]) / (y[-1] - y[0]); po = np.clip((Fz(500) - zz) / .3, 0, 1)
-        x = .10 + .012 * np.sin(s * 42 + 2 * np.sin(zz * 2)) * (.6 + v[:, None]) + np.clip((Fz(455) - zz) / .10, 0, 1) * .175 + po * .015; Z.siatka('firanka_' + n, np.stack([x, yy, zz], -1), uvs=np.stack([s, np.broadcast_to(1 - v[:, None], s.shape)], -1))
+        x = .10 + .012 * np.sin(s * 42 + 2 * np.sin(zz * 2)) * (.6 + v[:, None]) + np.clip((Fz(455) - zz) / .10, 0, 1) * .175 + po * .015; k = int(np.argmax(z < Fz(470))); P = np.stack([x, yy, zz], -1); Z.siatka('firanka_' + n, P[:k + 1], uvs=np.stack([s, np.broadcast_to(1 - v[:, None], s.shape)], -1)[:k + 1]); Z.siatka('firanka', P[k:], uvs=np.stack([yy, zz], -1)[k:] / .6)
     w = pr(OKNA['W3']['g']); y = np.linspace(w['y0'] - .02, w['y1'] + .02, 70); z = np.linspace(w['z1'] + .03, Fz(300), 10); yy, zz = np.meshgrid(y, z); Z.siatka('zaslona', np.stack([.095 + .012 * np.sin(yy * 75), yy, zz], -1))
     p = pr(OKNA['W3']['p']); y = np.linspace(p['y0'] - .03, p['y0'] + .17, 26); z = np.linspace(Fz(250), p['z0'] - .02, 12); yy, zz = np.meshgrid(y, z); Z.siatka('zaslona', np.stack([.10 + .014 * np.sin(yy * 110), yy - .05 * ((zz - z[0]) / (z[-1] - z[0])) * (yy > p['y0'] + .07), zz], -1))
 

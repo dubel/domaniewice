@@ -85,8 +85,8 @@ def jodelka():
 def plamy():
     """Odpryski i przebarwienia tapety na prawo od obrazu: niebieskawe i brązowe plamki, alfa = zasięg."""
     H, W = 1024, 1024; f = fbm(H, W, 6, 9, 41); q = fbm(H, W, 6, 48, 43); yy, xx = np.mgrid[0:H, 0:W].astype(np.float32) / H; pas = np.exp(-((xx - .78 + .62 * yy) / .17) ** 2) * np.exp(-((yy - .42) / .36) ** 4)
-    a = np.clip((q + .55 * (f - .5) - .74 + .20 * pas) * 9, 0, 1) * pas ** .5; im = mix(L(122, 136, 134), L(118, 96, 70), np.clip((fbm(H, W, 4, 12, 47) - .5) * 9 + .5, 0, 1)); im = mix(im, L(176, 176, 160), np.clip((q - .66) * 14, 0, 1) * .5)
-    c = (np.clip(im, 0, 1) ** (1 / 2.2) * 255).astype(np.uint8)[..., ::-1]; cv2.imwrite(os.path.join(os.path.dirname(os.path.dirname(os.path.abspath(__file__))), 'build', 'tekstury', 'plamy_kolor.png'), np.dstack([c, (np.clip(a, 0, 1) * 255).astype(np.uint8)]))
+    a = np.clip((q + .55 * (f - .5) - .74 + .20 * pas) * 9, 0, 1) * pas ** .5; im = mix(L(98, 116, 112), L(104, 86, 62), np.clip((fbm(H, W, 4, 12, 47) - .5) * 9 + .5, 0, 1)); im = mix(im, L(150, 150, 130), np.clip((q - .66) * 14, 0, 1) * .5)
+    c = (np.clip(im, 0, 1) ** (1 / 2.2) * 255).astype(np.uint8)[..., ::-1]; cv2.imwrite(os.path.join(os.path.dirname(os.path.dirname(os.path.abspath(__file__))), 'build', 'tekstury', 'plamy_kolor.png'), np.dstack([c, (np.clip(a, 0, 1) * 190).astype(np.uint8)]))
 
 
 def cerata():

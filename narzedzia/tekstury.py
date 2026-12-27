@@ -102,7 +102,8 @@ def zdjeciowe():
         'podloga_pokoj': ('wood_floor_worn', L(98, 48, 38), 0.3, 1.0, 0.8, 0.05, 1024),
         'podloga': ('raw_wooden_floor_01', L(54, 47, 42), 0.6, 1.0, 1.0, 0.05, 1024),
         'sufit': ('white_plaster_rough_01', L(214, 212, 204), 1.0, 0.5, 1.0, 0.1, 1024),
-        'kora': ('tree_bark_03', L(74, 68, 58), 0.6, 1.2, 1.0, 0.0, 1024),
+        'gruz_beton': ('concrete_floor_worn_001', L(104, 94, 82), 0.8, 1.4, 1.0, 0.0, 1024), 'slupek': ('concrete_floor_worn_001', L(76, 72, 64), 0.8, 1.4, 1.0, 0.0, 1024),
+        'kora': ('tree_bark_03', L(64, 62, 52), 0.6, 1.2, 1.0, 0.0, 1024),
     }
     for name, (tid, tgt, ds, ct, rm, ra, sz) in spec.items():
         if NAMES and name not in NAMES: continue
@@ -178,7 +179,7 @@ def tapeta_kuchnia():
     """Niebieskoturkusowa tapeta w białe kwiatki; pole 1,38 × 1,52 m (12 × 8 raportów) z jednym zużyciem."""
     if NAMES and 'tapeta_kuchnia' not in NAMES: return
     k = cv2.resize(_wzor_kuchnia(4), (171, 256), interpolation=cv2.INTER_AREA); m = np.tile(k, (8, 12))[:2048, :2048]
-    base = np.array(s2l(np.array([80, 126, 144]) / 255), np.float32); white = np.array(s2l(np.array([196, 214, 210]) / 255), np.float32)
+    base = np.array(s2l(np.array([82, 116, 130]) / 255), np.float32); white = np.array(s2l(np.array([196, 214, 210]) / 255), np.float32)
     H, W_ = m.shape; fade = .42 + .3 * fbm(H, W_, 4, 6, 3); a = (m * fade)[..., None]
     img = _zuzycie(base * (1 - a) + white * a, 5); paper = fbm(H, W_, 3, 256, 9)
     save('tapeta_kuchnia', img, normal_from_height(cv2.GaussianBlur(paper * .5 + m * .25, (0, 0), .8), 2.0), .72 + .14 * paper); print('tapeta_kuchnia', m.shape)
@@ -209,7 +210,7 @@ def firanka():
     rhomb = (np.abs(np.abs(u) + np.abs(v) - 0.33) < 0.03).astype(np.float32)
     flower = ((u * u + v * v) < 0.012).astype(np.float32) * 0.9
     petals = (np.abs(np.sqrt(u * u + v * v) - 0.17) < 0.04).astype(np.float32) * (np.cos(np.arctan2(v, u) * 6) > 0.2)
-    dense = np.clip(mesh + rhomb + flower + petals * 0.9, 0, 1)
+    dense = np.clip(.45 + .6 * mesh + rhomb + flower + petals * 0.9, 0, 1)
     dense = cv2.GaussianBlur(dense, (0, 0), 0.7)
     col = np.ones((S, S, 3), np.float32) * np.array(s2l(np.array([228, 226, 214]) / 255), np.float32)
     save('firanka', col, None, None, alpha=dense * 0.95); print('firanka')
@@ -256,8 +257,8 @@ def pojedyncze():
     """Jednorodne powierzchnie wycięte z pojedynczych desek/cegieł (bez fug), kafelkowane lustrzanie."""
     L = lambda *s: s2l(np.array(s) / 255)
     zad = {  # nazwa: (źródło, wycinek r0,r1,c0,c1 @2048, kolor, desat, kontrast)
-        'turkus': ('blue_painted_planks', (250, 560, 0, 2048), L(58, 104, 98), .25, 1.25), 'drabina': ('weathered_brown_planks', (250, 380, 0, 2048), L(108, 92, 80), .6, .7),
-        'wapno': ('weathered_brown_planks', (250, 560, 0, 2048), L(176, 172, 160), .9, .9), 'cegla_pojed': ('brick_4', None, L(92, 52, 45), .3, 1.2), 'pnacza': ('weathered_brown_planks', (720, 850, 0, 2048), L(112, 101, 99), .8, 1.3), 'drewno_jasne': ('weathered_planks', None, L(150, 118, 84), .4, .7)}
+        'turkus': ('blue_painted_planks', (250, 560, 0, 2048), L(58, 104, 98), .25, 1.25), 'drabina': ('weathered_brown_planks', (250, 380, 0, 2048), L(112, 101, 90), .8, .7),
+        'wapno': ('weathered_brown_planks', (250, 560, 0, 2048), L(176, 172, 160), .9, .9), 'cegla_pojed': ('brick_4', None, L(92, 52, 45), .3, 1.2), 'pnacza': ('weathered_brown_planks', (720, 850, 0, 2048), L(98, 91, 95), .85, 1.3), 'drewno_jasne': ('weathered_planks', None, L(150, 118, 84), .4, .7)}
     for n, (src, w, kol, ds, ct) in zad.items():
         if NAMES and n not in NAMES: continue
         c = s2l(load(src, 'kolor', 2048)[..., ::-1].astype(np.float32) / 255); r = load(src, 'szorstkosc', 2048).astype(np.float32) / 255; r = r[..., 0] if r.ndim == 3 else r
