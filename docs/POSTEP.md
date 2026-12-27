@@ -11,15 +11,19 @@ Plik do wznowienia pracy po utracie kontekstu. Potok: docs/POTOK.md, założenia
 - [x] Uwagi zleceniodawcy: równe tekstury, bez pierzyn i torby, kroki, dźwięki otoczenia, kołysanie, żarówki, drzwi i okna, pora dnia i pogoda.
 - [x] Druga tura uwag: sień od nowa, wersalka w L, bez obręczy koła, cerata, kucanie, pad, skrzypienie zawiasów, efekty obrazu.
 - [x] Trzecia tura uwag: TAA, falujące firanki, złota godzina, model żarówki, lodówki (bez magnesów, otwierana, z dźwiękiem) i czerwonego czajnika.
+- [x] Czwarta tura uwag: kuchnia według kadrów (trzon z zamurowanym otworem, piec, szafki wiszące, kredens z linoleum), okrągły stół, ogień z żarem między fajerkami, nagrany dźwięk paleniska i włącznika.
 - [ ] Dalej: punkt 7 w docs/RAPORT.md (zdjęcia z bliska, nieregularności w izbach).
 
 ## Zasady
 - Ciężkie polecenia tylko przez `narzedzia/lim.sh` (24 GB, 900 s; `CZAS=` dla długich). Nigdy dwa naraz.
 - Iteracja: `RES=2048 SPP=48 VSPP=48 narzedzia/iteruj.sh` (~75 s: scena, bake próbny, kadry w przeglądarce, pary) → `build/porownania/web/para_*.jpg`; własne kadry w `build/porownania/wlasne/`.
 - Kształt bez światła: `narzedzia/szybko.sh workbench "<kamery>"` (~10 s).
-- Pełna jakość: `npm run bake` (w tle, ok. 37 min; same sondy: `SONDY=1 narzedzia/warianty.sh`, 5 s na wariant), potem `npm run paczka`. Spacer domyślnie czyta `build/bake/paczka`.
+- Pełna jakość: `npm run bake` (w tle, ok. 53 min; same sondy: `SONDY=1 narzedzia/warianty.sh`, 5 s na wariant), potem `npm run paczka`. Spacer domyślnie czyta `build/bake/paczka`.
 
 ## Wnioski
+- Kolory ognia trzeba podawać w skali światła w izbie (`jasnosc` w `ogien.js`): ekspozycja wnętrza sięga 64, więc wartości rzędu 1 wychodzą białe, a czerwień żaru znika.
+- Materiał dwustronny spoza `WIERZCH` dostaje światło z sond, nie z lightmapy. Na poziomym blacie wychodzi za jasno (linoleum); dawać opcję `''`, jeśli wystarczy jedna strona.
+- Materiał z lightmapą jest w spacerze przeszkodą, materiał z `WIERZCH` nie.
 - TAA pozwala zejść z MSAA 4× na 2×: migotanie pędów spada ok. 5 razy, a klatka jest tańsza niż bez TAA. Krople i kurz muszą się oznaczać w alfie, inaczej przycinanie historii je gasi.
 - Mgła zakrywa kopułę nieba w całości, więc o złotej godzinie musi być bardzo rzadka (0,0012), inaczej niebo jest jednolicie rude.
 - Komora za ruchomym skrzydłem (lodówka) jest w bake'u czarna; po otwarciu światło trzeba brać z sondy przed nią.

@@ -16,7 +16,7 @@ Otwiera http://127.0.0.1:5191/web/ (serwer tylko lokalny). Pierwszy raz po sklon
 | Chodzenie, rozglądanie | WASD, mysz | lewa, prawa gałka |
 | Bieg | Shift | LT albo wciśnięta lewa gałka |
 | Kucanie (przełącznik) | C | B |
-| Drzwi, okna, lodówka, włączniki | E | A |
+| Drzwi, okna, lodówka, włączniki, ogień w piecu | E | A |
 | Żarówka w izbie | L | X |
 | Pora dnia, pogoda | T, P | Y, RB |
 | Dźwięk | M | LB |
@@ -35,7 +35,7 @@ Pliki `build/porownania/web/para_<nazwa>.jpg`, po lewej nagranie, po prawej rend
 | `drzwi` | układ zgodny; pnącza na nagraniu są gęstsze i ciemniejsze |
 | `drzewa` | pnie i słupki zgodne; kora i ściółka uproszczone |
 | `pokoj_obraz` | tapeta, obraz i belka zgodne; deski sufitu za wyraźne |
-| `kuchnia_piec` | te same rzeczy, przesunięte o ok. 34 px, piec za jasny |
+| `kuchnia_piec` | te same rzeczy i kolory; kamera tego kadru jest źle dopasowana (przesunięcie kilkudziesięciu pikseli), więc trzon kominowy zasłania część kafli, które na nagraniu widać |
 | `sien` | przebudowana: łuszcząca się farba, belka, półka, ubrania i drzwi do komórki zgodne; ubrania gładsze niż na nagraniu, półka dłuższa |
 
 Pory dnia i pogoda: `build/porownania/stany.jpg`. Z kadrami porównano tylko pochmurny dzień.
@@ -57,15 +57,17 @@ Radeon 860M, 1600×900, profil zasilania „balanced”, mediana:
 
 | Widok | ms |
 | --- | --- |
-| Podjazd (start), pochmurno, obraz surowy | 9,1 |
-| Podjazd (start), pochmurno, obraz filmowy (domyślny) | 9,1 |
-| Podjazd, deszcz | 9,8 |
-| Podjazd, złota godzina | 9,7 |
+| Podjazd (start), pochmurno, obraz surowy | 9,0 |
+| Podjazd (start), pochmurno, obraz filmowy (domyślny) | 9,0 |
+| Podjazd, deszcz | 9,7 |
+| Podjazd, złota godzina | 9,5 |
 | Tył domu, złota godzina | 8,4 |
-| Kuchnia | 8,7 |
-| Kuchnia, słoneczny wieczór z kurzem w smugach | 8,7 |
-| Pokój | 7,7 |
-| Sień | 9,1 |
+| Kuchnia | 8,5 |
+| Kuchnia z ogniem w piecu, dzień / noc | 8,3 / 8,3 |
+| Otwarte palenisko z bliska | 7,6 |
+| Kuchnia, słoneczny wieczór z kurzem w smugach | 7,8 |
+| Pokój | 8,8 |
+| Sień | 8,6 |
 
 Poprzednia wersja miała 11,5–12,6 ms. Różnicę daje TAA z MSAA 2× zamiast samego MSAA 4×.
 
@@ -73,11 +75,15 @@ To mieści się w 60 kl./s (16,7 ms) z zapasem. W 2880×1920 będzie za wolno: k
 
 ## 5. Stan
 
-**Gotowe i sprawdzone testami:** kucanie (także pod niskim stropem), pad na podstawionym urządzeniu, skrzypienie okien i drzwi, ruch okna na wietrze, cała trasa podjazd → sień → kuchnia → pokój, kolizje, trzy pary drzwi i trzy okna, lodówka (ruch, przejście obok, dźwięk), firanki przy otwartym i zamkniętym oknie, złota godzina, włączniki, kroki na betonie, trawie, klepisku i deskach, start i wyciszanie dźwięku, kołysanie kamery (13 mm w pionie, 8 mm w bok).
+**Gotowe i sprawdzone testami:** kucanie (także pod niskim stropem), pad na podstawionym urządzeniu, skrzypienie okien i drzwi, ruch okna na wietrze, cała trasa podjazd → sień → kuchnia → pokój, kolizje, trzy pary drzwi i trzy okna, lodówka (ruch, przejście obok, dźwięk), firanki przy otwartym i zamkniętym oknie, złota godzina, włączniki, rozpalanie i gaszenie ognia (drzwiczki i menu), dźwięk paleniska i włącznika, kroki na betonie, trawie, klepisku i deskach, start i wyciszanie dźwięku, kołysanie kamery (13 mm w pionie, 8 mm w bok).
 
-Położenie słońca jest policzone dla Domaniewic i 4.05.2013. Front patrzy na południe, więc o złotej godzinie jest w cieniu, a świecą szczyt od strony pola i tył domu. Kolorowe plamy na ścianach i sufitach usunięte w bakerze (`docs/POTOK.md`). Jasność zgodna z kadrami: mediana na zewnątrz 93 wobec 90, we wnętrzach 56 wobec 61. TAA zmniejsza migotanie gałęzi z 2,8 do 0,9, a pnączy z 7,4 do 1,4.
+Położenie słońca jest policzone dla Domaniewic i 4.05.2013. Front patrzy na południe, więc o złotej godzinie jest w cieniu, a świecą szczyt od strony pola i tył domu. Kolorowe plamy na ścianach i sufitach usunięte w bakerze (`docs/POTOK.md`). Jasność zgodna z kadrami: mediana na zewnątrz 92 wobec 90, we wnętrzach 54 wobec 61. TAA zmniejsza migotanie gałęzi z 2,8 do 0,9, a pnączy z 7,5 do 1,4.
+
+**Ogień w piecu:** rozpala go E na małych drzwiczkach paleniska albo przycisk w menu. Drzwiczki się otwierają, w środku widać żar i płomienie, a w szczelinach między kręgami obu fajerek prześwituje czerwień. Blask pada na podłogę i całą kuchnię, najlepiej widać go nocą bez żarówki. Na nagraniach w piecu się nie pali, więc ogień jest dorobiony.
 
 **Prowizoryczne:**
+- Blask ognia nie rzuca cieni i kończy się na ścianach kuchni, także przy otwartych drzwiach.
+- Nagrania pieca węglowego na jasnej licencji nie znalazłem: dźwięk to ciąg kotła na drewno zmieszany z trzaskami kominka.
 - Zamknięcie drzwi nie przyciemnia izby: ściany mają światło wypalone przy drzwiach otwartych i oknach zamkniętych.
 - Deszcz to smugi i ciemniejszy grunt, bez kałuż i kropel na szybach.
 - Budynki w tle i linia lasu są uproszczone.
@@ -94,7 +100,7 @@ Najważniejsze założenia: skala z rozstawu drzew w LiDAR (pamięć mówi 8 m, 
 2. Czy drzwi z kuchni do pokoju były bliżej okien, czy bliżej środka domu?
 3. Czy w północnym szczycie było okienko na strych?
 4. Jak otwierały się okna i turkusowe drzwi?
-5. Gdzie w kuchni był włącznik i czy żarówki wisiały bez kloszy?
+5. Czy żarówki wisiały bez kloszy?
 
 ## 7. Co najbardziej podniesie realizm
 
