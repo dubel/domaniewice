@@ -84,7 +84,7 @@ const ogienOk = pstryk === 2 && ogien.pali.dB > ogien.zimny.dB + 3 && ogien.pali
 // Grzmot: bliski razem z ulewą głośniejszy od niej i bez przesterowania, daleki cichszy i później
 const burza = await page.evaluate(async () => {
   const v = window.__view, { dzwiek: d } = v, b = new Float32Array(32768), wy = {}, czekaj = (ms) => new Promise((r) => setTimeout(r, ms)), za = new AnalyserNode(d.ctx, { fftSize: 32768 }), c = new Float32Array(32768);
-  d.limiter.connect(za); // szczyt za limiterem: to, co idzie do głośników
+  d.sufit.connect(za); // szczyt za limiterem i sufitem: to, co idzie do głośników
   v.setCamera([-1.9, 1.55, 4.5], [3, 1.35, 0]);
   await v.zmienSwiatlo({ pogoda: 'burza' });
   v.burza.doNastepnej = 1e9;

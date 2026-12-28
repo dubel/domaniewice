@@ -37,7 +37,10 @@ export class Dzwiek {
     const ctx = this.ctx = new AudioContext();
     this.wyjscie = new GainNode(ctx, { gain: 0 });
     this.limiter = new DynamicsCompressorNode(ctx, { threshold: -9, ratio: 6 });
-    this.wyjscie.connect(this.limiter).connect(ctx.destination);
+    // Kompresor 6:1 przepuszcza szczyty bliskiego grzmotu ponad 1, więc za nim stoi miękki sufit: do 0,8 bez zmian, dalej łagodnie do 0,98
+    const krzywa = Float32Array.from({ length: 4097 }, (_, i) => { const x = i / 1024 - 2, a = Math.abs(x); return a <= 0.8 ? x : Math.sign(x) * (0.8 + 0.18 * Math.tanh((a - 0.8) / 0.18)); });
+    this.sufit = new WaveShaperNode(ctx, { curve: krzywa }); // krzywa obejmuje ±2, stąd połowa głośności na wejściu
+    this.wyjscie.connect(this.limiter).connect(new GainNode(ctx, { gain: 0.5 })).connect(this.sufit).connect(ctx.destination);
     this.dwor = new BiquadFilterNode(ctx, { type: 'lowpass', frequency: 16000 });
     this.dworGlosnosc = new GainNode(ctx, { gain: 1 });
     this.dwor.connect(this.dworGlosnosc).connect(this.wyjscie);
