@@ -120,7 +120,7 @@ Parametry URL są opisane na początku `web/main.js`. Klawisze: WASD lub strzał
 ## Trailer
 
 ```bash
-CZAS=1800 narzedzia/lim.sh node narzedzia/trailer.mjs build/trailer   # ujęcia, ok. 15 min; po przecinku nazwy, żeby policzyć tylko wybrane
+CZAS=4500 narzedzia/lim.sh node narzedzia/trailer.mjs build/trailer   # ujęcia, ok. 31 min; po przecinku nazwy, żeby policzyć tylko wybrane
 .venv/bin/python narzedzia/trailer.py                                 # dźwięk, napisy i montaż → build/trailer/domaniewice-trailer.mp4
 PODGLAD=6 node narzedzia/trailer.mjs <katalog>                        # po 6 mniejszych klatek z ujęcia
 ```
