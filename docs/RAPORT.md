@@ -94,7 +94,7 @@ Radeon 860M, finalna paczka, mediana czasu całej klatki w ms, krótkie serie na
 
 W 2880×1920 scena rysuje się teraz w 62% rozdzielczości (ok. 2,1 mln pikseli), a TAA składa z kolejnych klatek obraz w pełnej. W 1600×900 i 1920×1080 skala to nadal 100%. Klawisz `Q` albo `scale=1` przełącza ręcznie; na mocniejszej karcie warto ustawić 100%.
 
-Z `mode=full` powrót od stodoły ma 7,1 ms, a w 2880×1920 12,7 ms, bo widać stamtąd stację. Trzy widoki przy samej stacji mają 5,2–6,5 ms w 1600×900.
+Z `mode=full` powrót od stodoły ma 7,1 ms, a w 2880×1920 12,7 ms, bo widać stamtąd stację. Trzy widoki przy samej stacji mają 5,0–6,4 ms w 1600×900 i 9,7–11,6 ms w 2880×1920. Po przesunięciu stacji i nowym bake'u czasy domu z tabeli się nie pogorszyły (4,3–8,3 ms i 8,8–14,7 ms).
 
 **Długie obciążenie:** pomiar puszcza GPU bez limitu klatek. Przed przebudową po kilkunastu sekundach pracy na 100% w profilu „performance” te same widoki rosły o ok. 60%, a po przerwie wracały. To najpewniej limit mocy laptopa. Nie powtarzałem tego po zmianach. Przy takim zwolnieniu 2880×1920 przekroczyłoby 16,7 ms w większości widoków, więc na długi spacer bezpieczniej wybrać `Q` 50%.
 

@@ -17,7 +17,7 @@ Przeliczenie Blender → three: `(x, y, z) → (x, z, −y)`. Metry. Parametr `c
 npm install            # raz
 npm start              # serwer na 127.0.0.1:5191 i przeglądarka
 make run               # to samo, ale sam doinstaluje biblioteki, a w świeżym klonie pobierze paczkę z gałęzi gh-pages
-npm run wszystko       # dźwięki → pobrane modele → scena (12 s) → bake finalny, 7 wariantów światła (ze stacją 2 h 15 min, przedtem ok. 50 min) → paczka (ok. 2 min)
+npm run wszystko       # dźwięki → pobrane modele → scena (12 s) → bake finalny, 7 wariantów światła (ze stacją od 1 h 20 min do 2 h 15 min, przedtem ok. 50 min) → paczka (ok. 2 min)
 narzedzia/iteruj.sh    # pętla porównań: scena, bake próbny, kadry obok renderów (ok. 75 s)
 ```
 
