@@ -20,7 +20,7 @@ const PRZENIKANIE = 1;
 const ujecia = JSON.parse(fs.readFileSync(process.env.UJECIA ?? new URL('./trailer.json', import.meta.url)))
   .map((u, i, l) => ({ ...u, s: (l[i + 1] ? l[i + 1].od + PRZENIKANIE : u.do) - u.od })).filter((u) => !wybor || wybor.split(',').includes(u.nazwa));
 fs.mkdirSync(kat, { recursive: true });
-const { browser, page } = await openViewer(`hud=0&mode=full&bake=${process.env.BAKE ?? '../build/bake/paczka'}`, { width: W, height: H });
+const { browser, page } = await openViewer(`hud=0&scale=1&mode=full&bake=${process.env.BAKE ?? '../build/bake/paczka'}`, { width: W, height: H });
 
 await page.evaluate((W, H, PRZYSLONA) => {
   // Zegar sterowany z zewnątrz: strona robi krok dokładnie wtedy, kiedy o to prosimy

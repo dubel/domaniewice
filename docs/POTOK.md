@@ -69,7 +69,13 @@ Lustro (`lustro.js`) to druga kamera odbita za taflę, z ostrosłupem dociętym 
 
 ## Wygładzanie w czasie (TAA)
 
-`web/post.js`: projekcja drga o ułamek piksela (Halton, 16 klatek), a historia wraca na miejsce według głębi i jest przycinana do rozrzutu sąsiednich pikseli. Nie ma wektorów ruchu: firanki, skrzydła i liście obsługuje samo przycinanie, a krople i kurz zapisują w alfie znacznik „weź bieżącą klatkę”. Historia zaczyna się od nowa po cięciu kamery i zmianie światła. Z TAA wystarcza MSAA 2×, co daje więcej, niż TAA kosztuje. `taa=0` wyłącza je i wraca do MSAA 4×. Migotanie mierzy `narzedzia/migotanie.mjs`.
+`web/post.js`: projekcja drga o ułamek piksela (ciąg Haltona), a historia wraca na miejsce według głębi i jest przycinana do rozrzutu sąsiednich pikseli. Nie ma wektorów ruchu: firanki, skrzydła i liście obsługuje samo przycinanie, a krople i kurz zapisują w alfie znacznik „weź bieżącą klatkę”. Dlatego bufor sceny musi mieć alfę i nie może być R11G11B10F. Historia zaczyna się od nowa po cięciu kamery i zmianie światła.
+
+**Skalowanie w górę.** Scena, mgła i poświata liczą się w rozdzielczości renderu, a historia TAA ma pełną rozdzielczość ekranu. Każda próbka trafia do piksela, w którym naprawdę leży, z wagą zależną od odległości; suma wag jest w alfie historii. Skala dobiera się tak, żeby renderować najwyżej ok. 2,1 mln pikseli (`PIKSELE` w `web/main.js`). Mipmapy są przesunięte o log2 skali (`mipBias` w `web/probes.js`), inaczej tekstury byłyby rozmyte. MSAA jest wyłączone; `taa=0` wraca do MSAA 4×.
+
+**Głębia we wnętrzach.** W domu przed sceną idzie przebieg samej głębi (`WARSTWA_GLEBI`), żeby nie cieniować zasłoniętych ścian. Na dworze szkodzi, więc go nie ma. Głębia jest odsunięta (`polygonOffset`), bo inny shader daje wynik różny o ostatni bit i siatka znikała w paski (tak zepsuło się lustro).
+
+Pełnoekranowe przejścia kosztują przepustowość pamięci, nie obliczenia: w 2880×1920 sama historia to 44 MB. Poświata bierze więc klatkę sprzed TAA, a ekspozycja i wyjście są jednym przejściem. Migotanie mierzy `narzedzia/migotanie.mjs`.
 
 ## Firanki i lodówka
 

@@ -40,7 +40,7 @@ export class Lustro {
     tafla.material = new THREE.ShaderMaterial({
       name: 'lustro', uniforms: this.u,
       vertexShader: `uniform vec3 srodek, prawo, gora; uniform vec2 pol; varying vec2 vUv;
-        void main() { vec4 w = modelMatrix * vec4(position, 1.0); vec3 d = w.xyz - srodek; vUv = vec2(dot(d, prawo), dot(d, gora)) / pol * 0.5 + 0.5; gl_Position = projectionMatrix * viewMatrix * w; }`,
+        void main() { vec4 w = modelMatrix * vec4(position, 1.0); vec3 d = w.xyz - srodek; vUv = vec2(dot(d, prawo), dot(d, gora)) / pol * 0.5 + 0.5; gl_Position = projectionMatrix * modelViewMatrix * vec4(position, 1.0); }`,
       fragmentShader: /* glsl */ `uniform sampler2D odbicie; uniform float skala; varying vec2 vUv;
         vec3 obraz(vec2 p) { return texture2D(odbicie, vec2(1.0 - p.x, p.y) * skala).rgb; } // kamera zza tafli ma prawo i lewo zamienione
         float los(vec2 p) { vec3 q = fract(p.xyx * 0.1031); q += dot(q, q.yzx + 33.33); return fract((q.x + q.y) * q.z); }
@@ -60,7 +60,7 @@ export class Lustro {
   }
 
   // Przed rysowaniem klatki; zwraca, czy odbicie zostało odświeżone
-  odbij(renderer, scene, camera) {
+  odbij(renderer, scene, camera, wys) { // wys: wysokość rysowanej klatki
     if (!this.tafla) return this.narysowane = false;
     camera.updateMatrixWorld();
     const oko = new THREE.Vector3().setFromMatrixPosition(camera.matrixWorld), dal = oko.clone().sub(this.srodek).dot(this.n);
@@ -78,7 +78,7 @@ export class Lustro {
     k.projectionMatrixInverse.copy(k.projectionMatrix).invert();
 
     // Ile pikseli wysokości ma lustro na ekranie: tyle samo wystarczy w odbiciu
-    const wys = renderer.getDrawingBufferSize(new THREE.Vector2()).y, ekran = wys * this.pol.y / (Math.tan(THREE.MathUtils.degToRad(camera.fov / 2)) * Math.max(dal, 0.3));
+    const ekran = wys * this.pol.y / (Math.tan(THREE.MathUtils.degToRad(camera.fov / 2)) * Math.max(dal, 0.3));
     const s = THREE.MathUtils.clamp(Math.ceil(ekran / BOK[1] * 16) / 16, 0.25, 1);
     this.u.skala.value = s;
     const stary = renderer.getRenderTarget();

@@ -39,7 +39,7 @@ Plik do wznowienia pracy po utracie kontekstu. Potok: docs/POTOK.md, założenia
 - Kolory ognia trzeba podawać w skali światła w izbie (`jasnosc` w `ogien.js`): ekspozycja wnętrza sięga 64, więc wartości rzędu 1 wychodzą białe, a czerwień żaru znika.
 - Materiał dwustronny spoza `WIERZCH` dostaje światło z sond, nie z lightmapy. Na poziomym blacie wychodzi za jasno (linoleum); dawać opcję `''`, jeśli wystarczy jedna strona.
 - Materiał z lightmapą jest w spacerze przeszkodą, materiał z `WIERZCH` nie.
-- TAA pozwala zejść z MSAA 4× na 2×: migotanie pędów spada ok. 5 razy, a klatka jest tańsza niż bez TAA. Krople i kurz muszą się oznaczać w alfie, inaczej przycinanie historii je gasi.
+- Z TAA MSAA jest zbędne: bez niego na dworze migocze nawet mniej, a klatka jest o 1,7–3,6 ms krótsza. Pełnoekranowe odczyty historii kosztują przepustowość, nie obliczenia. Krople i kurz muszą się oznaczać w alfie, inaczej przycinanie historii je gasi.
 - Mgła zakrywa kopułę nieba w całości, więc o złotej godzinie musi być bardzo rzadka (0,0012), inaczej niebo jest jednolicie rude.
 - Komora za ruchomym skrzydłem (lodówka) jest w bake'u czarna; po otwarciu światło trzeba brać z sondy przed nią.
 - Jasne kropki w szczelinach desek to nie dziury w geometrii: przy MSAA UV lightmapy wychodzi poza płat. `centroid` na `vLightMapUv` (`web/probes.js`) usuwa je bez nowego bake'u.

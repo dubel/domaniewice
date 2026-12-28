@@ -54,9 +54,9 @@ export class Niebo {
     g.setIndex([0, 1, 2, 0, 2, 3]);
     g.instanceCount = N;
     this.deszcz = new THREE.Mesh(g, new THREE.ShaderMaterial({
-      uniforms: { czas: { value: 0 }, barwa: u.horyzont }, transparent: true, depthWrite: false, side: THREE.DoubleSide,
+      uniforms: { czas: { value: 0 }, wysokosc: { value: 900 }, barwa: u.horyzont }, transparent: true, depthWrite: false, side: THREE.DoubleSide,
       blending: THREE.CustomBlending, blendSrc: THREE.SrcAlphaFactor, blendDst: THREE.OneMinusSrcAlphaFactor, blendSrcAlpha: THREE.ZeroFactor, blendDstAlpha: THREE.OneMinusSrcAlphaFactor, // alfa celu = znacznik ruchu dla TAA
-      vertexShader: /* glsl */ `attribute vec4 los; uniform float czas; varying float vA;
+      vertexShader: /* glsl */ `attribute vec4 los; uniform float czas, wysokosc; varying float vA, vBok;
         void main() {
           const vec3 PUDLO = vec3(16.0, 9.0, 16.0);
           vec3 p = los.xyz * PUDLO; p.y -= czas * (7.5 + los.w * 1.5);
@@ -65,10 +65,13 @@ export class Niebo {
           float d = length(p - cameraPosition);
           bool dach = p.z < 0.25 && p.z > -7.6 && p.x > -0.35 && p.x < (p.z > -4.1 ? 7.5 : 5.2) && p.y < 4.2; // pod połaciami sucho
           vA = dach || d < 0.6 ? 0.0 : smoothstep(8.0, 4.0, d) * smoothstep(0.6, 2.0, d) * 0.26;
-          p += bok * position.x * max(0.0008, d * 0.0005) + vec3(0.015, 0.26, 0.01) * position.y;
+          // Kreska ma ok. piksela szerokości: rysuje się szersza, z miękkim brzegiem i odpowiednio słabsza, inaczej wychodzą schodki
+          float pol = max(0.0008, d * 0.0005), miekka = max(pol, 2.4 * d / (projectionMatrix[1][1] * wysokosc));
+          vA *= min(1.0, 2.0 * pol / miekka); vBok = position.x;
+          p += bok * position.x * miekka + vec3(0.015, 0.26, 0.01) * position.y;
           gl_Position = vA > 0.0 ? projectionMatrix * viewMatrix * vec4(p, 1.0) : vec4(2.0, 2.0, 2.0, 1.0);
         }`,
-      fragmentShader: 'uniform vec3 barwa; varying float vA; void main() { gl_FragColor = vec4(barwa * 1.25, vA); }',
+      fragmentShader: 'uniform vec3 barwa; varying float vA, vBok; void main() { gl_FragColor = vec4(barwa * 1.25, vA * (1.0 - abs(vBok))); }',
     }));
     this.deszcz.frustumCulled = false;
     this.deszcz.visible = false;
@@ -92,5 +95,5 @@ export class Niebo {
     u.burza.value = swiatlo.pogoda === 'burza' ? 1 : 0;
   }
 
-  update(dt) { this.deszcz.material.uniforms.czas.value = (this.deszcz.material.uniforms.czas.value + dt) % 600; }
+  update(dt, wysokosc) { this.deszcz.material.uniforms.wysokosc.value = wysokosc; this.deszcz.material.uniforms.czas.value = (this.deszcz.material.uniforms.czas.value + dt) % 600; }
 }

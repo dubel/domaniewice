@@ -4,13 +4,13 @@ Stan na 28.12.2026. Liczby z tego projektu są zmierzone na Radeonie 860M w 1600
 
 ## Wniosek
 
-**Dla samej wydajności nie przenosić.** Klatkę ograniczają piksele, a nie JavaScript ani three.js, i ten sam obraz trzeba policzyć w każdym silniku. Najdroższe rzeczy da się potanić na miejscu, bez utraty strony otwieranej linkiem.
+**Dla samej wydajności nie przenosić.** Klatkę ograniczają piksele, a nie JavaScript ani three.js, i ten sam obraz trzeba policzyć w każdym silniku. Najdroższe rzeczy dało się potanić na miejscu (2880×1920: z 20–34 do 9–15 ms), bez utraty strony otwieranej linkiem.
 
 **Jeśli ma powstać wersja do zainstalowania, to Unity 6 URP.** Najpierw próba na jednym wariancie światła, z progiem, dopiero potem cała migracja. Wersja w przeglądarce zostaje.
 
 ## Na co idzie klatka
 
-| Składnik (GPU, ms) | Podjazd | Korony drzew | Kuchnia |
+| Składnik (GPU, ms, przed poprawkami) | Podjazd | Korony drzew | Kuchnia |
 | --- | --- | --- | --- |
 | Cała klatka | 9,2 | 10,6 | 9,9 |
 | Obróbka obrazu, bez geometrii | 2,8 | 2,7 | 2,7 |
@@ -25,23 +25,25 @@ Wiersze nachodzą na siebie, więc nie sumują się do całości. Każdy to ró�
 - Z tego wychodzi szacunek dla pełnego ekranu 2880×1920: 31–34 ms, a przy skali 0,75 ok. 18–20 ms. **To jest prawdziwy problem wydajności,** nie 1600×900.
 - Tekstury zajmują w pamięci GPU 2,7 GB, bo WebP rozpakowuje się do RGBA8. W BC7 byłoby to ok. 0,7 GB.
 
-## Co da się zyskać bez zmiany silnika
+## Co dały poprawki w three.js
 
-| Zmiana | Wynik próby | Uwagi |
+Wdrożone 28.12.2026, już po powyższym rozbiciu. Pełna tabela jest w `RAPORT.md`, sekcja 4.
+
+| Zmiana | Wynik | Uwagi |
 | --- | --- | --- |
-| Bufor sceny R11G11B10F zamiast RGBA16F | −0,4 do −0,9 ms | trzeba obejrzeć niebo i mgłę, czy nie ma pasów |
-| Wstępny przebieg głębi tylko we wnętrzach | kuchnia −1,0 ms | na dworze szkodzi: +1,1 do +1,2 ms |
-| Obie razem w kuchni | 10,0 → 8,0 ms | |
-| Skalowanie w górę w istniejącym TAA (render ok. 0,6, wynik w pełnej rozdzielczości) | nie zrobione; szacunek dla 2880×1920: 31–34 → ok. 13–15 ms | największy zysk; ryzyko dla cienkich gałązek i drutów |
+| Skalowanie w górę w TAA | 2880×1920: 19,5–33,8 → 8,9–15,2 ms | render w 62%, wynik w pełnej rozdzielczości; razem ze zmianami niżej |
+| MSAA wyłączone przy TAA | −1,7 do −3,6 ms | na dworze migocze mniej niż przedtem, w kuchni o ok. 17% więcej |
+| Wstępny przebieg głębi we wnętrzach | wdrożone | w próbie kuchnia −1,0 ms |
+| Bufor sceny R11G11B10F | odrzucone | bez MSAA daje już tylko −0,1 do −0,4 ms, a zabiera alfę, w której krople i kurz oznaczają ruch dla TAA |
 | Tekstury KTX2 | nie zrobione | mniej pamięci i zacięć przy wczytywaniu, raczej nie krótsza klatka; plik do pobrania urośnie |
 
-Pierwsze trzy sprawdziłem na finalnej paczce, ale tylko pod kątem czasu. Do kodu strony nie weszły.
+W 1600×900 klatka spadła z 5,9–10,9 do 4,5–9,1 ms.
 
 ## Porównanie silników
 
 | | three.js (teraz) | Unity 6 URP | Godot 4.8 | Unreal 5 |
 | --- | --- | --- | --- | --- |
-| Radeon 860M | 9–11 ms | do zmierzenia; w innych projektach URP działa | niesprawdzony | za ciężki |
+| Radeon 860M | 4,5–9,1 ms | do zmierzenia; w innych projektach URP działa | niesprawdzony | za ciężki |
 | Przeglądarka | tak | tak: WebGL 2, a od 6.6 też WebGPU | tak, ale tylko uproszczony renderer | nie zakładać |
 | Nasze światło (7 wariantów mieszanych na żywo) | gotowe | własny shader | własny shader | walka z silnikiem |
 | TAA i skalowanie w górę | TAA własne | wbudowane (STP) | tylko na desktopie (FSR 2) | wbudowane |
@@ -108,6 +110,6 @@ Dopiero gdy desktop jest gotowy, i tylko jeśli wypada lepiej od obecnej strony.
 
 ## Zalecana kolejność
 
-1. Poprawki w three.js: R11G11B10F, głębia we wnętrzach, skalowanie w górę w TAA.
-2. Pomiar w 2880×1920.
-3. Etap 0 w Unity tylko wtedy, gdy to nie wystarczy albo gdy chcesz wersję do zainstalowania.
+1. Poprawki w three.js: zrobione.
+2. Pomiar w 2880×1920: zrobiony, wszystkie widoki poniżej 16,7 ms na niewygrzanym laptopie.
+3. Etap 0 w Unity już tylko wtedy, gdy chcesz wersję do zainstalowania. Próg liczyć od nowych czasów.

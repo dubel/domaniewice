@@ -29,7 +29,7 @@ const BOKI = (p, [w, h]) => /* glsl */ `
             vec3 os = cross(${p.u}, ${p.v});
             float bok = 1.0 - step(0.5, dot(nD, abs(os))), pozioma = step(0.5, dot(nD, abs(${p.v}))), gl = dot(vDet, os);
             vec2 kier = bok * vec2((1.0 - pozioma) / ${w.toFixed(2)}, pozioma / ${h.toFixed(2)});
-            diffuseColor *= textureGrad(map, vMapUv + kier * gl, dFdx(vMapUv) + kier * dFdx(gl), dFdy(vMapUv) + kier * dFdy(gl));
+            diffuseColor *= textureGrad(map, vMapUv + kier * gl, (dFdx(vMapUv) + kier * dFdx(gl)) * exp2(mipBias), (dFdy(vMapUv) + kier * dFdy(gl)) * exp2(mipBias));
           }
           #endif`;
 
@@ -55,7 +55,7 @@ export async function wczytajDetale(renderer, base = '../build/tekstury') {
       shader.fragmentShader = shader.fragmentShader
         .replace('void main() {', 'uniform sampler2D detal;\nvarying vec3 vDet;\nvoid main() {')
         .replace('#include <map_fragment>', /* glsl */ `${boki ? BOKI(p, boki) : '#include <map_fragment>'}
-          vec3 det = texture2D(detal, ${p.uv} / vec2(${su.toFixed(3)}, ${sv.toFixed(3)})).rgb * 2.0 - 1.0;
+          vec3 det = texture2D(detal, ${p.uv} / vec2(${su.toFixed(3)}, ${sv.toFixed(3)}), mipBias).rgb * 2.0 - 1.0;
           diffuseColor.rgb *= max(0.15, 1.0 + det.r * ${lum.toFixed(2)});`)
         .replace('#include <normal_fragment_maps>', /* glsl */ `#include <normal_fragment_maps>
           normal = normalize(normal - (viewMatrix * vec4(${p.u} * det.g + ${p.v} * det.b, 0.0)).xyz * ${nor.toFixed(2)});`);
@@ -74,7 +74,7 @@ const SZUM = /* glsl */ `
     return mix(mix(losO(i), losO(i + vec2(1, 0)), f.x), mix(losO(i + vec2(0, 1)), losO(i + vec2(1, 1)), f.x), f.y); }`;
 // Mipmapa uśrednia alfę cienkich gałązek poniżej progu i z daleka by znikały: krycie rośnie z poziomem mipmapy.
 const ALFA = (k) => /* glsl */ `
-  { vec2 t = vMapUv * vec2(textureSize(map, 0)), a = dFdx(t), b = dFdy(t); diffuseColor.a *= 1.0 + ${k} * max(0.0, 0.5 * log2(max(dot(a, a), dot(b, b)))); }`;
+  { vec2 t = vMapUv * vec2(textureSize(map, 0)), a = dFdx(t), b = dFdy(t); diffuseColor.a *= 1.0 + ${k} * max(0.0, 0.5 * log2(max(dot(a, a), dot(b, b))) + mipBias); }`;
 // Tapeta: brytom nadaje własny odcień i styk, wzór miejscami blaknie, spod sufitu schodzą zacieki, przy podłodze zbiera się brud.
 // n = brytów na kafel, tło = barwa papieru bez wzoru, sila = jak mocno wzór blaknie.
 const TAPETA = (n, tlo, sila) => /* glsl */ `{

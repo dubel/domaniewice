@@ -11,7 +11,7 @@
 //   adapt=0..1                      jak mocno ekspozycja nadąża za jasnością kadru (1 = w pełni;
 //                                   domyślnie 1.08: percentyle jasności jak w kadrach, narzedzia/tony.py)
 //   mode=full                       także okolica: stacja kolejowa (bez tego sam dom); widoki techniczne: klawisze 1-3
-//   scale=0.75|0.5                  skala renderowania (klawisz Q)
+//   scale=1|0.75|0.5                skala rysowanej sceny, resztę składa TAA (klawisz Q; domyślnie wg rozmiaru okna: do 2,1 mln pikseli)
 //   dro=0..0.5                      rozjaśnienie cieni jak w kamerze (domyślnie 0.2)
 //   detal=0                         bez mikrodetalu na ortofoto i zmienności roślin (web/materialy.js)
 //   ukryj=<regex>                   bez materiałów o tej nazwie (profilowanie)
@@ -32,7 +32,7 @@
 import * as THREE from 'three';
 import { GLTFLoader } from 'three/addons/loaders/GLTFLoader.js';
 import { MeshoptDecoder } from 'three/addons/libs/meshopt_decoder.module.js';
-import { HdrPipeline } from './post.js';
+import { HdrPipeline, WARSTWA_GLEBI } from './post.js';
 import { Walker } from './walk.js';
 import { GpuTimer } from './gputimer.js';
 import { Dzwiek } from './dzwiek.js';
@@ -46,7 +46,7 @@ import { Kurz, Pylki } from './kurz.js';
 import { Ogien } from './ogien.js';
 import { Pad } from './pad.js';
 import { odmiana, wczytajDetale } from './materialy.js';
-import { directionalAmount, droGamma, droOdbarwienie, mokrosc, probeIntensity, useBakedIndirect, zamknietaSien } from './probes.js';
+import { directionalAmount, droGamma, droOdbarwienie, mipBias, mokrosc, probeIntensity, useBakedIndirect, zamknietaSien } from './probes.js';
 
 const params = new URLSearchParams(location.search);
 const bakeDir = (params.get('bake') ?? '../build/bake/paczka').replace(/\/$/, '');
@@ -62,10 +62,9 @@ const OKOLICA = params.get('mode') === 'full'; // stacja, tory i drzewa przy nic
 const MIEJSCA = { dom: { pos: [-1.9, 1.55, 4.5], target: [3.0, 1.35, 0.0] }, stacja: { pos: [-243.82, 1.35, -126.21], target: [-253.69, 2.95, -146.02] } };
 
 const renderer = new THREE.WebGLRenderer({ antialias: false, preserveDrawingBuffer: true });
-const SCALES = [1, 0.75, 0.5];
-let renderScale = SCALES.includes(Number(params.get('scale'))) ? Number(params.get('scale')) : 1;
-const pixelRatio = () => Math.min(devicePixelRatio, 2) * renderScale;
-renderer.setPixelRatio(pixelRatio());
+const SKALE = [0, 1, 0.75, 0.5], PIKSELE = 2.1e6; // 0 = tyle, ile mieści się w PIKSELE, czyli 1080p rysuje się w całości
+let skala = SKALE.includes(Number(params.get('scale'))) ? Number(params.get('scale')) : 0;
+renderer.setPixelRatio(Math.min(devicePixelRatio, 2));
 renderer.setSize(innerWidth, innerHeight);
 // Neutral: liniowo w cieniach i półtonach, przepalone niebo i okna, czyli jak kamera z nagrań (AgX był zbyt płaski).
 renderer.toneMapping = params.has('agx') ? THREE.AgXToneMapping : THREE.NeutralToneMapping;
@@ -75,7 +74,9 @@ pipeline.density = 0; // bez smug
 pipeline.film = Number(params.get('film') ?? 1);
 const resizePipeline = () => {
   const s = renderer.getDrawingBufferSize(new THREE.Vector2());
-  pipeline.setSize(s.x, s.y);
+  const k = skala || Math.min(1, Math.max(0.5, Math.sqrt(PIKSELE / (s.x * s.y))));
+  pipeline.setSize(s.x, s.y, k);
+  mipBias.value = Math.log2(k);
 };
 resizePipeline();
 document.body.appendChild(renderer.domElement);
@@ -187,6 +188,7 @@ root.traverse((o) => {
     if (Firanki.dotyczy(lit)) { firanki.naloz(lit); firanki.naloz(white); }
     materials.set(lit, { lit, white });
   }
+  if (lit.side === THREE.FrontSide && !lit.transparent && !(lit.alphaTest > 0) && !Firanki.dotyczy(lit)) o.layers.enable(WARSTWA_GLEBI);
 });
 
 // Kolizje: wszystko z lightmapą (szyby nie, ale okna i tak blokuje ściana pod parapetem) i duże sprzęty
@@ -398,9 +400,7 @@ addEventListener('keydown', (e) => {
   if (e.key === '[') pipeline.ev -= 0.5;
   if (e.key === ']') pipeline.ev += 0.5;
   if (e.key === 'q') {
-    renderScale = SCALES[(SCALES.indexOf(renderScale) + 1) % SCALES.length];
-    renderer.setPixelRatio(pixelRatio());
-    renderer.setSize(innerWidth, innerHeight);
+    skala = nastepny(SKALE, skala);
     resizePipeline();
   }
   if (!e.repeat && !e.ctrlKey && !e.metaKey) { pad.wUzyciu = false; akcje[e.code]?.(); }
@@ -457,10 +457,10 @@ renderer.setAnimationLoop(() => {
   skrzydla.update(dt);
   const dwor = skrzydla.poz('drzwi_dwor');
   zamknietaSien.value = dwor ? dwor.t : 0;
-  niebo.update(dt);
+  niebo.update(dt, pipeline.sceneTarget.height);
   firanki.update(dt, swiatlo.pogoda);
-  kurz.update(dt, renderer.domElement.height);
-  pylki.update(dt, renderer.domElement.height);
+  kurz.update(dt, pipeline.sceneTarget.height);
+  pylki.update(dt, pipeline.sceneTarget.height);
   dzwiek.update(camera.position, walker);
   if (ogien) {
     ogien.update(dt, swiatlo.pora === 'noc' && !swiatlo.lampy.has('kuchnia'));
@@ -479,16 +479,16 @@ renderer.setAnimationLoop(() => {
   } else if (!walker.active && performance.now() > komunikatDo) podpowiedz.hidden = true;
   renderer.info.reset();
   gpuTimer.begin();
-  lustro.odbij(renderer, scene, camera);
+  lustro.odbij(renderer, scene, camera, pipeline.sceneTarget.height);
   if (mode === 'mask') renderer.render(scene, camera);
   else pipeline.render(scene, camera, dt);
   gpuTimer.end();
   frameSum += dt;
   frameCount++;
   if (performance.now() - perfAt > 500) {
-    const size = renderer.getDrawingBufferSize(new THREE.Vector2());
+    const { sceneTarget: k, historia: [h] } = pipeline;
     perf.textContent = `GPU ${gpuTimer.ms === null ? '—' : gpuTimer.ms.toFixed(1) + ' ms'} · klatka ${(1000 * frameSum / frameCount).toFixed(1)} ms · ` +
-      `${size.x}×${size.y} (${Math.round(renderScale * 100)}%, Q) · ${renderer.info.render.calls} draw calli`;
+      `${h.width}×${h.height} z ${k.width}×${k.height} (${Math.round(100 * k.width / h.width)}%${skala ? '' : ' auto'}, Q) · ${renderer.info.render.calls} draw calli`;
     frameSum = frameCount = 0;
     perfAt = performance.now();
   }

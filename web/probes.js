@@ -71,6 +71,11 @@ for (const chunk of ['uv_pars_vertex', 'uv_pars_fragment'])
 // ruch.wneka: a cavity behind such a wing (the fridge): srodek is a point in front of its opening.
 // mokro: the surface gets wet in the rain (uniform `mokrosc`).
 
+// Scena rysowana mniejsza niż ekran (web/post.js: skala) bierze ostrzejsze mipmapy, bo TAA składa z niej pełną rozdzielczość; log2(skala)
+export const mipBias = { value: 0 };
+THREE.ShaderChunk.map_pars_fragment = `uniform float mipBias;\n${THREE.ShaderChunk.map_pars_fragment}`;
+THREE.ShaderChunk.map_fragment = THREE.ShaderChunk.map_fragment.replace('texture2D( map, vMapUv )', 'texture2D( map, vMapUv, mipBias )');
+THREE.ShaderChunk.normal_fragment_maps = THREE.ShaderChunk.normal_fragment_maps.replaceAll('texture2D( normalMap, vNormalMapUv )', 'texture2D( normalMap, vNormalMapUv, mipBias )');
 export const droGamma = { value: 0.2 }; // 0 = fizycznie, wyżej = jaśniejsze cienie
 export const droOdbarwienie = { value: 0.6 }; // balans bieli cieni przy pochmurnym niebie; przy słońcu i żarówkach mniej
 export const mokrosc = { value: 0 }; // 0 sucho, 1 deszcz
@@ -82,7 +87,7 @@ export function useBakedIndirect(material, { probes = null, lightMapDir = null, 
   ruch = null, mokro = false, vertexIrr = false } = {}) {
   material.onBeforeCompile = (shader) => {
     // vertexIrr: irradiance baked per vertex (attribute _irr): vines, twigs, leaves, cloth
-    Object.assign(shader.uniforms, { droGamma, droOdbarwienie, mokrosc, zamknietaSien });
+    Object.assign(shader.uniforms, { droGamma, droOdbarwienie, mokrosc, zamknietaSien, mipBias });
     shader.fragmentShader = shader.fragmentShader.replace('void main() {', 'uniform float droGamma, droOdbarwienie, mokrosc, zamknietaSien;\nvoid main() {');
     if (vertexIrr) {
       shader.vertexShader = shader.vertexShader.replace('void main() {', 'attribute vec3 _irr;\ncentroid varying vec3 vIrr;\nvoid main() {\nvIrr = _irr;');

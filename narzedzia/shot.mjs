@@ -3,7 +3,7 @@
 //
 //   node narzedzia/shot.mjs wyj.png "bake=../build/bake/dom&cam=x,y,z,tx,ty,tz"     jeden zrzut (1600x900)
 //   node narzedzia/shot.mjs --gpu "bake=../build/bake/dom&cam=..."                   czas GPU klatki w 1600x900
-//   node narzedzia/shot.mjs --gpu-kamery kamery.json "bake=..."                      czas GPU z każdej kamery przy jednym wczytaniu
+//   node narzedzia/shot.mjs --gpu-kamery kamery.json "bake=..."                      czas GPU z każdej kamery przy jednym wczytaniu (W=2880 H=1920: pełny ekran)
 //   node narzedzia/shot.mjs --kamery kamery.json katalog_wyj ["bake=..."]            zrzut na każdą kamerę
 //
 // Plik kamer: lista [{ "nazwa", "pos": [x,y,z], "target": [x,y,z], "fov_pionowy_deg", "w", "h" }]
@@ -92,9 +92,9 @@ async function gpu(query) {
   if (median === null) console.log('UWAGA: timer query nie zwrócił czasu (null/0) - w tym trybie czasu GPU nie da się zmierzyć');
 }
 
-// Mediana czasu GPU dla kolejnych kamer (osie blendera), 1600x900; ok. 3 s na kamerę
+// Mediana czasu GPU dla kolejnych kamer (osie blendera), 1600x900 albo W×H; ok. 3 s na kamerę
 async function gpuKamery(file, query) {
-  const { browser, page } = await openViewer(`hud=0&${query}`, { width: 1600, height: 900 });
+  const { browser, page } = await openViewer(`hud=0&${query}`);
   await sleep(3000);
   for (const c of JSON.parse(fs.readFileSync(file, 'utf8')).kamery) {
     await page.evaluate((p, t) => { window.__view.setCamera(p, t, 65); window.__view.resetExposure(); }, ...[c.pos, c.target].map((v) => [v[0], v[2], -v[1]]));

@@ -51,7 +51,7 @@ export class Kamera2013 {
         float obok = 0.25 * dot(texture2D(kadr, vUv + vec2(s.x, 0.0)).rgb + texture2D(kadr, vUv - vec2(s.x, 0.0)).rgb + texture2D(kadr, vUv + vec2(0.0, s.y)).rgb + texture2D(kadr, vUv - vec2(0.0, s.y)).rgb, Y);
         y += clamp(0.75 * (y - obok), -0.09, 0.09);              // wyostrzanie z obwódkami
         vec3 mala = textureLod(kadr, vUv, 1.6).rgb;              // 4:2:0
-        vec3 blok = texelFetch(kadr, ivec2(gl_FragCoord.xy) >> 3, 3).rgb, gladko = textureLod(kadr, vUv, 3.0).rgb;
+        vec3 blok = texelFetch(kadr, ivec2(vUv * rozmiar) >> 3, 3).rgb, gladko = textureLod(kadr, vUv, 3.0).rgb;
         float ciemno = 1.0 - smoothstep(0.1, 0.55, y);
         float baza = dot(mix(gladko, blok, 0.10 + 0.35 * ruch), Y), krok = mix(0.010, 0.022, ciemno) + 0.055 * ruch, r = y - baza;
         y = baza + sign(r) * krok * floor(abs(r) / krok + 0.42); // drobny szczegół poniżej progu znika, reszta skacze o krok

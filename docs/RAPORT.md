@@ -79,26 +79,26 @@ Mediana przesunięcia kadr ↔ render przy szerokości 1920 px: na zewnątrz 2�
 
 ## 4. Czas GPU
 
-Radeon 860M, 1600×900, finalna paczka, mediana w ms, krótkie serie na niewygrzanym laptopie:
+Radeon 860M, finalna paczka, mediana czasu całej klatki w ms, krótkie serie na niewygrzanym laptopie. „Przed” to stan sprzed przebudowy obróbki obrazu z 28.12.2026.
 
-| Widok | Pochmurno | Deszcz | Kamera z 2013 |
-| --- | --- | --- | --- |
-| Podjazd (start) | 9,4 | 10,1 | 9,8 |
-| Lipy | 9,0 | 9,8 | 9,4 |
-| Pole | 5,9 | 6,5 | 6,2 |
-| Stodoła | 6,6 | 7,3 | 7,2 |
-| Tylna brama | 6,8 | 7,3 | 7,5 |
-| Korony drzew z dołu (najcięższy) | 10,9 | 11,6 | 11,3 |
-| Powrót od stodoły do domu | 8,9 | 9,3 | 9,2 |
-| Kuchnia | 10,1 | 10,6 | 10,8 |
+| Widok | 1600×900 przed | 1600×900 | Deszcz | Kamera z 2013 | 2880×1920 przed | 2880×1920 | 2880×1920, deszcz |
+| --- | --- | --- | --- | --- | --- | --- | --- |
+| Podjazd (start) | 9,4 | 6,8 | 7,5 | 7,3 | 30,3 | 12,3 | 13,3 |
+| Lipy | 9,0 | 6,5 | 7,2 | 7,1 | 27,8 | 11,7 | 12,7 |
+| Pole | 5,9 | 4,5 | 5,1 | 5,2 | 19,5 | 8,9 | 9,8 |
+| Stodoła | 6,6 | 4,8 | 5,5 | 5,8 | 19,6 | 9,3 | 10,3 |
+| Tylna brama | 6,8 | 5,1 | 5,5 | 6,1 | 22,9 | 9,7 | 10,6 |
+| Korony drzew z dołu (najcięższy) | 10,9 | 9,1 | 9,3 | 9,1 | 29,3 | 15,2 | 15,7 |
+| Powrót od stodoły do domu | 8,9 | 6,6 | 7,3 | 7,5 | 33,8 | 12,3 | 13,1 |
+| Kuchnia | 10,1 | 6,4 | 7,0 | 7,5 | 30,7 | 11,4 | 12,1 |
 
-Z `mode=full` drożeje tylko powrót od stodoły (9,7 ms), bo widać stamtąd stację. Dwanaście widoków przy samej stacji ma 4,8–8,3 ms, a trzy z nich zmierzone w deszczu 7,5–8,7 ms.
+W 2880×1920 scena rysuje się teraz w 62% rozdzielczości (ok. 2,1 mln pikseli), a TAA składa z kolejnych klatek obraz w pełnej. W 1600×900 i 1920×1080 skala to nadal 100%. Klawisz `Q` albo `scale=1` przełącza ręcznie; na mocniejszej karcie warto ustawić 100%.
 
-**Długie obciążenie:** pomiar puszcza GPU bez limitu klatek. Po kilkunastu sekundach pracy na 100% w profilu „performance” te same widoki rosną o ok. 60% (kuchnia 17 ms, korony 15–18 ms), a po przerwie wracają do wartości z tabeli. Scena jest ta sama, więc to najpewniej limit mocy laptopa. Przy spacerze z limitem 60 kl./s GPU ma przerwy między klatkami, ale długiego spaceru nie mierzyłem.
+Z `mode=full` powrót od stodoły ma 7,1 ms, a w 2880×1920 12,7 ms, bo widać stamtąd stację. Trzy widoki przy samej stacji mają 5,2–6,5 ms w 1600×900.
 
-Powtarza to `node narzedzia/shot.mjs --gpu-kamery narzedzia/kamery_gpu.json "bake=../build/bake/paczka"`; dla stacji `narzedzia/kamery_stacja.json` z `mode=full`. Mierzyć po kilka widoków z przerwami. Pokoju, sieni, lustra, ognia i złotej godziny nie mierzyłem ponownie; poprzednio były w granicach 7,6–9,5 ms.
+**Długie obciążenie:** pomiar puszcza GPU bez limitu klatek. Przed przebudową po kilkunastu sekundach pracy na 100% w profilu „performance” te same widoki rosły o ok. 60%, a po przerwie wracały. To najpewniej limit mocy laptopa. Nie powtarzałem tego po zmianach. Przy takim zwolnieniu 2880×1920 przekroczyłoby 16,7 ms w większości widoków, więc na długi spacer bezpieczniej wybrać `Q` 50%.
 
-W 60 kl./s (16,7 ms) mieści się to z zapasem, dopóki laptop nie zwalnia. W 2880×1920 będzie za wolno: klawisz `Q` obniża skalę renderowania. RTX 4060 nie sprawdzałem.
+Powtarza to `node narzedzia/shot.mjs --gpu-kamery narzedzia/kamery_gpu.json "bake=../build/bake/paczka"`, dla pełnego ekranu z `W=2880 H=1920` z przodu; dla stacji `narzedzia/kamery_stacja.json` z `mode=full`. Mierzyć po kilka widoków z przerwami. Pokoju, sieni, ognia i złotej godziny nie mierzyłem ponownie. RTX 4060 nie sprawdzałem.
 
 ## 5. Stan
 
