@@ -123,7 +123,7 @@ const ODMIANY = {
   tap_pokoj: TAPETA('2.0', '0.555, 0.490, 0.275', '0.30'),
   liscie: ALFA('0.24') + 'diffuseColor.rgb *= 0.78 + 0.5 * szumO(vOdm.xz * 1.7 + vOdm.y);',
   zboze: ALFA('0.14') + 'diffuseColor.rgb *= mix(vec3(1.15, 1.02, 1.35), vec3(1.55, 1.28, 1.65), szumO(vOdm.xz * 0.35));',
-  las: ALFA('0.15'),
+  las: ALFA('0.15') + 'diffuseColor.a *= step(0.05, fract(vMapUv.y * 2.0));', // góra kart jest pusta; bez cięcia mipmapy wnoszą tam dół drugiego pasa
   st_liscie: ALFA('0.24') + 'diffuseColor.rgb *= 0.8 + 0.45 * szumO(vOdm.xz * 1.3 + vOdm.y);',
   pnacza: '{ float o = szumO(vOdm.zy * 2.3 + vOdm.x * 3.1), p = szumO(vOdm.zy * 9.0 + 5.0); diffuseColor.rgb *= mix(vec3(0.62, 0.60, 0.62), vec3(1.55, 1.38, 1.22), o * 0.7 + p * 0.3); }',
   kora: 'diffuseColor.rgb *= mix(vec3(0.72, 0.74, 0.70), vec3(1.25, 1.22, 1.18), szumO(vec2(vOdm.x * 2.0 + vOdm.z * 2.0, vOdm.y * 0.8)));',

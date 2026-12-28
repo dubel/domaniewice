@@ -1,13 +1,13 @@
-// Paczka do przeglądarki: z wyniku bake'u robi jeden scene.glb (atrybuty skwantowane + meshopt, tekstury WebP)
+// Paczka do przeglądarki: z wyniku bake'u robi scene.glb i stacja.glb (atrybuty skwantowane + meshopt, tekstury WebP)
 // i bezstratne WebP z lightmap, do tego warianty światła z podkatalogów (narzedzia/warianty.sh): lightmapy, sondy, niebo
-// i irradiancja wierzchołków w kolejności scene.glb (irr.bin, RGB9E5). Użycie: node narzedzia/spakuj.mjs [build/bake/dom] [build/bake/paczka]
+// i irradiancja wierzchołków w kolejności scen (irr.bin, irr-stacja.bin, RGB9E5). Użycie: node narzedzia/spakuj.mjs [build/bake/dom] [build/bake/paczka]
 import { execFileSync } from 'node:child_process';
 import fs from 'node:fs';
 import os from 'node:os';
 import path from 'node:path';
-import { Logger, NodeIO } from '@gltf-transform/core';
+import { Logger, NodeIO, PropertyType } from '@gltf-transform/core';
 import { ALL_EXTENSIONS, EXTMeshoptCompression, EXTTextureWebP } from '@gltf-transform/extensions';
-import { quantize, reorder } from '@gltf-transform/functions';
+import { cloneDocument, prune, quantize, reorder } from '@gltf-transform/functions';
 import { MeshoptDecoder, MeshoptEncoder } from 'meshoptimizer';
 
 const [src = 'build/bake/dom', out = 'build/bake/paczka'] = process.argv.slice(2);
@@ -56,34 +56,52 @@ for (const w of WARIANTY) {
     wierzcholkowe[i].setAttribute(`_W_${w.toUpperCase()}`, doc.createAccessor().setType('SCALAR').setArray(rgb9e5(v)).setBuffer(bufor));
   });
 }
-const uzyte = (nazwa) => new Set(doc.getRoot().listMeshes().flatMap((m) => m.listPrimitives().map((p) => p.getAttribute(nazwa))).filter(Boolean));
-for (const a of uzyte('_IRR')) {
-  const v = new Float32Array(a.getArray()), bity = new Uint32Array(v.buffer);
-  for (let i = 0; i < v.length; i++) bity[i] = (bity[i] + 0x4000) & 0xffff8000;
-  a.setArray(v);
+// Stacja jedzie osobno (stacja.glb), bo pobiera ją dopiero ?mode=full. Grunt pasa i las za torami zostają przy domu: zamykają pole.
+const STACJA = /^stacja_(?!grunt|las)/;
+const tylko = (d, bierz) => {
+  for (const m of d.getRoot().listMeshes()) for (const p of m.listPrimitives()) if (!bierz(p.getExtras().nazwa ?? '')) p.dispose();
+  return d.transform(prune({ keepAttributes: true, keepIndices: true, keepSolidTextures: true, keepExtras: true }));
+};
+const docStacja = cloneDocument(doc).setLogger(doc.getLogger());
+await tylko(doc, (n) => !STACJA.test(n));
+await tylko(docStacja, (n) => STACJA.test(n));
+// Materiały wspólne z domem (kora, gałęzie, liście) mają w pliku stacji samą nazwę; web/main.js podstawia te z domu
+const wspolne = new Set(doc.getRoot().listMaterials().map((m) => m.getName()));
+for (const m of docStacja.getRoot().listMaterials()) if (wspolne.has(m.getName())) m.setBaseColorTexture(null).setNormalTexture(null).setMetallicRoughnessTexture(null).setOcclusionTexture(null).setEmissiveTexture(null);
+await docStacja.transform(prune({ propertyTypes: [PropertyType.TEXTURE], keepSolidTextures: true }));
+
+const pliki = {};
+for (const n of fs.readdirSync(out).filter((n) => /^(scene|stacja)\.glb(\.\d+)?$/.test(n))) fs.rmSync(path.join(out, n));
+for (const [nazwa, d, plikIrr] of [['scene', doc, 'irr.bin'], ['stacja', docStacja, 'irr-stacja.bin']]) {
+  const prymitywy = d.getRoot().listMeshes().flatMap((m) => m.listPrimitives()), zIrr = prymitywy.filter((p) => p.getAttribute('_IRR'));
+  if (!prymitywy.length) continue;
+  const uzyte = (n) => new Set(prymitywy.map((p) => p.getAttribute(n)).filter(Boolean));
+  for (const a of uzyte('_IRR')) {
+    const v = new Float32Array(a.getArray()), bity = new Uint32Array(v.buffer);
+    for (let i = 0; i < v.length; i++) bity[i] = (bity[i] + 0x4000) & 0xffff8000;
+    a.setArray(v);
+  }
+  for (const a of uzyte('POSITION')) a.setArray(Float32Array.from(a.getArray(), (x) => Math.round(x * 16384) / 16384));
+  await d.transform(reorder({ encoder: MeshoptEncoder, target: 'size' }));
+  for (const w of WARIANTY) {
+    const n = `_W_${w.toUpperCase()}`;
+    fs.mkdirSync(path.join(out, w), { recursive: true });
+    fs.writeFileSync(path.join(out, w, plikIrr), Buffer.concat(zIrr.map((p) => Buffer.from(new Uint32Array(p.getAttribute(n).getArray()).buffer))));
+    for (const p of zIrr) { const a = p.getAttribute(n); p.setAttribute(n, null); a.dispose(); }
+  }
+  await d.transform(quantize({ pattern: /^(NORMAL|TEXCOORD_\d)$/, quantizeNormal: 8, quantizeTexcoord: 16 }));
+  d.createExtension(EXTTextureWebP).setRequired(true);
+  for (const t of d.getRoot().listTextures()) {
+    const we = path.join(tmp, t.getMimeType() === 'image/png' ? 'i.png' : 'i.jpg'), normalna = /normal/.test(t.getURI());
+    fs.writeFileSync(we, t.getImage());
+    t.setImage(webp(we, ['-q', normalna ? '80' : '88', '-alpha_q', '100', '-m', '4'])).setMimeType('image/webp').setURI('');
+  }
+  d.createExtension(EXTMeshoptCompression).setRequired(true).setEncoderOptions({ method: EXTMeshoptCompression.EncoderMethod.QUANTIZE });
+  // GitHub nie przyjmuje plików powyżej 100 MB: większy plik w częściach scene.glb, scene.glb.1…, składa je web/main.js
+  const glb = await io.writeBinary(d), CZESC = 90e6;
+  pliki[nazwa] = Math.ceil(glb.length / CZESC);
+  for (let i = 0; i < pliki[nazwa]; i++) fs.writeFileSync(path.join(out, i ? `${nazwa}.glb.${i}` : `${nazwa}.glb`), glb.subarray(i * CZESC, (i + 1) * CZESC));
 }
-for (const a of uzyte('POSITION')) a.setArray(Float32Array.from(a.getArray(), (x) => Math.round(x * 16384) / 16384));
-await doc.transform(reorder({ encoder: MeshoptEncoder, target: 'size' }));
-for (const w of WARIANTY) {
-  const n = `_W_${w.toUpperCase()}`, czesci = wierzcholkowe.map((p) => Buffer.from(new Uint32Array(p.getAttribute(n).getArray()).buffer));
-  fs.mkdirSync(path.join(out, w), { recursive: true });
-  fs.writeFileSync(path.join(out, w, 'irr.bin'), Buffer.concat(czesci));
-  for (const p of wierzcholkowe) { const a = p.getAttribute(n); p.setAttribute(n, null); a.dispose(); }
-}
-await doc.transform(
-  quantize({ pattern: /^(NORMAL|TEXCOORD_\d)$/, quantizeNormal: 8, quantizeTexcoord: 16 }),
-);
-doc.createExtension(EXTTextureWebP).setRequired(true);
-for (const t of doc.getRoot().listTextures()) {
-  const we = path.join(tmp, t.getMimeType() === 'image/png' ? 'i.png' : 'i.jpg'), normalna = /normal/.test(t.getURI());
-  fs.writeFileSync(we, t.getImage());
-  t.setImage(webp(we, ['-q', normalna ? '80' : '88', '-alpha_q', '100', '-m', '4'])).setMimeType('image/webp').setURI('');
-}
-doc.createExtension(EXTMeshoptCompression).setRequired(true).setEncoderOptions({ method: EXTMeshoptCompression.EncoderMethod.QUANTIZE });
-// GitHub nie przyjmuje plików powyżej 100 MB: scena w częściach scene.glb, scene.glb.1…, składa je web/main.js
-for (const n of fs.readdirSync(out).filter((n) => /^scene\.glb\.\d+$/.test(n))) fs.rmSync(path.join(out, n));
-const glb = await io.writeBinary(doc), CZESC = 90e6, czesci = Math.ceil(glb.length / CZESC);
-for (let i = 0; i < czesci; i++) fs.writeFileSync(path.join(out, i ? `scene.glb.${i}` : 'scene.glb'), glb.subarray(i * CZESC, (i + 1) * CZESC));
 
 // Kierunek światła zmienia się wolniej niż samo światło: w wariantach wystarcza pół rozdzielczości
 for (const w of ['', ...WARIANTY]) {
@@ -98,7 +116,7 @@ for (const w of ['', ...WARIANTY]) {
     fs.copyFileSync(path.join(we, 'ruch.json'), path.join(wy, 'ruch.json'));
   }
   meta.lightmapRGBM.file = 'lightmap-rgbm.webp';
-  Object.assign(meta, { paczka: true }, w ? {} : { warianty: WARIANTY, czesci });
+  Object.assign(meta, { paczka: true }, w ? {} : { warianty: WARIANTY, pliki });
   fs.writeFileSync(path.join(wy, 'bake.json'), JSON.stringify(meta, null, 1));
 }
 fs.rmSync(tmp, { recursive: true });

@@ -83,18 +83,23 @@ document.body.appendChild(renderer.domElement);
 const scene = new THREE.Scene();
 const camera = new THREE.PerspectiveCamera(Number(params.get('fov') ?? 65), innerWidth / innerHeight, 0.05, 800);
 
-// Katalog z narzedzia/spakuj.mjs ma scene.glb i lightmapy w WebP, surowy wynik bake'u scene.gltf i PNG.
+// Katalog z narzedzia/spakuj.mjs ma scene.glb, stacja.glb (pobierana tylko w mode=full) i lightmapy w WebP, surowy wynik bake'u scene.gltf i PNG.
 const meta = await fetch(`${bakeDir}/bake.json`).then((r) => r.json());
 const loader = new GLTFLoader().setMeshoptDecoder(MeshoptDecoder);
-const czesc = async (i) => { const o = await fetch(`${bakeDir}/scene.glb${i ? `.${i}` : ''}`); if (!o.ok) throw new Error(`${o.url}: ${o.status}`); return o.blob(); };
-const gltf = meta.paczka
-  ? await loader.parseAsync(await new Blob(await Promise.all(Array.from({ length: meta.czesci ?? 1 }, (_, i) => czesc(i)))).arrayBuffer(), `${bakeDir}/`)
-  : await loader.loadAsync(`${bakeDir}/scene.gltf`);
+const czesc = async (plik) => { const o = await fetch(`${bakeDir}/${plik}`); if (!o.ok) throw new Error(`${o.url}: ${o.status}`); return o.blob(); };
+const glb = async (n) => loader.parseAsync(await new Blob(await Promise.all(Array.from({ length: meta.pliki[n] }, (_, i) => czesc(`${n}.glb${i ? `.${i}` : ''}`)))).arrayBuffer(), `${bakeDir}/`);
+const [gltf, stacja] = meta.paczka ? await Promise.all([glb('scene'), OKOLICA && meta.pliki.stacja ? glb('stacja') : null]) : [await loader.loadAsync(`${bakeDir}/scene.gltf`)];
 const mapa = (n) => `${bakeDir}/${n}.${meta.paczka ? 'webp' : 'png'}`;
 const root = gltf.scene;
 scene.add(root);
 const swiatlo = new Swiatlo(renderer, scene, bakeDir, meta);
-await swiatlo.start(root, gltf.parser.associations);
+await swiatlo.start([{ gltf, irr: 'irr.bin' }, ...(stacja ? [{ gltf: stacja, irr: 'irr-stacja.bin' }] : [])]);
+if (stacja) { // materiały wspólne z domem mają w stacja.glb samą nazwę
+  const domowe = new Map();
+  root.traverse((o) => { if (o.isMesh) domowe.set(o.material.name, o.material); });
+  stacja.scene.traverse((o) => { if (o.isMesh) o.material = domowe.get(o.material.name) ?? o.material; });
+  root.add(stacja.scene);
+}
 const { lightmap } = swiatlo;
 const niebo = new Niebo(scene);
 // Skrzydła drzwi i okien: po podliczeniu wierzchołków, bo zmienia rodziców siatek
@@ -187,10 +192,10 @@ root.traverse((o) => {
 // Kolizje: wszystko z lightmapą (szyby nie, ale okna i tak blokuje ściana pod parapetem) i duże sprzęty
 // z GI na wierzchołkach (lodówka, wałek tapczanu, pufa), do tego pole i stacja. Firanki, ubrania i rośliny nie zatrzymują.
 const SOLID = /^(emalia|skaj|panterka|pole|laka|st_(cegla|cegla_j|beton|asfalt|trelinka|tluczen|podklad|trawa|tynk|plyta|okno|wagon|czarny))$/;
-// Bez okolicy zostaje jej grunt i las za torami, bo zamykają pole. Siatek nie usuwać: irr.bin wariantów liczy je po kolei.
+// Surowy bake ma wszystko w jednym pliku, więc stację trzeba w nim ukryć. Grunt pasa i las za torami zostają, bo zamykają pole.
 if (!OKOLICA) {
   root.traverse((o) => { if (o.isMesh && /^stacja_(?!grunt|las)/.test(o.geometry.userData.nazwa ?? '')) o.visible = false; });
-  swiatlo.odslonZ = /^stacja_grunt/;
+  swiatlo.odslonZ = /^stacja_grunt.*trawa/; // sam teren stacji; ozimina obok ma prawdziwy cień działki
 }
 const colliders = [];
 root.traverse((o) => {

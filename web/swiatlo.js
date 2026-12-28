@@ -87,15 +87,17 @@ export class Swiatlo {
     this.mapyIzb = new MapyIzb(renderer);
   }
 
-  // root: wczytana scena; siatki z _irr dostają własny bufor, do którego trafia suma wariantów
-  async start(root, asocjacje) {
+  // sceny: [{ gltf, irr: plik irradiancji wariantów }]; siatki z _irr dostają własny bufor, do którego trafia suma wariantów
+  async start(sceny) {
     // Próbny bake może nie mieć map izb: wtedy połysk wszędzie bierze mapę z podwórza
     this.pozycjeIzb = await fetch(`${this.katalog}/rooms.json`).then((r) => (r.ok ? r.json() : null));
     if (this.pozycjeIzb) this.mapyIzb.wlacz(this.pozycjeIzb);
-    const siatki = [];
-    root.traverse((o) => { if (o.geometry?.attributes._irr) siatki.push(o); });
-    const klucz = (o) => { const a = asocjacje.get(o); return a.meshes * 1e4 + (a.primitives ?? 0); };
-    siatki.sort((a, b) => klucz(a) - klucz(b));
+    this.plikiIrr = sceny.map((s) => s.irr);
+    const siatki = sceny.flatMap(({ gltf }) => {
+      const l = [], klucz = (o) => { const a = gltf.parser.associations.get(o); return a.meshes * 1e4 + (a.primitives ?? 0); };
+      gltf.scene.traverse((o) => { if (o.geometry?.attributes._irr) l.push(o); });
+      return l.sort((a, b) => klucz(a) - klucz(b));
+    });
     const ile = siatki.reduce((s, o) => s + o.geometry.attributes._irr.count, 0), baza = new Float32Array(ile * 3);
     let poz = 0;
     for (const o of siatki) {
@@ -116,7 +118,7 @@ export class Swiatlo {
       fetch(`${kat}/bake.json`).then((r) => r.json()),
       obraz(`${kat}/lightmap-rgbm.${roz}`, THREE.NearestFilter), obraz(`${kat}/lightmap-dir.${roz}`, THREE.LinearFilter),
       loadProbeData(kat, this.meta.probes), niebo ? hdr(this.meta.environment.file) : null,
-      irr ?? (p ? fetch(`${kat}/irr.bin`).then((r) => r.arrayBuffer()).then((b) => rozpakuj(new Uint32Array(b))) : irrSurowa(kat)),
+      irr ?? (p ? Promise.all(this.plikiIrr.map((n) => fetch(`${kat}/${n}`).then((r) => r.blob()))).then((l) => new Blob(l).arrayBuffer()).then((b) => rozpakuj(new Uint32Array(b))) : irrSurowa(kat)),
       ...(this.pozycjeIzb ? IZBY.map((n) => hdr(`env-${n}.hdr`)) : []),
     ]);
     return { meta, e, d, sondy, env, envIzb, irr: irrW };
