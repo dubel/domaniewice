@@ -1,6 +1,6 @@
 # Raport: spacer po domu w Domaniewicach
 
-Stan na 28.12.2026, popołudnie: doszła stacja kolejowa w osobnym trybie, z nowym bake'iem siedmiu wariantów i nowym początkiem trailera. Kod stacji jest w repo, a strona ma jeszcze wersję sprzed niej.
+Stan na 28.12.2026, popołudnie: doszła stacja kolejowa w osobnym trybie, z nowym bake'iem siedmiu wariantów i nowym początkiem trailera. Repo i strona mają już stację.
 
 ## 0. Co nowego
 
