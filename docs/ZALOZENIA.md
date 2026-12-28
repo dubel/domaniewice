@@ -47,6 +47,13 @@ Kształt pochodzi z rekonstrukcji SfM klatek nagrań (model frontu 108 klatek, t
 - Usunięte na prośbę zleceniodawcy, choć są na nagraniu: pierzyny (poza tą na okrągłym stole), zielona torba i rolka papieru; to rzeczy ze sprzątania przed rozbiórką.
 - Podłoga sieni jako klepisko: informacja od zleceniodawcy (W).
 
+## Stacja kolejowa
+
+- Wymiary budynku i układ torów zmierzone ze współczesnych zdjęć na wolnej licencji, OpenStreetMap i ortofotomapy (błąd dopasowania: mediana 2,9 px).
+- Stan jest mieszany: dzisiejsza cegła, zamurowane okna skrzydła i perony, bez graffiti, plakatów, krat i anten. W 2013 stacja mogła mieć inne perony.
+- Bok i tył od placu są na zdjęciach częściowo zasłonięte; układ okien tylnej ściany to po części domysł.
+- Dwa wagony na bocznicy, skrzynka pocztowa i ławki to rekwizyty. Nastawni nie ma, bo nie znam jej wyglądu.
+
 ## Pytania do rodziny
 1. Czy dom miał od strony okien bliżej 7,5 czy 8 m?
 2. Czy drzwi z kuchni do pokoju były bliżej okien, czy bliżej środka domu (przy piecu)?

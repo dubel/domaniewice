@@ -19,6 +19,7 @@ Plik do wznowienia pracy po utracie kontekstu. Potok: docs/POTOK.md, założenia
 - [x] Dwór według nagrań: stodoła na piasku, ozimina, drzewa z kartami gałązek, tylny płot z bramą, łąka i koleiny, pyłki i muszki.
 - [x] Izby: podarta tapeta, pajęczyny, kurz, wytarte przejścia, okleina zamiast desek, ryngraf.
 - [x] „Kamera z 2013” (klawisz K), głębia ostrości w trailerze.
+- [x] Stacja kolejowa: budynek, perony, tory, trakcja, wagony; klawisz J, trzy ujęcia w trailerze. Przed publikacją zdecydować o jej położeniu (zdradza, gdzie stał dom).
 - [ ] Dalej: punkt 7 w docs/RAPORT.md (zdjęcia z bliska), kałuże i krople na szybach.
 
 ## Zasady

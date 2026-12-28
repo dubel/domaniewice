@@ -102,7 +102,7 @@ export class Swiatlo {
       const a = o.geometry.attributes._irr, wy = new THREE.BufferAttribute(new Float32Array(a.count * 3), 3).setUsage(THREE.DynamicDrawUsage);
       for (let i = 0; i < a.count; i++) { baza[poz + i * 3] = a.getX(i); baza[poz + i * 3 + 1] = a.getY(i); baza[poz + i * 3 + 2] = a.getZ(i); }
       o.geometry.setAttribute('_irr', wy);
-      this.wierzcholki.push([wy, poz]);
+      this.wierzcholki.push([wy, poz, o.geometry.userData.nazwa ?? '']);
       poz += a.count * 3;
     }
     this.warianty.set('chmury', await this.wczytaj('chmury', baza));
@@ -169,6 +169,13 @@ export class Swiatlo {
       wy.fill(0);
       for (const { irr, g } of w) for (let i = 0; i < wy.length; i += 3) { wy[i] += irr[poz + i] * g[0]; wy[i + 1] += irr[poz + i + 1] * g[1]; wy[i + 2] += irr[poz + i + 2] * g[2]; }
       a.needsUpdate = true;
+    }
+    if (this.odslonZ) { // grunt spod ukrytych brył: ich wypalony cień podciągnięty do światła otwartego pola (górny kwartyl)
+      const grunt = this.wierzcholki.filter(([, , nazwa]) => this.odslonZ.test(nazwa)).map(([a]) => a.array);
+      for (let k = 0; k < 3; k++) {
+        const v = grunt.flatMap((a) => Array.from({ length: a.length / 3 }, (_, i) => a[i * 3 + k])).sort((a, b) => a - b), pole = v[Math.floor(v.length * 0.75)];
+        for (const a of grunt) for (let i = k; i < a.length; i += 3) a[i] = Math.max(a[i], pole);
+      }
     }
     updateProbeGrid(this.sondy, w.map(({ sondy, g }) => [sondy, g]));
 
