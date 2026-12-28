@@ -22,6 +22,7 @@
 //   lustro=0                        lustro w pokoju bez odbicia (profilowanie)
 //   taa=0                           bez wygładzania w czasie, za to MSAA 4× (porównania, profilowanie)
 //   film=0..1                       ziarno, winieta, rozszczepienie barw i poświata obiektywu (domyślnie 1, klawisz F)
+//   kamera=2013                     obraz jak z nagrań: balans bieli, ostrzenie, przepalenia, kompresja (klawisz K)
 // Sterowanie: klik = chodzenie (pointer lock), WASD / strzałki, Shift bieg, C kucanie, Esc koniec; E drzwi, okna, włączniki i ogień w piecu,
 // L żarówka w izbie, T pora dnia, P pogoda, M dźwięk, F obraz filmowy/surowy, H panel, [ ] ekspozycja.
 // Pad Xbox: gałki chodzenie i rozglądanie, LT lub L3 bieg, A drzwi/okna/włączniki, B kucanie, X żarówka, Y pora dnia,
@@ -320,8 +321,8 @@ function applyMode() {
     if (!m) return;
     o.material = mode === 'irradiance' ? m.white : mode === 'mask' ? maskMaterial : m.lit;
   });
-  const opis = walker.active ? 'WASD chodzenie · Shift bieg · C kucanie · E drzwi, okna, światło · T pora · P pogoda · M dźwięk · F obraz · H panel · Esc koniec'
-    : 'kliknij, aby wejść (na padzie: Menu)\nWASD i mysz, Shift bieg, C kucanie · E drzwi, okna, włączniki · L żarówka\nT pora dnia · P pogoda · M dźwięk · F obraz filmowy · H panel · Esc koniec\n' +
+  const opis = walker.active ? 'WASD chodzenie · Shift bieg · C kucanie · E drzwi, okna, światło · T pora · P pogoda · M dźwięk · F obraz · K kamera z 2013 · H panel · Esc koniec'
+    : 'kliknij, aby wejść (na padzie: Menu)\nWASD i mysz, Shift bieg, C kucanie · E drzwi, okna, włączniki · L żarówka\nT pora dnia · P pogoda · M dźwięk · F obraz filmowy · K kamera z 2013 · H panel · Esc koniec\n' +
       'Pad: gałki, LT bieg, B kucanie · A drzwi, okna, włączniki · X żarówka\nY pora dnia · RB pogoda · LB dźwięk · View panel · Menu koniec';
   menu.hidden = walker.active || params.get('hud') === '0';
   for (const b of menu.querySelectorAll('button')) b.setAttribute('aria-pressed', b.dataset.pole === 'ogien' ? ogien.pali : b.dataset.pole === 'lampy' ? swiatlo.lampy.has(b.dataset.o) : swiatlo[b.dataset.pole] === b.dataset.o);
@@ -330,6 +331,23 @@ function applyMode() {
     `ekspozycja ${pipeline.ev >= 0 ? '+' : ''}${pipeline.ev.toFixed(2)} EV · 1 pełny · 2 irradiancja · 3 maska · [ ] EV · Q skala\n${opis}`;
   perf.style.display = panel ? '' : 'none';
   hud.style.display = params.get('hud') === '0' || (walker.active && !panel) ? 'none' : '';
+}
+
+// Kamera z 2013 (klawisz K): ostrzy na środek kadru
+const promien = new THREE.Raycaster();
+promien.firstHitOnly = true;
+let odleglosc = 3, pomiarAt = 0, cieciePrzed = true;
+pipeline.kamera.wlaczona = params.get('kamera') === '2013';
+function ostrz(dt) {
+  if (!pipeline.kamera.wlaczona) return;
+  const ciecie = cieciePrzed || pipeline.reset;
+  if (ciecie || performance.now() - pomiarAt > 120) {
+    pomiarAt = performance.now();
+    promien.setFromCamera(new THREE.Vector2(), camera);
+    odleglosc = promien.intersectObjects(colliders, false)[0]?.distance ?? 40;
+  }
+  pipeline.kamera.update(dt, camera, odleglosc, pipeline.wnetrze, swiatlo.lampy.has(izba(camera.position)), ciecie);
+  cieciePrzed = false;
 }
 
 // Akcje wspólne dla klawiatury i pada
@@ -345,6 +363,7 @@ const akcje = {
   KeyL: () => { if (izba(camera.position)) przelaczLampe(izba(camera.position)); },
   KeyM: () => { dzwiek.ustaw(!dzwiek.wlaczony); komunikat(dzwiek.wlaczony ? 'dźwięk włączony' : 'dźwięk wyłączony'); },
   KeyF: () => { pipeline.film = pipeline.film > 0 ? 0 : 1; kurz.ustaw(pipeline.film > 0 ? swiatlo.niebo.slonce : null); komunikat(pipeline.film > 0 ? 'obraz filmowy' : 'obraz surowy'); },
+  KeyK: () => { pipeline.kamera.wlaczona = !pipeline.kamera.wlaczona; cieciePrzed = true; komunikat(pipeline.kamera.wlaczona ? 'kamera z 2013' : 'obraz filmowy'); },
   KeyH: () => { panel = !panel; applyMode(); },
 };
 const pad = new Pad(walker, {
@@ -423,6 +442,7 @@ renderer.setAnimationLoop(() => {
   pipeline.wnetrze += ((wewnatrz(camera.position) ? 1 : 0) - pipeline.wnetrze) * (pipeline.reset ? 1 : 1 - Math.exp(-dt * 3));
   const jasnaIzba = swiatlo.lampy.has(izba(camera.position)) || (ogien?.moc > 0.5 && izba(camera.position) === 'kuchnia'), noc = swiatlo.pora === 'noc' && !jasnaIzba ? 1 : 0; // przy żarówce i ogniu oko widzi barwy
   burza.update(dt, camera, jasnaIzba);
+  ostrz(dt);
   pipeline.noc += (noc - pipeline.noc) * (pipeline.reset ? 1 : 1 - Math.exp(-dt * 2));
   if (walker.active && performance.now() - celAt > 90) {
     celAt = performance.now();

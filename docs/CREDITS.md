@@ -38,6 +38,11 @@ Pobrane ze Sketchfab na licencji [CC BY 4.0](https://creativecommons.org/license
 | [Retro TV](https://sketchfab.com/3d-models/retro-tv-2c695048a18d4f6a82ae77179df6221d) | [Maxim Mavrichev](https://sketchfab.com/mvrc.art) | użyte tylko gałka i skale programatora, obudowa własna |
 | [Oil Lamp lowpoly](https://sketchfab.com/3d-models/oil-lamp-lowpoly-87aa46eb6d3242f699cb1b9fb3cfa4eb) | [Vyacheslav_SD](https://sketchfab.com/Vyacheslav_SD) | korpus przyciemniony do brązu z nagrania, skala |
 | [Bucket](https://sketchfab.com/3d-models/bucket-213625e02be24d16944aa4aa458bff5a) | [AJAY DHUNGANA](https://sketchfab.com/ajay896) | skala |
+| [Old Wooden Barn (Asbestos Roof)](https://sketchfab.com/3d-models/old-wooden-barn-asbestos-roof-2139b2cb95414ca99b7c946301671305) | ProsteObiekty | usunięte podłoże modelu, mniejsze tekstury, skala; stoi na końcu działki |
+| [High Detail Elm Tree Collection](https://sketchfab.com/3d-models/high-detail-elm-tree-collection-0fee36ee370244688c91ab430f87b039) | Jagobo | tylko tekstura kory i sylwetki drzew na horyzoncie |
+| [Linden tree](https://sketchfab.com/3d-models/linden-tree-c0c3aa73cc9945d2a36c01a0d8d6d4bb) | intice184 (Georgeous) | tylko gałązki i liście, złożone w atlas |
+| [Maple Trees Pack](https://sketchfab.com/3d-models/maple-trees-pack-lowpoly-game-ready-lods-b5d2833c258f4054a01ee2b4ef85adf0) | lolipop_1707 | tylko sylwetki na horyzoncie |
+| [Five Birch Trees Pack](https://sketchfab.com/3d-models/five-birch-trees-pack-lowpoly-lods-08fe5117138e4fdaa7ca440ef1201e07) | lolipop_1707 | tylko sylwetki na horyzoncie |
 
 Z [Poly Haven](https://polyhaven.com) na licencji CC0; pobiera je `narzedzia/pobierz_modele.py`.
 
@@ -45,6 +50,7 @@ Z [Poly Haven](https://polyhaven.com) na licencji CC0; pobiera je `narzedzia/pob
 | --- | --- |
 | [Enamel pot](https://polyhaven.com/a/pot_enamel_01) | przemalowany na granatową emalię bez wzoru, skala |
 | [Plastic thermos](https://polyhaven.com/a/plastic_thermos) | korpus przemalowany na brązowo |
+| [Pine sapling](https://polyhaven.com/a/pine_sapling_medium) | tylko sylwetka na horyzoncie |
 | [Rusted spade](https://polyhaven.com/a/rusted_spade_01), [Old tyre](https://polyhaven.com/a/old_tyre) | bez zmian |
 
 ## Muzyka trailera

@@ -1,6 +1,7 @@
 // Test akcji: E na drzwiach, oknach i włącznikach (przez celownik), kolizja zamkniętych drzwi, L, T, P, kucanie i pad
 // (podstawione navigator.getGamepads, bez prawdziwego urządzenia).
 // Użycie: node narzedzia/akcje_test.mjs ["bake=../build/bake/test"]. Kod wyjścia 1, gdy któraś próba zawiedzie.
+// CZESC=1 i CZESC=2 można puścić równolegle (po ok. 45 s).
 import { openViewer } from './shot.mjs';
 
 const { browser, page, errors = [] } = await openViewer(`hud=0&${process.argv[2] ?? ''}`, { width: 480, height: 270 });
@@ -32,6 +33,8 @@ const idz = (od, dokad) => page.evaluate((a, b) => {
   return Math.hypot(b[0] - camera.position.x, b[1] - camera.position.z) < 0.2;
 }, od, dokad);
 
+const czesc = process.env.CZESC; // 1: skrzydła, światło, ogień, firanki; 2: kucanie, burza, odbicia, kamera, pad; bez niej wszystko
+if (czesc !== '2') {
 // Drzwi: [nazwa, z którego miejsca, przejście od -> do]; środek otwartego skrzydła jest w ruch.json
 const DRZWI = [['drzwi_dwor', [5.3, 1.6, -0.9], [5.32, 1.2], [5.32, -1.0]], ['drzwi_kuchnia', [5.4, 1.6, -1.6], [5.4, -1.55], [3.4, -1.55]], ['drzwi_pokoj', [1.7, 1.6, -4.4], [1.84, -2.2], [1.84, -4.2]]];
 for (const [nazwa, skad, a, b] of DRZWI) {
@@ -161,6 +164,8 @@ for (const [k, pole] of [['t', 'pora'], ['p', 'pogoda']]) {
   });
   proba('złota godzina: słońce, potem znów chmury', z[0] === 'złota godzina, słońce' && z[1] === 'noc, pochmurno', z);
 }
+}
+if (czesc !== '1') {
 // Kucanie: wysokość oczu, wolniejszy chód, wstawanie pod niskim stropem
 const kucanie = await page.evaluate(() => {
   const { walker: w, camera, setCamera, colliders, THREE } = window.__view, krok = (n) => { for (let i = 0; i < n; i++) w.update(1 / 60, true); };
@@ -224,6 +229,18 @@ const odbicia = await page.evaluate(async () => {
 });
 proba('odbicia izb: idą za porą i żarówką', odbicia.wl === 1 && odbicia.dzien.every((x) => x > 0) && odbicia.noc.every((x, i) => x < 0.05 * odbicia.dzien[i]) && odbicia.lampa[0] > 20 * odbicia.noc[0]
   && odbicia.lampa[0] > 5 * odbicia.lampa[1] && odbicia.moc[0] && !odbicia.moc[1] && odbicia.po, odbicia);
+// Kamera z 2013: K włącza i wyłącza, ostrość jest od razu na ścianie przed kamerą, a po przeniesieniu wzroku dojeżdża z opóźnieniem
+const k2013 = await page.evaluate(async () => {
+  const v = window.__view, { kamera } = v.pipeline, czekaj = (ms) => new Promise((r) => setTimeout(r, ms));
+  const klawisz = () => dispatchEvent(new KeyboardEvent('keydown', { code: 'KeyK', key: 'k' }));
+  v.setCamera([2.5, 1.5, -6.0], [0.1, 1.5, -6.9]); klawisz(); await czekaj(400);
+  const wy = { wlaczona: kamera.wlaczona, daleko: kamera.ostrosc };
+  v.camera.position.set(0.8, 1.5, -6.6); await czekaj(200); wy.zaraz = kamera.ostrosc; await czekaj(2600); wy.blisko = kamera.ostrosc; wy.cel = kamera.cel;
+  klawisz(); wy.wylaczona = !kamera.wlaczona;
+  return wy;
+});
+proba('kamera z 2013: K przełącza, ostrość dojeżdża z opóźnieniem', k2013.wlaczona && k2013.wylaczona && k2013.daleko < 0.8 && Math.abs(k2013.zaraz - k2013.daleko) < 0.15
+  && k2013.blisko > 0.9 && Math.abs(k2013.blisko - k2013.cel) < 0.1, k2013);
 // Pad: Menu wchodzi bez blokady wskaźnika, gałki ruszają i obracają, B kuca, A używa, Menu wychodzi
 const pad = await page.evaluate(async () => {
   const v = window.__view, { walker: w, camera } = v, g = { connected: true, mapping: 'standard', axes: [0, 0, 0, 0], buttons: Array.from({ length: 17 }, () => ({ pressed: false, value: 0 })) };
@@ -248,6 +265,7 @@ proba('pad: Menu wchodzi bez blokady wskaźnika', pad.wszedl && pad.bezBlokady, 
 proba('pad: lewa gałka chodzi, martwa strefa trzyma', pad.przeszedl > 0.3 && pad.dryf < 0.02, pad);
 proba('pad: prawa gałka obraca w prawo', pad.obrot > 0.4, pad);
 proba('pad: B kuca, A używa, Menu wychodzi', pad.oczy < 1.1 && pad.akcja && pad.wyszedl, pad);
+}
 await browser.close();
 console.table(wyniki);
 const ok = wyniki.every((w) => w.ok);

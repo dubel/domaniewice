@@ -3,6 +3,7 @@
 // luminance (mip chain down to 1x1, adapted over time), temporal antialiasing (jittered projection, depth reprojection) before metering, bloom on the exposed image, then AgX to screen.
 import * as THREE from 'three';
 import { FullScreenQuad } from 'three/addons/postprocessing/Pass.js';
+import { Kamera2013 } from './kamera2013.js';
 import { UnrealBloomPass } from 'three/addons/postprocessing/UnrealBloomPass.js';
 
 const LUM_SIZE = 256; // luminance target; its last mip (level 8) is the average
@@ -291,6 +292,7 @@ export class HdrPipeline {
     // Bloom works on the exposed image, so its threshold means "brighter than display white".
     this.bloom = new UnrealBloomPass(new THREE.Vector2(1, 1), bloom, 0.2, 2.5);
     this.poswiata = bloom;
+    this.kamera = new Kamera2013(); // zastępuje ostatnie przejście, gdy włączona
   }
 
   // Debug readback of the adapted average luminance (stalls the GPU; not for every frame).
@@ -313,6 +315,7 @@ export class HdrPipeline {
     this.zebrane = 0;
     this.bloom.setSize(w, h);
     this.outputQuad.material.uniforms.rozmiar.value.set(w, h);
+    this.kamera.setSize(w, h);
   }
 
   render(scene, camera, dt) {
@@ -395,8 +398,9 @@ export class HdrPipeline {
     const u = this.adaptQuad.material.uniforms;
     u.lum.value = this.lum.texture;
     u.previous.value = prev.texture;
-    u.blend.value = this.reset ? 1 : 1 - Math.exp(-dt * this.adaptRate);
-    u.blendJasno.value = this.reset ? 1 : 1 - Math.exp(-dt * this.adaptRate * 2);
+    const tempo = this.adaptRate * (this.kamera.wlaczona ? 1.8 : 1); // automat aparatu jest szybszy niż oko
+    u.blend.value = this.reset ? 1 : 1 - Math.exp(-dt * tempo);
+    u.blendJasno.value = this.reset ? 1 : 1 - Math.exp(-dt * tempo * 2);
     this.reset = false;
     this.frame++;
     this.previousViewProjection.multiplyMatrices(camera.projectionMatrix, camera.matrixWorldInverse);
@@ -412,7 +416,7 @@ export class HdrPipeline {
     e.limit.value = this.limit;
     e.adaptJasne.value = this.adaptJasne ?? this.adapt;
     e.reference.value = this.reference;
-    e.wnetrze.value = this.wnetrze;
+    e.wnetrze.value = this.kamera.wlaczona ? 0 : this.wnetrze; // aparat przepala okna
     e.noc.value = this.noc;
     r.setRenderTarget(this.exposed);
     this.exposeQuad.render(r);
@@ -422,6 +426,7 @@ export class HdrPipeline {
     this.bloom.strength = this.poswiata * (1 + 0.6 * film);
     this.bloom.render(r, null, this.exposed, dt, false);
 
+    if (this.kamera.wlaczona) { this.kamera.render(r, this.exposed.texture, this.frame % 61, this.noc); return; }
     const w = this.outputQuad.material.uniforms;
     w.image.value = this.exposed.texture;
     w.film.value = film;

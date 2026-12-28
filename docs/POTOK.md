@@ -85,9 +85,19 @@ Meble i piec kuchni buduje `blender/kuchnia_meble.py`. Trzon kominowy z zamurowa
 
 Wszystko w ostatnim przejściu `web/post.js`, siła `film=0..1` (klawisz F): ziarno zależne od jasności, winieta cos⁴, rozszczepienie barw tylko przy brzegach, cieplejsza i mocniejsza poświata okien. Do tego kurz w smugach słońca (`kurz.js`), szybsza adaptacja do jasnego niż do ciemnego i oddech kamery w miejscu (`walk.js`). Porównania z kadrami robi się z `film=0`, bo winieta zmienia tony.
 
+## Kamera z 2013
+
+`web/kamera2013.js`, klawisz K albo `kamera=2013`. Zastępuje ostatnie przejście `web/post.js` dwoma: „obiektyw i matryca” (ostrzenie, balans bieli, twarda krzywa bez ramienia, szum w cieniach) oraz „kodek” (barwa 4:2:0, wyostrzanie z obwódkami, bloki 8×8 mocniejsze w ruchu). Autofokus mierzy promieniem odległość środka kadru, zauważa zmianę po ok. pół sekundy, przejeżdża i wraca. Balans bieli powoli pływa, w izbie mocniej niż na dworze; żarówkę koryguje tylko częściowo. Krzywa jest dobrana do percentyli jasności kadrów: `narzedzia/tony.py` na zrzutach z `kamera=2013`. Kamera się nie kołysze i to jest celowe.
+
+## Dwór
+
+Drzewa buduje `blender/drzewa.py`: gatunki mają osobne parametry rozgałęzień, a ostatni poziom to karty z atlasu gałązek. Zboże to rzędy co 12,5 cm z półmetrowych kart, dalej przechodzą w teksturę pola; barwę obu zszywa shader. Stodoła (`otoczenie.py: stodola`) stoi na jaśniejszym piasku widocznym na nagraniu, drzwiami do domu. Tekstury dworu powstają w `narzedzia/tekstury_dwor.py`. Pyłki i muszki (`kurz.js: Pylki`, `pylki=0` wyłącza) latają tylko za dnia i bez deszczu, burzy i mgły.
+
+Powtarzalność łamie `web/materialy.js: odmiana`: zmiana odcienia i jasności w skali metrów, kurz na poziomych płaszczyznach, wytarte ścieżki na podłodze. Kosztuje kilka działań w shaderze, bez nowych tekstur.
+
 ## Parametry i klawisze
 
-Parametry URL są opisane na początku `web/main.js`. Klawisze: WASD lub strzałki, Shift bieg, C kucanie, F obraz filmowy lub surowy, E drzwi, okna, włączniki i ogień w piecu, L światło w izbie, T pora dnia, P pogoda, M dźwięk, H panel techniczny, Q skala renderowania, `[` `]` ekspozycja, 1–3 tryby podglądu światła, Esc koniec.
+Parametry URL są opisane na początku `web/main.js`. Klawisze: WASD lub strzałki, Shift bieg, C kucanie, F obraz filmowy lub surowy, K kamera z 2013, E drzwi, okna, włączniki i ogień w piecu, L światło w izbie, T pora dnia, P pogoda, M dźwięk, H panel techniczny, Q skala renderowania, `[` `]` ekspozycja, 1–3 tryby podglądu światła, Esc koniec.
 
 ## Narzędzia kontrolne
 
@@ -100,6 +110,7 @@ Parametry URL są opisane na początku `web/main.js`. Klawisze: WASD lub strzał
 | `.venv/bin/python narzedzia/tony.py` | percentyle jasności i nasycenie |
 | `.venv/bin/python narzedzia/co_to.py <kamera> u,v` | materiał i punkt pod pikselem |
 | `node narzedzia/shot.mjs --gpu "cam=…"` | czas GPU klatki w 1600×900; `ukryj=<regex>` pokazuje koszt materiału |
+| `node narzedzia/shot.mjs --gpu-kamery narzedzia/kamery_gpu.json "bake=…"` | czas GPU ośmiu widoków w jednym wczytaniu, ok. 30 s |
 | `npm run trasa` | przejście podjazd → sień → kuchnia → pokój i próby wejścia w ściany |
 | `node narzedzia/dzwiek_test.mjs` | start dźwięku, głośność, podłoża kroków, skrzypienie okien, pies, kot i pociąg, amplituda kołysania |
 | `node narzedzia/akcje_test.mjs` | drzwi, okna, włączniki i palenisko klawiaturą, kolizja zamkniętych drzwi |
@@ -111,10 +122,10 @@ Parametry URL są opisane na początku `web/main.js`. Klawisze: WASD lub strzał
 ```bash
 CZAS=1800 narzedzia/lim.sh node narzedzia/trailer.mjs build/trailer   # ujęcia, ok. 15 min; po przecinku nazwy, żeby policzyć tylko wybrane
 .venv/bin/python narzedzia/trailer.py                                 # dźwięk, napisy i montaż → build/trailer/domaniewice-trailer.mp4
-PODGLAD=6 node narzedzia/trailer.mjs <katalog>                        # po 6 małych klatek z ujęcia, ok. 30 s
+PODGLAD=6 node narzedzia/trailer.mjs <katalog>                        # po 6 mniejszych klatek z ujęcia
 ```
 
-Ujęcia opisuje `narzedzia/trailer.json` (kamera, pora, pogoda, akcje). Skrypt podmienia zegar strony (`performance.now` i `requestAnimationFrame`), więc animacje idą krokiem 1/120 s niezależnie od szybkości komputera, a kilka kroków uśrednionych w klatkę (`probki`) daje rozmycie ruchu. Cięcia są ułożone pod frazy muzyki.
+Ujęcia opisuje `narzedzia/trailer.json` (kamera, pora, pogoda, akcje). Skrypt podmienia zegar strony (`performance.now` i `requestAnimationFrame`), więc animacje idą krokiem 1/120 s niezależnie od szybkości komputera, a 16 kroków uśrednionych w klatkę (`probki`) daje rozmycie ruchu i głębię ostrości: każdy krok patrzy z innego punktu źrenicy (`przyslona`, promień w metrach) na tę samą płaszczyznę ostrości (`ostrosc`, domyślnie cel kamery). Cięcia są ułożone pod frazy muzyki.
 
 ## Publikacja
 
