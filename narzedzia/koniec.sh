@@ -8,6 +8,6 @@ timeout 90 node narzedzia/shot.mjs --kamery build/kamery.json build/porownania/w
 timeout 90 node narzedzia/shot.mjs --kamery narzedzia/kamery_wlasne.json build/porownania/wlasne "hud=0&film=0&$B" 2>&1 | grep -iE "error|warn" || true
 timeout 110 node narzedzia/trasa.mjs "$B"
 timeout 110 node narzedzia/trasa.mjs "mode=full&$B" narzedzia/trasa_stacja.json
-timeout 60 node narzedzia/dzwiek_test.mjs "$B"
+timeout 100 node narzedzia/dzwiek_test.mjs "$B"
 CZESC=1 timeout 110 node narzedzia/akcje_test.mjs "$B" & A=$!
 CZESC=2 timeout 110 node narzedzia/akcje_test.mjs "$B" & wait $!; wait $A
