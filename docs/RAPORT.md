@@ -1,6 +1,17 @@
 # Raport: spacer po domu w Domaniewicach
 
-Stan na 27.12.2026, bake finalny z prostymi belkami, chlebakiem i lampą gotowy.
+Stan na 28.12.2026: dwór i izby poprawione według nagrań, nowy bake siedmiu wariantów, kamera z 2013. Wszystko tylko lokalnie: strona i repo publiczne mają poprzednią wersję.
+
+## 0. Co nowego po nocy
+
+1. **Stodoła** stoi na jaśniejszym prostokącie piasku przy tylnym ogrodzeniu i bramie, dłuższym bokiem i drzwiami do domu. Podłoże z modelu usunięte, przy ścianach nasypany piasek, trawa i kamienie.
+2. **Dwór:** ozimina w rzędach zamiast neonowej zieleni, łąka i koleiny, nowe lipy, klony, jabłoń, śliwy i wiśnie z korą i gałązkami, tylny płot z bramą i murowanymi słupkami, las na horyzoncie z sylwetek.
+3. **Izby:** podarta tapeta nad kredensem, sfalowania i zacieki, pajęczyny, kurz na poziomych płaszczyznach, wytarte przejścia, okleina na meblach, ryngraf, koło rowerowe przy pufie.
+4. **Pyłki i muszki** na dworze za dnia, widoczne głównie pod słońce.
+5. **Kamera z 2013** (klawisz K): przepalone okna, pływający balans bieli, spóźniony autofokus, szum i kompresja dobrane do nagrań.
+6. **Trailer** z głębią ostrości: `build/trailer/domaniewice-trailer.mp4`, poprzedni w `build/trailer/poprzedni/`.
+
+Zgodnie z listą „czego nie robić” nie ma trybu zdjęcia. Kałuże i krople na szybach zostają na później.
 
 ## 1. Uruchomienie
 
@@ -21,6 +32,7 @@ Otwiera http://127.0.0.1:5191/web/ (serwer tylko lokalny, inny port: `make run P
 | Pora dnia, pogoda (też burza) | T, P | Y, RB |
 | Dźwięk | M | LB |
 | Obraz filmowy / surowy | F | krzyżak w górę |
+| Kamera z 2013 / obraz filmowy | K | brak |
 | Panel techniczny | H | View |
 
 ## 2. Pary kadr / render
@@ -30,7 +42,8 @@ Pliki `build/porownania/web/para_<nazwa>.jpg`, po lewej nagranie, po prawej rend
 | Para | Ocena |
 | --- | --- |
 | `front` | najlepsza: okna, firanki, deski i pędy na swoich miejscach, błąd 2 px |
-| `tyl` | bryła, mech i drzwi zgodne; deski przy oborze ułożone inaczej, gruz inny |
+| `tyl_ukos` | bryła, mech i drzwi zgodne; deski przy oborze ułożone inaczej, gruz inny |
+| `tyl_daleko`, `tyl` | nieporównywalne od tej wersji: nagrywający stał tam, gdzie teraz jest ściana stodoły, a widok na oborę częściowo zasłaniają wiśnie. Na nagraniu z 2013 nie ma ani stodoły, ani tych wiśni; są według wspomnień |
 | `szczyt` | drabina, okna i pnącza zgodne; podwalina jaśniejsza niż na nagraniu |
 | `drzwi` | układ zgodny; pnącza na nagraniu są gęstsze i ciemniejsze |
 | `drzewa` | pnie i słupki zgodne; kora i ściółka uproszczone |
@@ -55,26 +68,18 @@ Mediana przesunięcia kadr ↔ render przy szerokości 1920 px: na zewnątrz 2�
 
 Radeon 860M, 1600×900, profil zasilania „balanced”, mediana:
 
-| Widok | ms |
-| --- | --- |
-| Podjazd (start), pochmurno, obraz surowy | 9,0 |
-| Podjazd (start), pochmurno, obraz filmowy (domyślny) | 9,0 |
-| Podjazd, deszcz / burza | 9,8 / 9,7 |
-| Podjazd, złota godzina | 9,5 |
-| Tył domu, złota godzina | 8,9 |
-| Kuchnia | 8,6 |
-| Kuchnia z ogniem w piecu, dzień / noc * | 8,3 / 8,3 |
-| Otwarte palenisko z bliska * | 7,6 |
-| Kuchnia, słoneczny wieczór z kurzem w smugach | 8,3 |
-| Pokój | 9,5 |
-| Lustro w pokoju z 1 m / z 2,6 m (bez odbicia z 1 m *: 7,7) | 9,3 / 9,1 |
-| Sień | 9,1 |
+| Widok | Pochmurno | Deszcz | Kamera z 2013 |
+| --- | --- | --- | --- |
+| Podjazd (start) | 9,7 | 10,5 | 10,1 |
+| Lipy | 9,3 | 10,2 | 9,7 |
+| Pole | 6,0 | 6,7 | 6,6 |
+| Stodoła | 6,8 | 7,5 | 7,2 |
+| Tylna brama | 7,0 | 7,5 | 7,7 |
+| Korony drzew z dołu (najcięższy) | 11,5 | 12,2 | 11,8 |
+| Powrót od stodoły do domu | 9,2 | 9,9 | 9,5 |
+| Kuchnia | 10,4 | 11,0 | 11,2 |
 
-\* Zmierzone przed dodaniem lokalnych odbić, które kosztują we wnętrzach 0,3–0,7 ms.
-
-Przy obciążonym laptopie zdarzały się chwilowe skoki do 14–18 ms, także w widoku startowym. Po odczekaniu wracały wartości z tabeli.
-
-Poprzednia wersja miała 11,5–12,6 ms. Różnicę daje TAA z MSAA 2× zamiast samego MSAA 4×.
+Powtarza to jedno polecenie: `node narzedzia/shot.mjs --gpu-kamery narzedzia/kamery_gpu.json "bake=../build/bake/paczka"`. Przed tą turą podjazd miał 9,0 ms, a kuchnia 8,6 ms: podrożały drzewa i zużycie powierzchni w shaderze. Pokoju, sieni, lustra, ognia i złotej godziny nie mierzyłem ponownie; poprzednio były w granicach 7,6–9,5 ms.
 
 To mieści się w 60 kl./s (16,7 ms) z zapasem. W 2880×1920 będzie za wolno: klawisz `Q` obniża skalę renderowania. RTX 4060 nie sprawdzałem.
 
@@ -82,7 +87,7 @@ To mieści się w 60 kl./s (16,7 ms) z zapasem. W 2880×1920 będzie za wolno: k
 
 **Gotowe i sprawdzone testami:** kucanie (także pod niskim stropem), pad na podstawionym urządzeniu, skrzypienie okien i drzwi, ruch okna na wietrze, cała trasa podjazd → sień → kuchnia → pokój, kolizje, trzy pary drzwi i trzy okna, lodówka (ruch, przejście obok, dźwięk), firanki przy otwartym i zamkniętym oknie, złota godzina, włączniki, rozpalanie i gaszenie ognia (drzwiczki i menu), dźwięk paleniska i włącznika, kroki na betonie, trawie, klepisku i deskach, start i wyciszanie dźwięku, kołysanie kamery (13 mm w pionie, 8 mm w bok).
 
-Położenie słońca jest policzone dla Domaniewic i 4.05.2013. Front patrzy na południe, więc o złotej godzinie jest w cieniu, a świecą szczyt od strony pola i tył domu. Kolorowe plamy na ścianach i sufitach usunięte w bakerze (`docs/POTOK.md`). Jasność zgodna z kadrami: mediana na zewnątrz 92 wobec 90, we wnętrzach 54 wobec 61. TAA zmniejsza migotanie gałęzi z 2,8 do 0,9, a pnączy z 7,5 do 1,4.
+Położenie słońca jest policzone dla Domaniewic i 4.05.2013. Front patrzy na południe, więc o złotej godzinie jest w cieniu, a świecą szczyt od strony pola i tył domu. Kolorowe plamy na ścianach i sufitach usunięte w bakerze (`docs/POTOK.md`). Jasność zgodna z kadrami: mediana na zewnątrz 97 wobec 90, we wnętrzach 52 wobec 61. TAA zmniejsza migotanie gałęzi z 2,8 do 0,9, a pnączy z 7,5 do 1,4.
 
 **Ogień w piecu:** rozpala go E na małych drzwiczkach paleniska albo przycisk w menu. Drzwiczki się otwierają, w środku widać żar i płomienie, a w szczelinach między kręgami obu fajerek prześwituje czerwień. Blask pada na podłogę i całą kuchnię, najlepiej widać go nocą bez żarówki. Na nagraniach w piecu się nie pali, więc ogień jest dorobiony.
 
@@ -101,7 +106,9 @@ Położenie słońca jest policzone dla Domaniewic i 4.05.2013. Front patrzy na 
 - Nagrania pieca węglowego na jasnej licencji nie znalazłem: dźwięk to ciąg kotła na drewno zmieszany z trzaskami kominka.
 - Zamknięcie drzwi nie przyciemnia izby: ściany mają światło wypalone przy drzwiach otwartych i oknach zamkniętych.
 - Deszcz to smugi i ciemniejszy grunt, bez kałuż i kropel na szybach.
-- Budynki w tle i linia lasu są uproszczone.
+- Budynki w tle są uproszczone, las na horyzoncie to płaskie sylwetki.
+- Paczka urosła z 239 do 349 MB. `scene.glb` ma 89 MB, a GitHub nie przyjmuje plików powyżej 100 MB, więc przed publikacją dalszych modeli trzeba będzie ją zmniejszyć lub podzielić.
+- Relief na ryngrafie jest słabo czytelny.
 - Lodówka ma kształt i napisy modelu „Morozko-10”, nie tej z nagrania. Nie ma lampki w środku.
 - Szybko poruszające się firanki i skrzydła TAA wygładza słabiej niż resztę obrazu.
 
@@ -116,8 +123,11 @@ Najważniejsze założenia: skala z rozstawu drzew w LiDAR (pamięć mówi 8 m, 
 3. Czy w północnym szczycie było okienko na strych?
 4. Jak otwierały się okna i turkusowe drzwi?
 5. Czy żarówki wisiały bez kloszy?
+6. Jak wyglądała stodoła: wysokość, dach, czy miała jedne szerokie wrota? Obecna to gotowy model, z nagrania pewne jest tylko miejsce.
+7. Co rosło za stodołą i nad gruzowiskiem? Przyjęte są wiśnie i śliwy. Dwie stoją przy gruzowisku i zasłaniają oborę od tyłu, choć w 2013 już ich tam nie było: zostają czy usunąć?
 
 ## 7. Co najbardziej podniesie realizm
 
 1. **Zdjęcia z bliska** (sień, kuchnia, drewno frontu): z 50 cm tekstury z nagrania 1080p są rozmyte.
-2. **Drobne nieregularności w izbach**: brud w narożnikach, sfalowana tapeta, zużyte krawędzie mebli, gęstsze pnącza przy szczycie. Kuchnia i pokój są teraz czystsze i równiejsze niż sień.
+2. **Zdjęcie stodoły i drzew za nią**, nawet w tle: teraz to domysł.
+3. **Kałuże i krople na szybach** w deszczu.
