@@ -124,7 +124,7 @@ Najważniejsze założenia: skala z rozstawu drzew w LiDAR (pamięć mówi 8 m, 
 4. Jak otwierały się okna i turkusowe drzwi?
 5. Czy żarówki wisiały bez kloszy?
 6. Jak wyglądała stodoła: wysokość, dach, czy miała jedne szerokie wrota? Obecna to gotowy model, z nagrania pewne jest tylko miejsce.
-7. Co rosło za stodołą i nad gruzowiskiem? Przyjęte są wiśnie i śliwy. Dwie stoją przy gruzowisku i zasłaniają oborę od tyłu, choć w 2013 już ich tam nie było: zostają czy usunąć?
+7. Co rosło za stodołą i nad gruzowiskiem? Przyjęte są wiśnie i śliwy. Dwie przy gruzowisku zasłaniają oborę od tyłu i w 2013 już ich tam nie było; decyzja z 28.12.2026: zostają.
 
 ## 7. Co najbardziej podniesie realizm
 
