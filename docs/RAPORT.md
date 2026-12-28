@@ -1,15 +1,28 @@
 # Raport: spacer po domu w Domaniewicach
 
-Stan na 28.12.2026: dwór i izby poprawione według nagrań, nowy bake siedmiu wariantów, kamera z 2013. Wszystko tylko lokalnie: strona i repo publiczne mają poprzednią wersję.
+Stan na 28.12.2026, popołudnie: doszła stacja kolejowa w osobnym trybie, z nowym bake'iem siedmiu wariantów i nowym początkiem trailera. Stacja jest tylko lokalnie: strona i repo publiczne mają wersję sprzed niej.
 
-## 0. Co nowego po nocy
+## 0. Co nowego
+
+**Stacja Domaniewice** działa tylko pod adresem `http://127.0.0.1:5191/web/?mode=full`. Bez tego parametru jest sam dom, a plików stacji przeglądarka nie pobiera.
+
+1. **Budynek** z cegły według zdjęć z Wikimedia Commons i Street View, bez graffiti; do tego perony, tory z trakcją, semafor, wagony i zieleń.
+2. **Skok między domem a stacją:** klawisz J albo „Miejsce” w menu.
+3. **Trailer** zaczyna się trzema ujęciami stacji i trwa 129 s. Film sprzed stacji: `build/trailer/poprzedni/domaniewice-trailer-bez-stacji.mp4`.
+4. **Horyzont i pole** w obu trybach: zniknęły kreski na niebie nad lasem i proste krawędzie światła na oziminie.
+
+Pominięta jest nastawnia „Domaniewice Dm”: jest na mapie, ale nie znalazłem zdjęcia, z którego widać jej wygląd.
+
+**Położenie stacji jest zmyślone:** odległość, kierunek od domu i przebieg torów względem domu nie zgadzają się z rzeczywistością, żeby z modelu i kodu nie dało się wyliczyć, gdzie stał dom. Sam budynek, perony i układ torów są zgodne ze źródłami.
+
+Z poprzedniej nocy:
 
 1. **Stodoła** stoi na jaśniejszym prostokącie piasku przy tylnym ogrodzeniu i bramie, dłuższym bokiem i drzwiami do domu. Podłoże z modelu usunięte, przy ścianach nasypany piasek, trawa i kamienie.
 2. **Dwór:** ozimina w rzędach zamiast neonowej zieleni, łąka i koleiny, nowe lipy, klony, jabłoń, śliwy i wiśnie z korą i gałązkami, tylny płot z bramą i murowanymi słupkami, las na horyzoncie z sylwetek.
 3. **Izby:** podarta tapeta nad kredensem, sfalowania i zacieki, pajęczyny, kurz na poziomych płaszczyznach, wytarte przejścia, okleina na meblach, ryngraf, koło rowerowe przy pufie.
 4. **Pyłki i muszki** na dworze za dnia, widoczne głównie pod słońce.
 5. **Kamera z 2013** (klawisz K): przepalone okna, pływający balans bieli, spóźniony autofokus, szum i kompresja dobrane do nagrań.
-6. **Trailer** z głębią ostrości: `build/trailer/domaniewice-trailer.mp4`, poprzedni w `build/trailer/poprzedni/`.
+6. **Trailer** z głębią ostrości: `build/trailer/domaniewice-trailer.mp4`.
 
 Zgodnie z listą „czego nie robić” nie ma trybu zdjęcia. Kałuże i krople na szybach zostają na później.
 
@@ -66,26 +79,30 @@ Mediana przesunięcia kadr ↔ render przy szerokości 1920 px: na zewnątrz 2�
 
 ## 4. Czas GPU
 
-Radeon 860M, 1600×900, profil zasilania „balanced”, mediana:
+Radeon 860M, 1600×900, finalna paczka, mediana w ms, krótkie serie na niewygrzanym laptopie:
 
 | Widok | Pochmurno | Deszcz | Kamera z 2013 |
 | --- | --- | --- | --- |
-| Podjazd (start) | 9,7 | 10,5 | 10,1 |
-| Lipy | 9,3 | 10,2 | 9,7 |
-| Pole | 6,0 | 6,7 | 6,6 |
-| Stodoła | 6,8 | 7,5 | 7,2 |
-| Tylna brama | 7,0 | 7,5 | 7,7 |
-| Korony drzew z dołu (najcięższy) | 11,5 | 12,2 | 11,8 |
-| Powrót od stodoły do domu | 9,2 | 9,9 | 9,5 |
-| Kuchnia | 10,4 | 11,0 | 11,2 |
+| Podjazd (start) | 9,4 | 10,1 | 9,8 |
+| Lipy | 9,0 | 9,8 | 9,4 |
+| Pole | 5,9 | 6,5 | 6,2 |
+| Stodoła | 6,6 | 7,3 | 7,2 |
+| Tylna brama | 6,8 | 7,3 | 7,5 |
+| Korony drzew z dołu (najcięższy) | 10,9 | 11,6 | 11,3 |
+| Powrót od stodoły do domu | 8,9 | 9,3 | 9,2 |
+| Kuchnia | 10,1 | 10,6 | 10,8 |
 
-Powtarza to jedno polecenie: `node narzedzia/shot.mjs --gpu-kamery narzedzia/kamery_gpu.json "bake=../build/bake/paczka"`. Przed tą turą podjazd miał 9,0 ms, a kuchnia 8,6 ms: podrożały drzewa i zużycie powierzchni w shaderze. Pokoju, sieni, lustra, ognia i złotej godziny nie mierzyłem ponownie; poprzednio były w granicach 7,6–9,5 ms.
+Z `mode=full` drożeje tylko powrót od stodoły (9,7 ms), bo widać stamtąd stację. Dwanaście widoków przy samej stacji ma 4,8–8,3 ms, a trzy z nich zmierzone w deszczu 7,5–8,7 ms.
 
-To mieści się w 60 kl./s (16,7 ms) z zapasem. W 2880×1920 będzie za wolno: klawisz `Q` obniża skalę renderowania. RTX 4060 nie sprawdzałem.
+**Długie obciążenie:** pomiar puszcza GPU bez limitu klatek. Po kilkunastu sekundach pracy na 100% w profilu „performance” te same widoki rosną o ok. 60% (kuchnia 17 ms, korony 15–18 ms), a po przerwie wracają do wartości z tabeli. Scena jest ta sama, więc to najpewniej limit mocy laptopa. Przy spacerze z limitem 60 kl./s GPU ma przerwy między klatkami, ale długiego spaceru nie mierzyłem.
+
+Powtarza to `node narzedzia/shot.mjs --gpu-kamery narzedzia/kamery_gpu.json "bake=../build/bake/paczka"`; dla stacji `narzedzia/kamery_stacja.json` z `mode=full`. Mierzyć po kilka widoków z przerwami. Pokoju, sieni, lustra, ognia i złotej godziny nie mierzyłem ponownie; poprzednio były w granicach 7,6–9,5 ms.
+
+W 60 kl./s (16,7 ms) mieści się to z zapasem, dopóki laptop nie zwalnia. W 2880×1920 będzie za wolno: klawisz `Q` obniża skalę renderowania. RTX 4060 nie sprawdzałem.
 
 ## 5. Stan
 
-**Gotowe i sprawdzone testami:** kucanie (także pod niskim stropem), pad na podstawionym urządzeniu, skrzypienie okien i drzwi, ruch okna na wietrze, cała trasa podjazd → sień → kuchnia → pokój, kolizje, trzy pary drzwi i trzy okna, lodówka (ruch, przejście obok, dźwięk), firanki przy otwartym i zamkniętym oknie, złota godzina, włączniki, rozpalanie i gaszenie ognia (drzwiczki i menu), dźwięk paleniska i włącznika, kroki na betonie, trawie, klepisku i deskach, start i wyciszanie dźwięku, kołysanie kamery (13 mm w pionie, 8 mm w bok).
+**Gotowe i sprawdzone testami:** kucanie (także pod niskim stropem), pad na podstawionym urządzeniu, skrzypienie okien i drzwi, ruch okna na wietrze, cała trasa podjazd → sień → kuchnia → pokój, trasa po stacji w `mode=full`, kolizje, trzy pary drzwi i trzy okna, lodówka (ruch, przejście obok, dźwięk), firanki przy otwartym i zamkniętym oknie, złota godzina, włączniki, rozpalanie i gaszenie ognia (drzwiczki i menu), dźwięk paleniska i włącznika, kroki na betonie, trawie, klepisku i deskach, start i wyciszanie dźwięku, kołysanie kamery (13 mm w pionie, 8 mm w bok).
 
 Położenie słońca jest policzone dla Domaniewic i 4.05.2013. Front patrzy na południe, więc o złotej godzinie jest w cieniu, a świecą szczyt od strony pola i tył domu. Kolorowe plamy na ścianach i sufitach usunięte w bakerze (`docs/POTOK.md`). Jasność zgodna z kadrami: mediana na zewnątrz 97 wobec 90, we wnętrzach 52 wobec 61. TAA zmniejsza migotanie gałęzi z 2,8 do 0,9, a pnączy z 7,5 do 1,4.
 
@@ -107,7 +124,8 @@ Położenie słońca jest policzone dla Domaniewic i 4.05.2013. Front patrzy na 
 - Zamknięcie drzwi nie przyciemnia izby: ściany mają światło wypalone przy drzwiach otwartych i oknach zamkniętych.
 - Deszcz to smugi i ciemniejszy grunt, bez kałuż i kropel na szybach.
 - Budynki w tle są uproszczone, las na horyzoncie to płaskie sylwetki.
-- Paczka urosła z 239 do 349 MB. `scene.glb` ma 89 MB, a GitHub nie przyjmuje plików powyżej 100 MB, więc przed publikacją dalszych modeli trzeba będzie ją zmniejszyć lub podzielić.
+- Paczka urosła z 349 do 385 MB (wszystkie pory i tryby razem; przeglądarka pobiera tylko używane). `scene.glb` ma 90 MB, `stacja.glb` 18 MB. Pliki powyżej 90 MB dzielą się same, bo GitHub nie przyjmuje większych niż 100 MB.
+- Okna i drzwi parteru w niskiej części stacji są zasłonięte płytami, a do budynku nie da się wejść.
 - Relief na ryngrafie jest słabo czytelny.
 - Lodówka ma kształt i napisy modelu „Morozko-10”, nie tej z nagrania. Nie ma lampki w środku.
 - Szybko poruszające się firanki i skrzydła TAA wygładza słabiej niż resztę obrazu.

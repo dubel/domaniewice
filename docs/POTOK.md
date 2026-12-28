@@ -17,7 +17,7 @@ Przeliczenie Blender → three: `(x, y, z) → (x, z, −y)`. Metry. Parametr `c
 npm install            # raz
 npm start              # serwer na 127.0.0.1:5191 i przeglądarka
 make run               # to samo, ale sam doinstaluje biblioteki, a w świeżym klonie pobierze paczkę z gałęzi gh-pages
-npm run wszystko       # dźwięki → pobrane modele → scena (12 s) → bake finalny, 7 wariantów światła (ok. 50 min) → paczka (ok. 75 s)
+npm run wszystko       # dźwięki → pobrane modele → scena (12 s) → bake finalny, 7 wariantów światła (ze stacją 2 h 15 min, przedtem ok. 50 min) → paczka (ok. 2 min)
 narzedzia/iteruj.sh    # pętla porównań: scena, bake próbny, kadry obok renderów (ok. 75 s)
 ```
 
@@ -31,7 +31,7 @@ Budowa bakera (raz): `cmake -S baker -B build/baker -G Ninja && cmake --build bu
    Gotowe modele (Sketchfab: lodówka, czajnik, żarówka, kubek, krzesło, okrągły stół, misa, kanka, dwa wiadra, telewizor, lampa naftowa – pliki `.glb` pobiera się ręcznie do `build/modele/`, adresy w CREDITS.md; Poly Haven: garnek, termos, łopata, opona, pobiera je `pobierz_modele.py`) przerabia `modele.py`: robi siatki `.npz` i tekstury, które wstawia `lib.py: model`.
 4. **Scena** (`blender/dom.py`): `bryla.py` (wymiary, funkcje dachu i gruntu), `zewnatrz.py`, `wnetrze.py`, `otoczenie.py`, `drzewa.py`, `pnacza.py`, `materialy.py`. `lib.py` zbiera geometrię w numpy: jedna siatka na parę strefa i materiał. Osobna strefa oznacza osobne odrzucanie poza kadrem (każde drzewo, każda strona pnączy).
 5. **Bake** (`narzedzia/warianty.sh`, pojedynczy: `bake.sh`): kopia gi-bakera w `baker/`, 8 odbić, siedem wariantów tej samej sceny: pochmurne niebo (baza), słońce rano, w dzień, wieczorem i o złotej godzinie, żarówka w kuchni i w pokoju. Lightmapa kierunkowa dla ścian i mebli, irradiancja na wierzchołek dla roślin i tkanin (`WIERZCH`), sondy, mapa otoczenia podwórza i po jednej mapie odbić na izbę (`env-<izba>.hdr`, pozycje w `rooms.json`). Same mapy odbić w gotowym bake'u: `ODBICIA=1 narzedzia/warianty.sh build/bake/dom 128` (ok. 9 min na wszystkie warianty).
-6. **Paczka** (`narzedzia/spakuj.mjs`): `scene.glb` i `stacja.glb` (meshopt, WebP); większy plik jest dzielony na części po 90 MB (`scene.glb`, `scene.glb.1`…, liczby w `bake.json: pliki`), bo GitHub nie przyjmuje plików powyżej 100 MB. Do tego bezstratne WebP lightmap. Pozycje na wspólnym rastrze 1/16384 m; kwantyzacja na siatkę powodowała przenikanie kafli.
+6. **Paczka** (`narzedzia/spakuj.mjs`): `scene.glb` i `stacja.glb` (meshopt, WebP); większy plik jest dzielony na części po 90 MB (`scene.glb`, `scene.glb.1`…, liczby w `bake.json: pliki`), bo GitHub nie przyjmuje plików powyżej 100 MB. Do tego bezstratne WebP lightmap. Baker wygładza światło wierzchołków w każdej siatce osobno, dlatego `zszyj` uśrednia je na oziminie przy pasie stacji: bez tego na stykach siatek widać proste krawędzie. Pozycje na wspólnym rastrze 1/16384 m; kwantyzacja na siatkę powodowała przenikanie kafli.
 7. **Spacer** (`web/`): `main.js`, `swiatlo.js` (suma wariantów), `probes.js` (światło z bake'u), `niebo.js` (kopuła, deszcz), `akcje.js` (skrzydła, włączniki), `materialy.js` (mikrodetal na ortofoto), `post.js` (TAA, ekspozycja, mgła), `walk.js` (chodzenie, kucanie, kołysanie), `pad.js` (pad Xbox), `kurz.js` (drobiny w smugach słońca), `firanki.js` (falowanie), `ogien.js` (palenisko), `burza.js` (pioruny i błysk), `lustro.js` (odbicie w pokoju), `izby.js` (mapy odbić izb), `dzwiek.js`.
 
 ## Światło addytywne
@@ -122,7 +122,7 @@ Parametry URL są opisane na początku `web/main.js`. Klawisze: WASD lub strzał
 ## Trailer
 
 ```bash
-CZAS=4500 narzedzia/lim.sh node narzedzia/trailer.mjs build/trailer   # ujęcia, ok. 31 min; po przecinku nazwy, żeby policzyć tylko wybrane
+CZAS=4500 narzedzia/lim.sh node narzedzia/trailer.mjs build/trailer   # 20 ujęć, z montażem ok. 37 min; po przecinku nazwy, żeby policzyć tylko wybrane
 .venv/bin/python narzedzia/trailer.py                                 # dźwięk, napisy i montaż → build/trailer/domaniewice-trailer.mp4
 PODGLAD=6 node narzedzia/trailer.mjs <katalog>                        # po 6 mniejszych klatek z ujęcia
 ```
