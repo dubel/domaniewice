@@ -384,10 +384,10 @@ def zielen(Z, L):
         for G, m in ((P, 'kora'), (Q, 'st_liscie')): Z._put(m, np.concatenate(G.V) + o, *(np.concatenate(q) for q in (G.N, G.UV, G.F)))
     for i, (a, b, t0, t1, n) in enumerate(((-38, -9, -3.2, 1, 7), (26, 60, -3.6, 1.5, 7), (-100, -60, -2, 4, 6), (64, 120, -3.5, 2, 8))):
         for _ in range(n): s, t = g.uniform(a, b), g.uniform(t0, t1); dod(D('st_krzak', int(g.integers(99)), s, t, skala=g.uniform(1.4, 2.3), gest=.7))
-    # zielona ściana drzew: karty lasu za stacją i na końcach linii
+    # zielona ściana drzew: karty lasu za stacją i na końcach linii (pierwsza wychodzi poza pas, bo z peronu widać za nią koniec lasu z otoczenie.py)
     Z.strefa = 'stacja_las'
     for t, h, w, u0 in ((52, 9.5, 0, .1), (76, 13.5, 1, .4)): s = np.linspace(SA, SB, 100); L.siatka('las', np.stack([np.stack([s, t + 5 * szum2(s * .02, s * 0, int(t), 1, 2), np.full_like(s, -.2 + q)], -1) for q in (0, h)]), uvs=np.stack([np.stack([u0 + s / (h * 8), np.full_like(s, .5 * w + q)], -1) for q in (.005, .495)]))
-    for s, h in ((SB - 2, 13), (SA + 2, 12)): t = np.linspace(TA, TB, 22); L.siatka('las', np.stack([np.stack([np.full_like(t, s), t, np.full_like(t, -.9 + q)], -1) for q in (0, h)]), uvs=np.stack([np.stack([t / (h * 8), np.full_like(t, .5 + q)], -1) for q in (.005, .495)]), na=(-1 if s > 0 else 1, 0, 0))
+    for s, h, t0 in ((SB - 2, 13, TA - 140), (SA + 2, 12, TA)): t = np.linspace(t0, TB, 22); L.siatka('las', np.stack([np.stack([np.full_like(t, s), t, np.full_like(t, -.9 + q)], -1) for q in (0, h)]), uvs=np.stack([np.stack([t / (h * 8), np.full_like(t, .5 + q)], -1) for q in (.005, .495)]), na=(-1 if s > 0 else 1, 0, 0))
     # trawa: pas gruntu pod całą stacją
     for a in np.arange(SA, SB, 60.):
         b = min(a + 60, SB); Z.strefa = f'stacja_grunt{int(a - SA) // 60}'; tx = np.array([-75, -70, -65, -57, -48, -43.5, -39, -37.5, -36, -33, -30, -27, -24.5, -23, -21, -10.0, -8.5, -7, -4, -1, 3, 8, 14, 22, 30, 40, 52, 64, 78]); s, k = np.meshgrid(np.linspace(a, b, 24), np.arange(len(tx))); t = tx[k]; z = teren(s, t); P = np.stack([s, t, z], -1)
