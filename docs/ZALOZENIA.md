@@ -49,6 +49,7 @@ Kształt pochodzi z rekonstrukcji SfM klatek nagrań (model frontu 108 klatek, t
 
 ## Stacja kolejowa
 
+- Położenie stacji i kierunek torów względem domu są zmyślone (`ST_O`, `ST_S` w `blender/bryla.py`). Prawdziwych nie wpisywać do repo: zdradziłyby położenie działki.
 - Wymiary budynku i układ torów zmierzone ze współczesnych zdjęć na wolnej licencji, OpenStreetMap i ortofotomapy (błąd dopasowania: mediana 2,9 px).
 - Stan jest mieszany: dzisiejsza cegła, zamurowane okna skrzydła i perony, bez graffiti, plakatów, krat i anten. W 2013 stacja mogła mieć inne perony.
 - Bok i tył od placu są na zdjęciach częściowo zasłonięte; układ okien tylnej ściany to po części domysł.

@@ -106,7 +106,7 @@ Dopiero gdy desktop jest gotowy, i tylko jeśli wypada lepiej od obecnej strony.
 - **Rozmiar w przeglądarce.** Tekstury w BC7 ważą po rozpakowaniu ok. 0,7 GB. Nawet po kompresji pobieranie byłoby pewnie większe niż obecne pliki WebP.
 - **Cienkie gałązki, pnącza i druty.** W `estadio-unity` skalowanie STP rwało podpikselowe linie, a nasz dom jest nimi obrośnięty.
 - **GPU Resident Drawer** na tym sterowniku był w `mir` wolniejszy (16,9 → 24,2 ms). Nie włączać bez pomiaru.
-- **Położenie działki** jest zapisane w scenie tak samo jak teraz, więc zmiana silnika nic tu nie rozwiązuje.
+- **Położenie stacji** musi zostać zmyślone także w nowej wersji (`ZALOZENIA.md`), bo prawdziwe zdradza działkę.
 
 ## Zalecana kolejność
 
