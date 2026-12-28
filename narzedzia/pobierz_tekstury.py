@@ -4,6 +4,7 @@ import json, os, sys, urllib.request
 ROOT = os.path.abspath(os.path.join(os.path.dirname(__file__), '..'))
 OUT = os.path.join(ROOT, 'build', 'tekstury_src')
 TEKSTURY = {
+    'gravel_stones': 'tłuczeń stacji', 'asphalt_02': 'perony stacji', 'hexagonal_concrete_paving': 'plac za stacją (trelinka)',
     'weathered_plank_siding': 'deski zewnętrzne (poziome)', 'weathered_planks': 'deski szczytu, wariant',
     'weathered_brown_planks': 'deski zewnętrzne, wariant', 'wood_peeling_paint_weathered': 'łuszcząca się biała farba (opaski, ramy)',
     'weathered_peeling_timber': 'podwalina, belki', 'bitumen': 'papa', 'moss_wood': 'deski przybudówki z mchem',

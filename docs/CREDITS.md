@@ -43,6 +43,8 @@ Pobrane ze Sketchfab na licencji [CC BY 4.0](https://creativecommons.org/license
 | [Linden tree](https://sketchfab.com/3d-models/linden-tree-c0c3aa73cc9945d2a36c01a0d8d6d4bb) | intice184 (Georgeous) | tylko gałązki i liście, złożone w atlas |
 | [Maple Trees Pack](https://sketchfab.com/3d-models/maple-trees-pack-lowpoly-game-ready-lods-b5d2833c258f4054a01ee2b4ef85adf0) | lolipop_1707 | tylko sylwetki na horyzoncie |
 | [Five Birch Trees Pack](https://sketchfab.com/3d-models/five-birch-trees-pack-lowpoly-lods-08fe5117138e4fdaa7ca440ef1201e07) | lolipop_1707 | tylko sylwetki na horyzoncie |
+| [Old box wagon](https://sketchfab.com/3d-models/old-box-wagon-c1bd09be5fea4b8888887de808ed155b) | [janjann556](https://sketchfab.com/janjann556) | mniej trójkątów i mniejsza tekstura, skala; dwa wagony na bocznicy |
+| [Railway Light Signals](https://sketchfab.com/3d-models/railway-light-signals-19ec11684eae47eb96474634750b4398) | [KolorowyAnanas](https://sketchfab.com/KolorowyAnanas) | jeden z dwóch semaforów, mniej trójkątów, kolory materiałów w jednej teksturze |
 
 Z [Poly Haven](https://polyhaven.com) na licencji CC0; pobiera je `narzedzia/pobierz_modele.py`.
 
@@ -52,6 +54,16 @@ Z [Poly Haven](https://polyhaven.com) na licencji CC0; pobiera je `narzedzia/pob
 | [Plastic thermos](https://polyhaven.com/a/plastic_thermos) | korpus przemalowany na brązowo |
 | [Pine sapling](https://polyhaven.com/a/pine_sapling_medium) | tylko sylwetka na horyzoncie |
 | [Rusted spade](https://polyhaven.com/a/rusted_spade_01), [Old tyre](https://polyhaven.com/a/old_tyre) | bez zmian |
+
+## Wzory stacji kolejowej
+
+Budynek jest zbudowany od zera w `blender/stacja.py`, a tekstury cegły powstają w `narzedzia/stacja_tekstury.py`. Żadne zdjęcie nie trafiło do modelu; służyły do pomiarów i porównań.
+
+| Źródło | Licencja | Do czego |
+| --- | --- | --- |
+| Zdjęcia stacji Domaniewice, Grzegorz W. Tężycki, [Wikimedia Commons](https://commons.wikimedia.org/wiki/Category:Domaniewice_train_station_in_Kr%C4%99pa) | CC BY-SA 4.0, jedno CC BY 4.0 | wymiary elewacji, kolory, detal |
+| [OpenStreetMap](https://www.openstreetmap.org/copyright), © autorzy OpenStreetMap | ODbL | przebieg torów, perony, rozjazdy |
+| [Geoportal](https://www.geoportal.gov.pl) (GUGiK): numeryczny model terenu, ortofotomapa | dane otwarte | wysokość terenu, plac i drzewa |
 
 ## Muzyka trailera
 

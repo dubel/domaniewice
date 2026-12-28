@@ -58,7 +58,7 @@ const MODE_LABEL = {
 };
 let mode = MODES.includes(params.get('mode')) ? params.get('mode') : 'full';
 // Start: podjazd przed szczytem, tam skąd kręcono drabinę i turkusowe drzwi (kamera drzwi w build/kamery.json).
-const START = { pos: [-1.9, 1.55, 4.5], target: [3.0, 1.35, 0.0] };
+const MIEJSCA = { dom: { pos: [-1.9, 1.55, 4.5], target: [3.0, 1.35, 0.0] }, stacja: { pos: [-243.82, 1.35, -126.21], target: [-253.69, 2.95, -146.02] } };
 
 const renderer = new THREE.WebGLRenderer({ antialias: false, preserveDrawingBuffer: true });
 const SCALES = [1, 0.75, 0.5];
@@ -80,11 +80,15 @@ resizePipeline();
 document.body.appendChild(renderer.domElement);
 
 const scene = new THREE.Scene();
-const camera = new THREE.PerspectiveCamera(Number(params.get('fov') ?? 65), innerWidth / innerHeight, 0.05, 300);
+const camera = new THREE.PerspectiveCamera(Number(params.get('fov') ?? 65), innerWidth / innerHeight, 0.05, 800);
 
 // Katalog z narzedzia/spakuj.mjs ma scene.glb i lightmapy w WebP, surowy wynik bake'u scene.gltf i PNG.
 const meta = await fetch(`${bakeDir}/bake.json`).then((r) => r.json());
-const gltf = await new GLTFLoader().setMeshoptDecoder(MeshoptDecoder).loadAsync(`${bakeDir}/scene.${meta.paczka ? 'glb' : 'gltf'}`);
+const loader = new GLTFLoader().setMeshoptDecoder(MeshoptDecoder);
+const czesc = async (i) => { const o = await fetch(`${bakeDir}/scene.glb${i ? `.${i}` : ''}`); if (!o.ok) throw new Error(`${o.url}: ${o.status}`); return o.blob(); };
+const gltf = meta.paczka
+  ? await loader.parseAsync(await new Blob(await Promise.all(Array.from({ length: meta.czesci ?? 1 }, (_, i) => czesc(i)))).arrayBuffer(), `${bakeDir}/`)
+  : await loader.loadAsync(`${bakeDir}/scene.gltf`);
 const mapa = (n) => `${bakeDir}/${n}.${meta.paczka ? 'webp' : 'png'}`;
 const root = gltf.scene;
 scene.add(root);
@@ -128,7 +132,7 @@ function odblaskBezKrycia(m) {
   };
   m.customProgramCacheKey = () => `${klucz}|szyba`;
 }
-const MOKRE = /^(grunt|ziemia|papa|orto_dach_tyl|beton|slup_beton|schodek|gruz_beton|orto_szczyt|orto_wejscie|orto_front|orto_tyl|cegla|cegla_komin|pustak|blacha|sciolka|kora|stodola|kamien_brama|brama|laka)$/;
+const MOKRE = /^(grunt|ziemia|papa|orto_dach_tyl|beton|slup_beton|schodek|gruz_beton|orto_szczyt|orto_wejscie|orto_front|orto_tyl|cegla|cegla_komin|pustak|blacha|sciolka|kora|stodola|kamien_brama|brama|laka|st_(cegla|cegla_j|beton|papa|asfalt|trelinka|tluczen|podklad|trawa|plyta|tynk|drewno))$/;
 const firanki = new Firanki(skrzydla);
 const materials = new Map(); // materiał -> { lit, white }
 root.traverse((o) => {
@@ -158,7 +162,7 @@ root.traverse((o) => {
   }
   if (isBanka(lit)) Object.assign(lit, { alphaTest: 0, transparent: true, depthWrite: false, premultipliedAlpha: true });
   // Pędy, gałązki i źdźbła mają po kilka pikseli: mapy normalnych nie widać, a kosztuje ~1 ms GPU.
-  if (/^(pnacza|galezie|liscie|zdzbla|zboze|kielki)$/.test(lit.name)) Object.assign(lit, { normalMap: null, roughnessMap: null, metalnessMap: null, roughness: 0.9, metalness: 0 });
+  if (/^(pnacza|galezie|liscie|zdzbla|zboze|kielki|st_liscie|st_kepy)$/.test(lit.name)) Object.assign(lit, { normalMap: null, roughnessMap: null, metalnessMap: null, roughness: 0.9, metalness: 0 });
   if (isMesh(lit)) Object.assign(lit, { alphaTest: 0, transparent: true, depthWrite: false, side: THREE.DoubleSide });
   const viaProbes = !vertexIrr && !wneka &&
     (meta.probeMaterials ? meta.probeMaterials.includes(lit.name) : lit.side === THREE.DoubleSide);
@@ -180,8 +184,8 @@ root.traverse((o) => {
 });
 
 // Kolizje: wszystko z lightmapą (szyby nie, ale okna i tak blokuje ściana pod parapetem) i duże sprzęty
-// z GI na wierzchołkach (lodówka, wałek tapczanu, pufa). Firanki, ubrania i rośliny nie zatrzymują.
-const SOLID = /^(emalia|skaj|panterka)$/;
+// z GI na wierzchołkach (lodówka, wałek tapczanu, pufa), do tego pole i stacja. Firanki, ubrania i rośliny nie zatrzymują.
+const SOLID = /^(emalia|skaj|panterka|pole|laka|st_(cegla|cegla_j|beton|asfalt|trelinka|tluczen|podklad|trawa|tynk|plyta|okno|wagon|czarny))$/;
 const colliders = [];
 root.traverse((o) => {
   if (o.isMesh && ((o.geometry.attributes.uv1 && o.material.lightMap) || SOLID.test(o.material.name))) colliders.push(o);
@@ -306,6 +310,9 @@ if (ogien) {
   b.dataset.pole = 'ogien';
   b.onclick = () => przelaczSkrzydlo(ogien.skrzydlo);
 }
+const miejsca = menu.appendChild(document.createElement('div'));
+miejsca.append(Object.assign(document.createElement('span'), { textContent: 'Miejsce' }));
+for (const n of Object.keys(MIEJSCA)) miejsca.appendChild(Object.assign(document.createElement('button'), { textContent: n, type: 'button' })).onclick = () => idzDo(n);
 menu.appendChild(document.createElement('div')).append(Object.assign(document.createElement('a'), {
   textContent: 'autorzy modeli, dźwięków i licencje', href: 'https://github.com/dubel/domaniewice/blob/master/docs/CREDITS.md', target: '_blank', rel: 'noopener' }));
 let panel = params.get('hud') === '1'; // panel techniczny (klawisz H)
@@ -321,11 +328,11 @@ function applyMode() {
     if (!m) return;
     o.material = mode === 'irradiance' ? m.white : mode === 'mask' ? maskMaterial : m.lit;
   });
-  const opis = walker.active ? 'WASD chodzenie · Shift bieg · C kucanie · E drzwi, okna, światło · T pora · P pogoda · M dźwięk · F obraz · K kamera z 2013 · H panel · Esc koniec'
-    : 'kliknij, aby wejść (na padzie: Menu)\nWASD i mysz, Shift bieg, C kucanie · E drzwi, okna, włączniki · L żarówka\nT pora dnia · P pogoda · M dźwięk · F obraz filmowy · K kamera z 2013 · H panel · Esc koniec\n' +
-      'Pad: gałki, LT bieg, B kucanie · A drzwi, okna, włączniki · X żarówka\nY pora dnia · RB pogoda · LB dźwięk · View panel · Menu koniec';
+  const opis = walker.active ? 'WASD chodzenie · Shift bieg · C kucanie · E drzwi, okna, światło · T pora · P pogoda · M dźwięk · F obraz · K kamera z 2013 · J stacja/dom · H panel · Esc koniec'
+    : 'kliknij, aby wejść (na padzie: Menu)\nWASD i mysz, Shift bieg, C kucanie · E drzwi, okna, włączniki · L żarówka\nT pora dnia · P pogoda · M dźwięk · F obraz filmowy · K kamera z 2013 · J stacja/dom · H panel · Esc koniec\n' +
+      'Pad: gałki, LT bieg, B kucanie · A drzwi, okna, włączniki · X żarówka\nY pora dnia · RB pogoda · LB dźwięk · View panel · krzyżak w dół stacja/dom · Menu koniec';
   menu.hidden = walker.active || params.get('hud') === '0';
-  for (const b of menu.querySelectorAll('button')) b.setAttribute('aria-pressed', b.dataset.pole === 'ogien' ? ogien.pali : b.dataset.pole === 'lampy' ? swiatlo.lampy.has(b.dataset.o) : swiatlo[b.dataset.pole] === b.dataset.o);
+  for (const b of menu.querySelectorAll('button[data-pole]')) b.setAttribute('aria-pressed', b.dataset.pole === 'ogien' ? ogien.pali : b.dataset.pole === 'lampy' ? swiatlo.lampy.has(b.dataset.o) : swiatlo[b.dataset.pole] === b.dataset.o);
   hud.textContent = !panel ? opis : `${MODE_LABEL[mode]}\n` +
     `bake: ${meta.width}×${meta.height}, ${meta.spp} spp, ${meta.bounces} odbić, ${meta.seconds} s\n` +
     `ekspozycja ${pipeline.ev >= 0 ? '+' : ''}${pipeline.ev.toFixed(2)} EV · 1 pełny · 2 irradiancja · 3 maska · [ ] EV · Q skala\n${opis}`;
@@ -364,11 +371,12 @@ const akcje = {
   KeyM: () => { dzwiek.ustaw(!dzwiek.wlaczony); komunikat(dzwiek.wlaczony ? 'dźwięk włączony' : 'dźwięk wyłączony'); },
   KeyF: () => { pipeline.film = pipeline.film > 0 ? 0 : 1; kurz.ustaw(pipeline.film > 0 ? swiatlo.niebo.slonce : null); komunikat(pipeline.film > 0 ? 'obraz filmowy' : 'obraz surowy'); },
   KeyK: () => { pipeline.kamera.wlaczona = !pipeline.kamera.wlaczona; cieciePrzed = true; komunikat(pipeline.kamera.wlaczona ? 'kamera z 2013' : 'obraz filmowy'); },
+  KeyJ: () => { const dom = Math.hypot(camera.position.x, camera.position.z) < 60; idzDo(dom ? 'stacja' : 'dom'); komunikat(dom ? 'stacja Domaniewice' : 'dom'); },
   KeyH: () => { panel = !panel; applyMode(); },
 };
 const pad = new Pad(walker, {
   0: () => (walker.active ? akcje.KeyE() : walker.start()), 1: () => { if (walker.active) walker.crouching = !walker.crouching; }, 2: akcje.KeyL, 3: akcje.KeyT,
-  4: akcje.KeyM, 5: akcje.KeyP, 8: akcje.KeyH, 9: () => (walker.active ? walker.stop() : walker.start()), 12: akcje.KeyF,
+  4: akcje.KeyM, 5: akcje.KeyP, 8: akcje.KeyH, 9: () => (walker.active ? walker.stop() : walker.start()), 12: akcje.KeyF, 13: akcje.KeyJ,
 });
 
 addEventListener('keydown', (e) => {
@@ -398,9 +406,16 @@ function setCamera(pos, target, fovDeg, up = [0, 1, 0]) {
   camera.up.set(0, 1, 0);
   walker.feet = null; // przy następnym zablokowaniu wskaźnika walker stanie na podłodze pod kamerą
 }
+// Skok do stacji i z powrotem: polem to minuta biegu
+function idzDo(nazwa) {
+  const m = MIEJSCA[nazwa] ?? MIEJSCA.dom;
+  setCamera(m.pos, m.target);
+  pipeline.reset = true;
+  if (walker.active) walker.place();
+}
 const cam = params.get('cam')?.split(',').map(Number);
 if (cam?.length === 6) setCamera(cam.slice(0, 3), cam.slice(3));
-else setCamera(START.pos, START.target);
+else idzDo(params.get('miejsce'));
 for (const n of params.get('ruch')?.split(',') ?? []) if (skrzydla.poz(n)) skrzydla.przelacz(skrzydla.poz(n), true);
 const zListy = (n, l, d) => (l.includes(params.get(n)) ? params.get(n) : d);
 await swiatlo.ustaw({ pora: zListy('pora', PORY, 'dzień'), pogoda: zListy('pogoda', POGODY, params.get('pora') === 'złota godzina' ? 'słońce' : 'pochmurno'),

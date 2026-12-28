@@ -17,9 +17,9 @@ function naPodjezdzie(x, y) {
 // Podłoże pod stopami z materiału, na którym stoi walker
 export function podloze(trafienie) {
   const m = trafienie?.object.material.name ?? '', p = trafienie?.point;
-  if (m === 'klepisko') return 'klepisko';
+  if (/^(klepisko|st_tluczen|st_podklad)$/.test(m)) return 'klepisko';
   if (/^(podl_|chodnik|deski|drzwi_biale|orzech)/.test(m)) return 'drewno';
-  if (/beton|schodek|plyt/.test(m) || (m === 'grunt' && naPodjezdzie(p.x, -p.z))) return 'beton';
+  if (/beton|schodek|plyt|asfalt|trelinka/.test(m) || (m === 'grunt' && naPodjezdzie(p.x, -p.z))) return 'beton';
   return 'trawa';
 }
 

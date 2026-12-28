@@ -80,7 +80,10 @@ for (const t of doc.getRoot().listTextures()) {
   t.setImage(webp(we, ['-q', normalna ? '80' : '88', '-alpha_q', '100', '-m', '4'])).setMimeType('image/webp').setURI('');
 }
 doc.createExtension(EXTMeshoptCompression).setRequired(true).setEncoderOptions({ method: EXTMeshoptCompression.EncoderMethod.QUANTIZE });
-await io.write(path.join(out, 'scene.glb'), doc);
+// GitHub nie przyjmuje plików powyżej 100 MB: scena w częściach scene.glb, scene.glb.1…, składa je web/main.js
+for (const n of fs.readdirSync(out).filter((n) => /^scene\.glb\.\d+$/.test(n))) fs.rmSync(path.join(out, n));
+const glb = await io.writeBinary(doc), CZESC = 90e6, czesci = Math.ceil(glb.length / CZESC);
+for (let i = 0; i < czesci; i++) fs.writeFileSync(path.join(out, i ? `scene.glb.${i}` : 'scene.glb'), glb.subarray(i * CZESC, (i + 1) * CZESC));
 
 // Kierunek światła zmienia się wolniej niż samo światło: w wariantach wystarcza pół rozdzielczości
 for (const w of ['', ...WARIANTY]) {
@@ -95,7 +98,7 @@ for (const w of ['', ...WARIANTY]) {
     fs.copyFileSync(path.join(we, 'ruch.json'), path.join(wy, 'ruch.json'));
   }
   meta.lightmapRGBM.file = 'lightmap-rgbm.webp';
-  Object.assign(meta, { paczka: true }, w ? {} : { warianty: WARIANTY });
+  Object.assign(meta, { paczka: true }, w ? {} : { warianty: WARIANTY, czesci });
   fs.writeFileSync(path.join(wy, 'bake.json'), JSON.stringify(meta, null, 1));
 }
 fs.rmSync(tmp, { recursive: true });

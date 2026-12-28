@@ -124,6 +124,7 @@ const ODMIANY = {
   liscie: ALFA('0.24') + 'diffuseColor.rgb *= 0.78 + 0.5 * szumO(vOdm.xz * 1.7 + vOdm.y);',
   zboze: ALFA('0.14') + 'diffuseColor.rgb *= mix(vec3(1.15, 1.02, 1.35), vec3(1.55, 1.28, 1.65), szumO(vOdm.xz * 0.35));',
   las: ALFA('0.15'),
+  st_liscie: ALFA('0.24') + 'diffuseColor.rgb *= 0.8 + 0.45 * szumO(vOdm.xz * 1.3 + vOdm.y);',
   pnacza: '{ float o = szumO(vOdm.zy * 2.3 + vOdm.x * 3.1), p = szumO(vOdm.zy * 9.0 + 5.0); diffuseColor.rgb *= mix(vec3(0.62, 0.60, 0.62), vec3(1.55, 1.38, 1.22), o * 0.7 + p * 0.3); }',
   kora: 'diffuseColor.rgb *= mix(vec3(0.72, 0.74, 0.70), vec3(1.25, 1.22, 1.18), szumO(vec2(vOdm.x * 2.0 + vOdm.z * 2.0, vOdm.y * 0.8)));',
   laka: 'diffuseColor.rgb = dot(diffuseColor.rgb, vec3(0.3, 0.6, 0.1)) * vec3(0.92, 1.12, 0.52) * mix(vec3(0.70, 0.78, 0.72), vec3(1.35, 1.18, 1.05), 0.6 * szumO(vOdm.xz * 0.22) + 0.4 * szumO(vOdm.xz * 1.3));',
@@ -140,6 +141,15 @@ const ODMIANY = {
     diffuseColor.rgb = mix(diffuseColor.rgb, vec3(0.085, 0.075, 0.055), slad * mix(0.8, 0.45, skos) * smoothstep(9.0, 11.0, q.y));
   }`,
 };
+ODMIANY.st_trawa = ODMIANY.laka;
+ODMIANY.st_kepy = ALFA('0.14') + ODMIANY.laka + 'diffuseColor.rgb *= 0.82;';
+// Cegła stacji: sadza i zawilgocenia dużymi plamami, ciemniej przy ziemi i pod okapem
+ODMIANY.st_cegla = ODMIANY.st_cegla_j = /* glsl */ `{
+    float w = vOdm.x + vOdm.z, n = 0.6 * szumO(vec2(w * 0.35, vOdm.y * 0.5)) + 0.4 * szumO(vec2(w * 1.9, vOdm.y * 0.9) + 7.0);
+    float smuga = smoothstep(0.45, 0.9, szumO(vec2(w * 2.6, vOdm.y * 0.22) + 3.0)), dol = smoothstep(1.4, 0.2, vOdm.y + 0.8 * n);
+    diffuseColor.rgb = mix(diffuseColor.rgb, vec3(dot(diffuseColor.rgb, vec3(0.3, 0.6, 0.1))), 0.22);
+    diffuseColor.rgb *= mix(vec3(1.24, 1.22, 1.20), vec3(0.62, 0.61, 0.62), clamp(0.75 * smoothstep(0.42, 0.75, n) + 0.35 * smuga + 0.4 * dol, 0.0, 1.0));
+  }`;
 export function odmiana(material) {
   const kod = ODMIANY[material.name];
   if (!kod) return;

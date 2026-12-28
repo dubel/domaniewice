@@ -24,6 +24,20 @@ def grunt(x, y):
     return g
 
 
+# Stacja: układ lokalny (s wzdłuż torów, t w głąb od lica budynku, z od peronu) w układzie domu
+# Położenie i kierunek torów względem domu są zmyślone, żeby z modelu nie dało się wyliczyć, gdzie stał dom.
+ST_S = np.array([-.14, .99]) / np.hypot(.14, .99); ST_O = np.array([-253., 134., -.25]); ST_PAS = (-365, 320, -75, 78)     # pas gruntu stacji: s0, s1, t0, t1
+def st_lokalne(x, y): x, y = np.asarray(x, float) - ST_O[0], np.asarray(y, float) - ST_O[1]; return x * ST_S[0] + y * ST_S[1], -x * ST_S[1] + y * ST_S[0]
+ST_DOM = float(st_lokalne(0, 0)[1])     # t domu: ujemne, dom stoi po stronie torów
+def wyg(x, a, b): k = np.clip((np.asarray(x, float) - a) / (b - a), 0, 1); return k * k * (3 - 2 * k)
+
+
+def pole(x, y, szum):
+    """Grunt dookoła działki: łagodnie rośnie ku północy, ale ku torom (zachód) zostaje płaski. szum: lib.szum2."""
+    x, y = np.asarray(x, float), np.asarray(y, float); t = st_lokalne(x, y)[1]
+    return grunt(np.clip(x, -14, 28), np.clip(y, -12, 10.5)) + np.clip(y - 14, 0, 200) * .012 * wyg(-t, 85, 190) + .3 * szum(x * .02, y * .02, 7, 1, 3) * np.clip((np.hypot(x, y) - 20) / 40, 0, 1)
+
+
 kalen = lambda y: 4.07 - .024 * np.clip(y, -1, 9) - .035 * np.sin(np.pi * np.clip(y / 7.4, 0, 1))
 okapF = lambda y: 2.42 - .009 * y - .015 * np.sin(np.pi * y / 7.4) + .008 * np.sin(y * 5.1)
 

@@ -29,10 +29,12 @@ def grunt(Z):
     for x0, x1, y0, y1 in ((X0 - 1, X0 + 1, Y0 - 1, Y1 + 1), (X1 - 1, X1 + 4, Y0 - 1, Y1 + 1), (X0, X1, Y0 - 1, Y0 + 1), (X0, X1, Y1 - 1, Y1 + 1)):
         a, b = np.meshgrid(np.linspace(x0, x1, 40), np.linspace(y0, y1, 40)); Z.siatka('ziemia', np.stack([a, b, B.grunt(np.clip(a, X0, X1), np.clip(b, Y0, Y1)) - .09], -1), na=(0, 0, 1))
     # pole dookoła (łagodnie rosnące ku północy)
-    zf = lambda x, y: B.grunt(np.clip(x, X0, X1), np.clip(y, Y0, Y1)) + np.clip(y - 14, 0, 200) * .012 + .3 * szum2(x * .02, y * .02, 7, 1, 3) * np.clip((np.hypot(x, y) - 20) / 40, 0, 1)
-    ex = np.r_[-260, -160, -100, -65, -42, -28, -20, X0]; g = lambda a, b, n: np.linspace(a, b, n); xs = np.r_[ex, g(X0, X1, 29)[1:-1], X1, 31, 34, 38, 44, 52, 65, 80, 100, 130, 200, 260]; ys = np.r_[-220, -130, -80, -50, -34, -22, -16, g(Y0, Y1, 16), 12, 13.5, 15, 17, 20, 24, 30, 38, 48, 70, 110, 170, 260]
+    zf = lambda x, y: B.pole(x, y, szum2); g = lambda a, b, n: np.linspace(a, b, n)
+    xs = np.r_[g(-430, -230, 11), g(-218, -28, 20), -20, X0, g(X0, X1, 29)[1:-1], X1, 31, 34, 38, 44, 52, 65, 80, 100, 130, 200, 260]; ys = np.r_[-220, -130, g(-90, -30, 7), -22, -16, g(Y0, Y1, 16), 12, 13.5, 15, 17, 20, 24, g(30, 270, 25), g(290, 470, 10)]
     x, y = np.meshgrid(xs, ys[::-1]); P = np.stack([x, y, zf(x, y)], -1); i = np.arange(x.size).reshape(x.shape); F = np.stack([i[1:, :-1], i[1:, 1:], i[:-1, 1:], i[:-1, :-1]], -1); cx, cy = (x[:-1, :-1] + x[:-1, 1:]) / 2, (y[:-1, :-1] + y[1:, :-1]) / 2
-    N = np.zeros_like(P); N[..., 2] = 1; poza = ~((cx > X0) & (cx < X1) & (cy > Y0) & (cy < Y1)); laka = (cx > X1) & (cx < 100) & (cy < 7.5) & (cy > -22)   # za bramą: łąka i zarośla, dalej pole
+    # pas stacji ma własny grunt (blender/stacja.py): komórki pola pod nim odpadają, brzegowe kończą się dokładnie na jego krawędzi
+    s, t = B.st_lokalne(x, y); w = (t > B.ST_PAS[2]) & (s > B.ST_PAS[0]) & (s < B.ST_PAS[1]); d = np.where(w, t - B.ST_PAS[2], 0); x, y = x + d * B.ST_S[1], y - d * B.ST_S[0]; P = np.stack([x, y, zf(x, y)], -1); pas = w[:-1, :-1] & w[1:, :-1] & w[:-1, 1:] & w[1:, 1:]
+    N = np.zeros_like(P); N[..., 2] = 1; poza = ~((cx > X0) & (cx < X1) & (cy > Y0) & (cy < Y1)) & ~pas; laka = (cx > X1) & (cx < 100) & (cy < 7.5) & (cy > -22)   # za bramą: łąka i zarośla, dalej pole
     Z._put('pole', P, N, P[..., :2] / 4, F[poza & ~laka]); Z._put('laka', P, N, P[..., :2] / 1.6, F[poza & laka])
     # ścieżka od bramy w pole: dwie koleiny
     t = np.linspace(0, 1, 40)[None]; sx = X1 + t * 70; sy = -4.9 - 1.6 * np.sin(t * 2.6) + 2.0 * t ** 2
@@ -183,11 +185,17 @@ def budynki(Z):
 
 
 def horyzont(Z):
-    """Pierścień drzew na horyzoncie: karty z alfą, tekstura 'las' (4 warianty w pionie)."""
-    n = 120; a = np.linspace(0, 2 * np.pi, n + 1); g = np.random.default_rng(2)
-    for r, h, w in ((150, 9.5, 0), (210, 13, 1)):
-        P = np.stack([np.stack([r * np.sin(a), r * np.cos(a), np.full(n + 1, z)], -1) for z in (-1.0 + np.clip(np.cos(a), 0, 1) * 1.6 if 0 else np.full(1, 0.0),)] if 0 else [np.stack([r * np.sin(a), r * np.cos(a), (-.6 + np.clip(np.cos(a), 0, 1) * r * .011)], -1), np.stack([r * np.sin(a), r * np.cos(a), (-.6 + np.clip(np.cos(a), 0, 1) * r * .011) + h], -1)])
-        u = a / (2 * np.pi) * round(2 * np.pi * r / (h * 8)); Z.siatka('las', P, uvs=np.stack([np.stack([u, np.full(n + 1, .5 * w + .005)], -1), np.stack([u, np.full(n + 1, .5 * w + .495)], -1)]), na=None)
+    """Ściana lasu dookoła: karty z alfą, tekstura 'las'. Ku stacji pole jest otwarte, więc dalszy pas odsuwa się
+    aż za nią, a bliższy się kończy; za torami drzewa stawia blender/stacja.py."""
+    a = np.linspace(0, 2 * np.pi, 241); k = np.stack([np.sin(a), np.cos(a)], -1); f = np.degrees(np.arccos(np.clip(k @ B.ST_S, -1, 1))); s_ = B.st_lokalne(*(k * 300).T)[1] < B.ST_DOM      # kąt od osi torów, strona domu
+    kon = np.degrees(np.arctan2(B.ST_PAS[2] - B.ST_DOM, B.ST_PAS[1] - B.st_lokalne(0, 0)[0]))      # po stronie torów las sięga do końca pasa stacji, dalej jest otwarte pole
+    dal = 210 + 200 * np.where(s_, 1 - B.wyg(f, 8, 75), f < kon + 5); blisko = 150 + (dal - 153) * (1 - B.wyg(f, 58, 92)) * s_      # bliższy pas odchodzi łagodnie w dalszy
+    for R, h, w in ((blisko, 9.5, 0), (dal, 13, 1)):
+        x, y = (k * R[:, None]).T; s, t = B.st_lokalne(x, y); z = B.pole(x, y, szum2) - .4; u = np.r_[0, np.cumsum(np.hypot(np.diff(x), np.diff(y)))]; u *= round(u[-1] / (h * 8)) / u[-1]
+        i = np.flatnonzero((t < -30) & (s_ | (f < kon + 5) | (f > 92)) if w else (t < -45) & (f > np.where(s_, 58, 92)))
+        for q in np.split(i, np.flatnonzero(np.diff(i) > 1) + 1):
+            g = np.r_[0, np.cumsum(np.hypot(np.diff(x[q]), np.diff(y[q])))]; niski = 1 if len(q) == 241 else .25 + .75 * B.wyg(np.minimum(g, g[-1] - g), 0, 30)      # skraj lasu opada, zamiast kończyć się pionowym cięciem
+            Z.siatka('las', [np.stack([x[q], y[q], z[q] + d * niski], -1) for d in (0, h)], uvs=np.stack([np.stack([u[q], np.full(len(q), .5 * w + d)], -1) for d in (.005, .495)]), na=None)
 
 
 def buduj(Z): grunt(Z); rosliny(Z); rosnace(Z); stodola(Z); plot(Z); gruz(Z); budynki(Z); horyzont(Z)
