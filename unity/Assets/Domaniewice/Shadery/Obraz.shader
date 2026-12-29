@@ -38,65 +38,98 @@ Shader "Domaniewice/Obraz"
             }
             ENDHLSL
         }
-        Pass // 1: TAA. Każdy piksel klatki to próbka w znanym miejscu, waga maleje z odległością od środka piksela wyniku; alfa = suma wag
+        HLSLINCLUDE
+        // TAA: każdy piksel klatki to próbka w znanym miejscu, waga maleje z odległością od środka piksela wyniku.
+        // Mieszanie i przycinanie w skali jasności zbliżonej do ekranu (skala = przybliżona ekspozycja), w YCoCg.
+        static float skala;
+        void ustawSkale() { skala = _Klucz / max(_Adaptacja.Load(int3(0, 0, 0)).r, 1e-4); }
+        float3 doYC(float3 c) { c /= 1.0 + skala * dot(c, LUM); return float3(dot(c, float3(0.25, 0.5, 0.25)), dot(c, float3(0.5, 0.0, -0.5)), dot(c, float3(-0.25, 0.5, -0.25))); }
+        float3 zYC(float3 y) { float t = y.x - y.z; float3 c = max(float3(t + y.y, y.x + y.z, t - y.y), 0.0); return c / max(1.0 - skala * dot(c, LUM), 1e-3); }
+        ENDHLSL
+        Pass // 1: sąsiedztwo 3×3 każdego piksela klatki: średnia, odchylenie i najbliższa głębia. Klatka jest mniejsza od wyniku, więc taniej policzyć to raz tutaj
+        {
+            Name "Sasiedztwo"
+            HLSLPROGRAM
+            #pragma vertex w
+            Texture2D<float> _Glebia;
+            struct Wy { float4 srednia : SV_Target0; float4 sigma : SV_Target1; };
+            Wy f(P i)
+            {
+                ustawSkale();
+                int2 px = int2(i.sv.xy), kres = int2(_RozmiarK) - 1;
+                float3 m1 = 0.0, m2 = 0.0;
+                for (int y = -1; y <= 1; ++y) for (int x = -1; x <= 1; ++x) { float3 s = doYC(_Zrodlo.Load(int3(clamp(px + int2(x, y), 0, kres), 0)).rgb); m1 += s; m2 += s * s; }
+                m1 /= 9.0;
+                // Ruch z najbliższego sąsiada, żeby krawędź gałązki szła razem z gałązką; głębia odwrócona, bliżej = więcej
+                float d = _Glebia.Load(int3(px, 0));
+                for (int j = 0; j < 4; ++j) d = max(d, _Glebia.Load(int3(clamp(px + int2((j & 1) * 2 - 1, (j & 2) - 1), 0, kres), 0)));
+                Wy o; o.srednia = float4(m1, d); o.sigma = float4(sqrt(max(m2 / 9.0 - m1 * m1, 0.0)), 1.0);
+                return o;
+            }
+            ENDHLSL
+        }
+        Pass // 2: TAA z rekonstrukcją rozdzielczości; waga historii w osobnej teksturze
         {
             Name "TAA"
             HLSLPROGRAM
             #pragma vertex w
-            Texture2D _Historia; Texture2D<float> _Glebia; float4x4 _Powrot; float2 _Drganie; float _OdNowa;
+            Texture2D _Historia, _Srednia, _Sigma; Texture2D<float> _Wagi; float4x4 _Powrot; float2 _Drganie; float _OdNowa, _Klatka;
             static const float WAGA_MAX = 14.0, OSTROSC = 3.0;
-            static float skala; // przybliżona ekspozycja: mieszanie i przycinanie w skali jasności zbliżonej do ekranu
-            float3 doYC(float3 c) { c /= 1.0 + skala * dot(c, LUM); return float3(dot(c, float3(0.25, 0.5, 0.25)), dot(c, float3(0.5, 0.0, -0.5)), dot(c, float3(-0.25, 0.5, -0.25))); }
-            float3 zYC(float3 y) { float t = y.x - y.z; float3 c = max(float3(t + y.y, y.x + y.z, t - y.y), 0.0); return c / max(1.0 - skala * dot(c, LUM), 1e-3); }
-            float4 ostro(float2 uv) // Catmull-Rom w 5 odczytach
+            float3 ostro(float2 uv) // Catmull-Rom w 5 odczytach
             {
                 float2 p = uv * _Rozmiar, s = floor(p - 0.5) + 0.5, f = p - s;
                 float2 w0 = f * (-0.5 + f * (1.0 - 0.5 * f)), w1 = 1.0 + f * f * (-2.5 + 1.5 * f), w2 = f * (0.5 + f * (2.0 - 1.5 * f)), w3 = f * f * (-0.5 + 0.5 * f);
                 float2 w12 = w1 + w2, a = (s - 1.0) / _Rozmiar, b = (s + w2 / w12) / _Rozmiar, c = (s + 2.0) / _Rozmiar;
-                float4 srodek = T(_Historia, b);
-                float4 r = float4(srodek.rgb, 1.0) * w12.x * w12.y
+                float4 r = float4(T(_Historia, b).rgb, 1.0) * w12.x * w12.y
                     + float4(T(_Historia, float2(b.x, a.y)).rgb, 1.0) * w12.x * w0.y + float4(T(_Historia, float2(b.x, c.y)).rgb, 1.0) * w12.x * w3.y
                     + float4(T(_Historia, float2(a.x, b.y)).rgb, 1.0) * w0.x * w12.y + float4(T(_Historia, float2(c.x, b.y)).rgb, 1.0) * w3.x * w12.y;
-                return float4(max(r.rgb / r.a, 0.0), srodek.a);
+                return max(r.rgb / r.a, 0.0);
             }
-            float4 f(P i) : SV_Target
+            struct Wy { float4 obraz : SV_Target0; float waga : SV_Target1; };
+            Wy f(P i)
             {
-                skala = _Klucz / max(_Adaptacja.Load(int3(0, 0, 0)).r, 1e-4);
+                ustawSkale();
                 float2 p = i.uv * _RozmiarK - _Drganie; // gdzie w drgającej klatce leży środek tego piksela
                 int2 kres = int2(_RozmiarK) - 1, px = clamp(int2(floor(p)), 0, kres);
                 float2 odl = px + 0.5 - p;
-                // Ruch z najbliższego sąsiada, żeby krawędź gałązki szła razem z gałązką; głębia odwrócona, bliżej = więcej
-                float d = _Glebia.Load(int3(px, 0));
-                for (int j = 0; j < 4; ++j) d = max(d, _Glebia.Load(int3(clamp(px + int2((j & 1) * 2 - 1, (j & 2) - 1), 0, kres), 0)));
-                float4 q = mul(_Powrot, float4(i.uv * 2.0 - 1.0, d, 1.0));
+                float4 srednia = _Srednia.Load(int3(px, 0)), q = mul(_Powrot, float4(i.uv * 2.0 - 1.0, srednia.a, 1.0));
                 float2 uv = q.xy / q.w * 0.5 + 0.5;
                 bool nowe = _OdNowa > 0.5 || q.w <= 0.0 || any(uv < 0.0) || any(uv > 1.0);
-                float4 stare = nowe ? 0.0 : ostro(uv);
-                float gesto = _Rozmiar.x / _RozmiarK.x, waska = OSTROSC * gesto * gesto, spadek = lerp(OSTROSC, waska, min(stare.a, 1.0));
-                float3 c = 0.0, m1 = 0.0, m2 = 0.0; float suma = 0.0, alfa = 1.0;
-                for (int y = -1; y <= 1; ++y) for (int x = -1; x <= 1; ++x)
+                float stare = nowe ? 0.0 : _Wagi.SampleLevel(s_linear_clamp_sampler, uv, 0) * WAGA_MAX;
+                float gesto = _Rozmiar.x / _RozmiarK.x, waska = OSTROSC * gesto * gesto;
+                float4 srodek = _Zrodlo.Load(int3(px, 0));
+                float3 c = doYC(srodek.rgb);
+                [branch] if (stare < 1.0 || waska < 6.0) // gdy historia jest pełna, a klatka rzadka, sąsiednie próbki ważą poniżej 0,3% i można je pominąć
                 {
-                    float4 t = _Zrodlo.Load(int3(clamp(px + int2(x, y), 0, kres), 0));
-                    float3 s = doYC(t.rgb); float2 o = odl + float2(x, y); float w = exp(-spadek * dot(o, o));
-                    c += s * w; suma += w; m1 += s; m2 += s * s;
-                    if (x == 0 && y == 0) alfa = t.a;
+                    float spadek = lerp(OSTROSC, waska, min(stare, 1.0)), suma = exp(-spadek * dot(odl, odl));
+                    c *= suma;
+                    for (int y = -1; y <= 1; ++y) for (int x = -1; x <= 1; ++x) if (x != 0 || y != 0)
+                    {
+                        float2 o = odl + float2(x, y); float w = exp(-spadek * dot(o, o));
+                        c += doYC(_Zrodlo.Load(int3(clamp(px + int2(x, y), 0, kres), 0)).rgb) * w; suma += w;
+                    }
+                    c /= suma;
                 }
-                c /= suma; m1 /= 9.0;
                 float waga = exp(-waska * dot(odl, odl)) + 1e-3;
-                if (!nowe)
+                [branch] if (!nowe)
                 {
                     float ruch = length((uv - i.uv) * _Rozmiar);
-                    float3 sigma = sqrt(max(m2 / 9.0 - m1 * m1, 0.0)) * lerp(1.75, 1.1, smoothstep(0.0, 1.5, ruch)) + 1e-4;
-                    float3 h = doYC(stare.rgb), o = h - m1, k = abs(o / sigma);
-                    h = m1 + o / max(max(k.x, max(k.y, k.z)), 1.0);
-                    stare.a = lerp(stare.a, 0.1 * waga, smoothstep(0.0, 0.12, 1.0 - alfa)); // krople, kurz, płomień: prawie sama bieżąca klatka
-                    c = lerp(h, c, waga / (stare.a + waga));
+                    float3 sigma = _Sigma.Load(int3(px, 0)).rgb * lerp(1.75, 1.1, smoothstep(0.0, 1.5, ruch)) + 1e-4;
+                    float3 h = doYC(ostro(uv)), o = h - srednia.rgb, k = abs(o / sigma);
+                    h = srednia.rgb + o / max(max(k.x, max(k.y, k.z)), 1.0);
+                    stare = lerp(stare, 0.1 * waga, smoothstep(0.0, 0.12, 1.0 - srodek.a)); // krople, kurz, płomień: prawie sama bieżąca klatka
+                    c = lerp(h, c, waga / (stare + waga));
                 }
-                return float4(zYC(c), min(stare.a + waga, WAGA_MAX));
+                // Losowe zaokrąglenie do kroku 11-11-10: sprzętowe obcina w dół, a strata zbierałaby się w historii (ciemniej i bez błękitu)
+                float3 los = frac(sin(dot(i.sv.xy + _Klatka, float2(12.9898, 78.233)) + float3(0.0, 2.1, 4.2)) * 43758.5453);
+                c = max(zYC(c), 1e-4);
+                float3 krok = exp2(floor(log2(c)) - float3(6.0, 6.0, 5.0));
+                Wy wy; wy.obraz = float4(floor(c / krok + los) * krok, 1.0); wy.waga = min(stare + waga, WAGA_MAX) / WAGA_MAX;
+                return wy;
             }
             ENDHLSL
         }
-        Pass // 2: logarytm i jasność do uśrednienia mipmapami
+        Pass // 3: logarytm i jasność do uśrednienia mipmapami
         {
             Name "Pomiar"
             HLSLPROGRAM
@@ -104,7 +137,7 @@ Shader "Domaniewice/Obraz"
             float4 f(P i) : SV_Target { float l = min(dot(T(_Zrodlo, i.uv).rgb, LUM), 1e3); return float4(log(max(l, 1e-4)), l, 0.0, 1.0); }
             ENDHLSL
         }
-        Pass // 3: adaptacja 1×1; pomiar między średnią logarytmiczną (0,75) a zwykłą
+        Pass // 4: adaptacja 1×1; pomiar między średnią logarytmiczną (0,75) a zwykłą
         {
             Name "Adaptacja"
             HLSLPROGRAM
@@ -149,7 +182,7 @@ Shader "Domaniewice/Obraz"
             return o;
         }
         ENDHLSL
-        Pass // 4: naświetlony obraz w połowie rozmiaru, od razu z progiem poświaty
+        Pass // 5: naświetlony obraz w połowie rozmiaru, od razu z progiem poświaty
         {
             Name "DoPoswiaty"
             HLSLPROGRAM
@@ -161,7 +194,7 @@ Shader "Domaniewice/Obraz"
             }
             ENDHLSL
         }
-        Pass // 5: rozmycie Gaussa w jednym kierunku; pary próbek łączy filtr dwuliniowy
+        Pass // 6: rozmycie Gaussa w jednym kierunku; pary próbek łączy filtr dwuliniowy
         {
             Name "Rozmycie"
             HLSLPROGRAM
@@ -175,7 +208,7 @@ Shader "Domaniewice/Obraz"
             }
             ENDHLSL
         }
-        Pass // 6: ostatnie przejście: poświata, ekspozycja, krzywa, film
+        Pass // 7: ostatnie przejście: poświata, ekspozycja, krzywa, film
         {
             Name "Wynik"
             HLSLPROGRAM
@@ -213,7 +246,7 @@ Shader "Domaniewice/Obraz"
             }
             ENDHLSL
         }
-        Pass // 7: suma stopni poświaty
+        Pass // 8: suma stopni poświaty
         {
             Name "Skladanie"
             HLSLPROGRAM

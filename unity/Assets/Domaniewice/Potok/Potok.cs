@@ -13,13 +13,13 @@ namespace Domaniewice
         {
             static int N(string n) => Shader.PropertyToID(n);
             public static readonly int zrodlo = N("_Zrodlo"), adaptacja = N("_Adaptacja"), rozmiar = N("_Rozmiar"), rozmiarK = N("_RozmiarK"), klucz = N("_Klucz"), naEkran = N("_NaEkran"),
-                glebia = N("_Glebia"), odwrotna = N("_Odwrotna"), mgla = N("_Mgla"), oko = N("_Oko"), historia = N("_Historia"), powrot = N("_Powrot"), drganie = N("_Drganie"), odNowa = N("_OdNowa"),
+                glebia = N("_Glebia"), odwrotna = N("_Odwrotna"), mgla = N("_Mgla"), oko = N("_Oko"), historia = N("_Historia"), powrot = N("_Powrot"), srednia = N("_Srednia"), sigma = N("_Sigma"), wagi = N("_Wagi"), chmury = N("_SzumChmur"), drganie = N("_Drganie"), odNowa = N("_OdNowa"),
                 tempo = N("_Tempo"), limit = N("_Limit"), kompensacja = N("_Kompensacja"), adapt0 = N("_Adapt0"), adaptJasne = N("_AdaptJasne"), odniesienie = N("_Odniesienie"),
                 wnetrze = N("_Wnetrze"), noc = N("_Noc"), blysk = N("_BlyskE"), kierunek = N("_Kierunek"), srodek = N("_Srodek"), par = N("_Par"), pary = N("_Pary"),
                 poswiata = N("_Poswiata"), stopnie = N("_Stopnie"), film = N("_Film"), klatka = N("_Klatka"), mipBias = N("_MipBias"), kierunekNieba = N("_KierunekNieba"), kamera = N("_WorldSpaceCameraPos");
             public static readonly int[] p = { N("_P0"), N("_P1"), N("_P2"), N("_P3"), N("_P4") };
         }
-        enum P { Mgla, TAA, Pomiar, Adaptacja, DoPoswiaty, Rozmycie, Wynik, Skladanie }
+        enum P { Mgla, Sasiedztwo, TAA, Pomiar, Adaptacja, DoPoswiaty, Rozmycie, Wynik, Skladanie }
 
         const int STOPNI = 5, POMIAR = 256;
         static readonly int[] JADRA = { 6, 10, 14, 18, 22 };
@@ -29,6 +29,7 @@ namespace Domaniewice
         const float PROMIEN_POSWIATY = 0.2f;
 
         readonly Material obraz, niebo;
+        readonly RenderTexture szumChmur;
         readonly Vector4[][] pary = new Vector4[STOPNI][];
         readonly float[] srodki = new float[STOPNI];
         readonly Dictionary<Camera, Stan> stany = new();
@@ -37,8 +38,8 @@ namespace Domaniewice
         class Stan
         {
             public int w, h, kw, kh, klatka;
-            public RenderTexture kolor, glebia, mgla, pomiar;
-            public readonly RenderTexture[] historia = new RenderTexture[2], adaptacja = new RenderTexture[2], a = new RenderTexture[STOPNI], b = new RenderTexture[STOPNI];
+            public RenderTexture kolor, glebia, mgla, pomiar, srednia, sigma;
+            public readonly RenderTexture[] historia = new RenderTexture[2], wagi = new RenderTexture[2], adaptacja = new RenderTexture[2], a = new RenderTexture[STOPNI], b = new RenderTexture[STOPNI];
             public Matrix4x4 poprzedni;
             public bool nowy = true;
 
@@ -58,18 +59,20 @@ namespace Domaniewice
                 const GraphicsFormat F = GraphicsFormat.R16G16B16A16_SFloat, M = GraphicsFormat.B10G11R11_UFloatPack32;
                 kolor = T(kw, kh, F, FilterMode.Point);
                 mgla = T(kw, kh, F, FilterMode.Point);
+                srednia = T(kw, kh, F, FilterMode.Point);
+                sigma = T(kw, kh, M, FilterMode.Point);
                 glebia = new RenderTexture(new RenderTextureDescriptor(kw, kh, GraphicsFormat.None, GraphicsFormat.D32_SFloat)) { hideFlags = HideFlags.HideAndDontSave };
                 glebia.Create();
                 pomiar = T(POMIAR, POMIAR, GraphicsFormat.R16G16_SFloat, FilterMode.Bilinear, true);
-                for (int i = 0; i < 2; i++) { historia[i] = T(w, h, F); adaptacja[i] = T(1, 1, GraphicsFormat.R32_SFloat, FilterMode.Point); }
+                for (int i = 0; i < 2; i++) { historia[i] = T(w, h, M); wagi[i] = T(w, h, GraphicsFormat.R8_UNorm); adaptacja[i] = T(1, 1, GraphicsFormat.R32_SFloat, FilterMode.Point); }
                 for (int i = 0, x = Mathf.RoundToInt(kw / 2f), y = Mathf.RoundToInt(kh / 2f); i < STOPNI; i++, x = Mathf.RoundToInt(x / 2f), y = Mathf.RoundToInt(y / 2f)) { a[i] = T(x, y, M); b[i] = T(x, y, M); }
                 nowy = true;
             }
 
             public void Zwolnij()
             {
-                foreach (var t in new[] { kolor, glebia, mgla, pomiar }) Usun(t);
-                foreach (var l in new[] { historia, adaptacja, a, b }) foreach (var t in l) Usun(t);
+                foreach (var t in new[] { kolor, glebia, mgla, pomiar, srednia, sigma }) Usun(t);
+                foreach (var l in new[] { historia, wagi, adaptacja, a, b }) foreach (var t in l) Usun(t);
             }
             static void Usun(RenderTexture t) { if (t) { t.Release(); CoreDestroy(t); } }
         }
@@ -80,6 +83,8 @@ namespace Domaniewice
             GraphicsSettings.useScriptableRenderPipelineBatching = true;
             obraz = new Material(asset.obraz) { hideFlags = HideFlags.HideAndDontSave };
             niebo = new Material(asset.niebo) { hideFlags = HideFlags.HideAndDontSave };
+            // Szum chmur nie zależy od stanu nieba, a w każdej klatce kosztował 0,6 ms w 2880×1920
+            szumChmur = new RenderTexture(new RenderTextureDescriptor(2048, 2048, GraphicsFormat.R16_UNorm, GraphicsFormat.None)) { wrapMode = TextureWrapMode.Clamp, hideFlags = HideFlags.HideAndDontSave };
             for (int s = 0; s < STOPNI; s++)
             {
                 // Pary sąsiednich próbek Gaussa łączone filtrem dwuliniowym, wagi jak w UnrealBloomPass
@@ -97,6 +102,8 @@ namespace Domaniewice
             stany.Clear();
             CoreDestroy(obraz);
             CoreDestroy(niebo);
+            szumChmur.Release();
+            CoreDestroy(szumChmur);
             base.Dispose(disposing);
         }
 
@@ -150,6 +157,14 @@ namespace Domaniewice
 
             RendererList Lista(ShaderTagId tag, RenderQueueRange zakres, SortingCriteria kolejnosc) => ctx.CreateRendererList(new RendererListDesc(tag, widoczne, kam) { renderQueueRange = zakres, sortingCriteria = kolejnosc });
 
+            if (!szumChmur.IsCreated())
+            {
+                szumChmur.Create();
+                cmd.SetRenderTarget(szumChmur);
+                cmd.DrawProcedural(Matrix4x4.identity, niebo, 1, MeshTopology.Triangles, 3);
+                cmd.SetGlobalTexture(Id.chmury, szumChmur);
+            }
+
             cmd.BeginSample("Scena");
             cmd.SetRenderTarget(s.kolor, RenderBufferLoadAction.DontCare, RenderBufferStoreAction.Store, s.glebia, RenderBufferLoadAction.DontCare, RenderBufferStoreAction.Store);
             cmd.SetViewProjectionMatrices(widok, drgajacy);
@@ -182,7 +197,13 @@ namespace Domaniewice
             cmd.SetGlobalMatrix(Id.powrot, s.poprzedni * odwrotna);
             cmd.SetGlobalVector(Id.drganie, drganie);
             cmd.SetGlobalFloat(Id.odNowa, odNowa ? 1 : 0);
-            Przejscie(cmd, P.TAA, klatka, s.historia[1]);
+            cmd.SetGlobalFloat(Id.klatka, s.klatka % 61);
+            Przejscie(cmd, P.Sasiedztwo, klatka, s.srednia, s.sigma);
+            cmd.SetGlobalTexture(Id.srednia, s.srednia);
+            cmd.SetGlobalTexture(Id.sigma, s.sigma);
+            cmd.SetGlobalTexture(Id.wagi, s.wagi[0]);
+            Przejscie(cmd, P.TAA, klatka, s.historia[1], s.wagi[1]);
+            (s.wagi[0], s.wagi[1]) = (s.wagi[1], s.wagi[0]);
             (s.historia[0], s.historia[1]) = (s.historia[1], s.historia[0]);
             s.poprzedni = vp;
             var gotowy = s.historia[0];
@@ -204,7 +225,6 @@ namespace Domaniewice
             cmd.SetGlobalFloat(Id.noc, Obraz.noc);
             cmd.SetGlobalVector(Id.blysk, Obraz.blysk);
             cmd.SetGlobalFloat(Id.film, Obraz.film);
-            cmd.SetGlobalFloat(Id.klatka, s.klatka % 61);
             cmd.SetGlobalFloat(Id.naEkran, 0);
 
             Przejscie(cmd, P.DoPoswiaty, klatka, s.b[0]);
@@ -248,10 +268,17 @@ namespace Domaniewice
 
         static Matrix4x4 BezPrzesuniecia(Matrix4x4 v) { v.m03 = v.m13 = v.m23 = 0; return v; }
 
-        void Przejscie(CommandBuffer cmd, P p, RenderTexture z, RenderTexture cel)
+        readonly RenderTargetIdentifier[] dwa = new RenderTargetIdentifier[2];
+
+        void Przejscie(CommandBuffer cmd, P p, RenderTexture z, RenderTexture cel, RenderTexture drugi = null)
         {
             cmd.SetGlobalTexture(Id.zrodlo, z);
-            cmd.SetRenderTarget(cel, RenderBufferLoadAction.DontCare, RenderBufferStoreAction.Store);
+            if (drugi)
+            {
+                (dwa[0], dwa[1]) = (cel, drugi);
+                cmd.SetRenderTarget(dwa, dwa[0]);
+            }
+            else cmd.SetRenderTarget(cel, RenderBufferLoadAction.DontCare, RenderBufferStoreAction.Store);
             cmd.DrawProcedural(Matrix4x4.identity, obraz, (int)p, MeshTopology.Triangles, 3);
         }
     }
