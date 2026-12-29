@@ -1,0 +1,32 @@
+#!/usr/bin/env bash
+# Wersja Unity (katalog unity/) bez otwierania edytora; edytor otwarty na tym projekcie blokuje tryb wsadowy.
+#   narzedzia/unity.sh dane               dane z bake'u: node narzedzia/unity_dane.mjs → build/unity
+#   narzedzia/unity.sh import             ustawienia projektu, tekstury, siatki, światło i scena (po dane)
+#   narzedzia/unity.sh build|build-win    player Linux (Vulkan) → unity/Build, Windows (D3D12) → unity/Build-win
+#   narzedzia/unity.sh metoda NAZWA       dowolna statyczna metoda edytora
+#   narzedzia/unity.sh zrzuty KAMERY.json KATALOG [opcje]    PNG z każdej kamery (opcje: Spacer/Wejscie.cs)
+#   narzedzia/unity.sh pomiar KAMERY.json WYNIK.json [opcje] czas GPU z każdej kamery
+#   narzedzia/unity.sh run [opcje]        spacer
+set -euo pipefail
+cd "$(dirname "$0")/.."
+UNITY=${UNITY:-$(ls -d ~/Unity/Hub/Editor/6000.*/Editor/Unity | sort -V | tail -1)}
+PROJ=$PWD/unity LOG=$PWD/unity/Logs/wsad.log PLAYER=$PWD/unity/Build/domaniewice.x86_64
+mkdir -p unity/Logs
+wsad() {
+  CZAS=${CZAS:-1800} narzedzia/lim.sh "$UNITY" -batchmode -quit -projectPath "$PROJ" -logFile "$LOG" "$@" >/dev/null 2>&1 || true
+  grep -E "error CS|\[dom\]|Shader error|Exception|error:" "$LOG" | grep -v "^UnityEngine" | sort -u | head -40 || true
+  grep -q "Exiting batchmode successfully" "$LOG" || { echo "unity: błąd, dziennik $LOG"; tail -25 "$LOG"; exit 1; }
+}
+gra() { narzedzia/lim.sh "$PLAYER" -screen-fullscreen 0 -screen-width 640 -screen-height 360 -logFile "$PROJ/Logs/player.log" "$@" >/dev/null 2>&1 || echo "player: kod $?"; grep -E "Exception|Shader error" -A4 "$PROJ/Logs/player.log" | head -20 || true; }
+co=${1:-}; shift || true
+case "$co" in
+  dane) CZAS=600 narzedzia/lim.sh node narzedzia/unity_dane.mjs ;;
+  import) wsad -executeMethod Domaniewice.Projekt.Przygotuj ;;
+  build) wsad -executeMethod Domaniewice.Projekt.Linux ;;
+  build-win) wsad -buildTarget Win64 -executeMethod Domaniewice.Projekt.Windows ;;
+  metoda) wsad -executeMethod "$1" ;;
+  zrzuty) k=$(realpath "$1") d=$(realpath -m "$2"); shift 2; gra -kamery "$k" -zrzuty "$d" "$@" ;;
+  pomiar) k=$(realpath "$1") w=$(realpath -m "$2"); shift 2; gra -kamery "$k" -pomiar "$w" "$@"; cat "$w" ;;
+  run) CZAS=36000 narzedzia/lim.sh "$PLAYER" -logFile "$PROJ/Logs/player.log" "$@" ;;
+  *) sed -n '2,10p' "$0"; exit 1 ;;
+esac

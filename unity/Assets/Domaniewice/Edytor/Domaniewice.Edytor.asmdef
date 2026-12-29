@@ -1,0 +1,1 @@
+{ "name": "Domaniewice.Edytor", "rootNamespace": "Domaniewice", "references": ["Domaniewice"], "includePlatforms": ["Editor"], "allowUnsafeCode": true }

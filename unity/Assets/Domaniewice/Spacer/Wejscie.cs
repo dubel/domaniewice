@@ -1,0 +1,101 @@
+using System;
+using System.Collections;
+using System.Collections.Generic;
+using System.IO;
+using System.Linq;
+using System.Text;
+using UnityEngine;
+using UnityEngine.Experimental.Rendering;
+
+namespace Domaniewice
+{
+    /// <summary>
+    /// Wejście do sceny. Bez opcji: spacer. Tryby narzędzi (narzedzia/unity.sh), poza ekranem w stałym rozmiarze -rozmiar WxH:
+    ///   -kamery plik.json -zrzuty katalog     PNG z każdej kamery (format jak w narzedzia/shot.mjs)
+    ///   -kamery plik.json -pomiar wynik.json  czas GPU i CPU każdej kamery: mediana i p95
+    /// Światło: -pora, -pogoda, -lampy kuchnia,pokoj. Przełączniki: -skala 0.62, -ukryj regexp, -full, -fps 60 (limit klatek w pomiarze).
+    /// </summary>
+    public class Wejscie : MonoBehaviour
+    {
+        [Serializable] class Kamera { public string nazwa; public float[] pos, target; public float fov = 65; }
+        [Serializable] class Kamery { public string osie; public Kamera[] kamery; }
+        public Swiatlo swiatlo;
+        public Camera kamera;
+
+        // Dom i przybudówka w układzie three
+        static bool Wewnatrz(Vector3 u) { float z = -u.z; return z < 0 && z > -7.45f && u.x > 0 && u.x < (z > -2.75f ? 7.3f : 4.6f); }
+
+        void Awake()
+        {
+            swiatlo.pora = Flagi.Tekst("pora", swiatlo.pora);
+            swiatlo.pogoda = Flagi.Tekst("pogoda", swiatlo.pogoda);
+            if (Flagi.Jest("lampy")) swiatlo.lampy = Flagi.Tekst("lampy").Split(',').ToList();
+            Obraz.skala = Flagi.Liczba("skala", 0);
+            Obraz.film = Flagi.Liczba("film", 1);
+            var ukryj = Flagi.Jest("ukryj") ? new System.Text.RegularExpressions.Regex(Flagi.Tekst("ukryj")) : null;
+            foreach (var r in FindObjectsByType<MeshRenderer>(FindObjectsInactive.Include))
+                if (!Flagi.Jest("full") && System.Text.RegularExpressions.Regex.IsMatch(r.name, "^stacja_(?!grunt|las)") || ukryj != null && ukryj.IsMatch(r.sharedMaterial.name)) r.enabled = false;
+        }
+
+        IEnumerator Start()
+        {
+            bool narzedzie = Flagi.Jest("kamery");
+            if (!narzedzie) yield break;
+            QualitySettings.vSyncCount = 0;
+            Application.targetFrameRate = (int)Flagi.Liczba("fps", -1);
+            Shader.SetGlobalVector("_FirankiWiatr", new Vector3(0.008f, 0.008f, 0.008f));
+            while (!swiatlo.gotowe) yield return null;
+            var r = Flagi.Tekst("rozmiar", "1600x900").Split('x').Select(int.Parse).ToArray();
+            kamera.targetTexture = new RenderTexture(r[0], r[1], GraphicsFormat.R8G8B8A8_SRGB, GraphicsFormat.None);
+            var k = JsonUtility.FromJson<Kamery>(File.ReadAllText(Flagi.Tekst("kamery")));
+            Vector3 U(float[] v) => k.osie == "blender" ? new Vector3(v[0], v[2], v[1]) : new Vector3(v[0], v[1], -v[2]);
+            string zrzuty = Flagi.Tekst("zrzuty"), pomiar = Flagi.Tekst("pomiar");
+            var wynik = new List<string>();
+            foreach (var x in k.kamery)
+            {
+                kamera.transform.position = U(x.pos);
+                kamera.transform.LookAt(U(x.target));
+                kamera.fieldOfView = x.fov > 0 ? x.fov : 65;
+                Obraz.wnetrze = Wewnatrz(kamera.transform.position) ? 1 : 0;
+                Obraz.ciecie = true;
+                if (zrzuty != null)
+                {
+                    for (int i = 0; i < 60; i++) yield return new WaitForEndOfFrame();
+                    Zapisz(kamera.targetTexture, Path.Combine(zrzuty, x.nazwa + ".png"));
+                    Debug.Log($"[dom] {x.nazwa} jasność {Potok.Jasnosc(kamera)}");
+                }
+                if (pomiar != null)
+                {
+                    List<double> gpu = new(), cpu = new();
+                    var t = new FrameTiming[1];
+                    // 1,2 s na ustalenie, 1,8 s pomiaru, jak w narzedzia/shot.mjs --gpu-kamery
+                    float od = Time.realtimeSinceStartup;
+                    while (Time.realtimeSinceStartup - od < 3)
+                    {
+                        yield return null;
+                        FrameTimingManager.CaptureFrameTimings();
+                        if (Time.realtimeSinceStartup - od < 1.2f || FrameTimingManager.GetLatestTimings(1, t) == 0) continue;
+                        if (t[0].gpuFrameTime > 0) gpu.Add(t[0].gpuFrameTime);
+                        cpu.Add(System.Math.Max(t[0].cpuMainThreadFrameTime - t[0].cpuMainThreadPresentWaitTime, t[0].cpuRenderThreadFrameTime));
+                    }
+                    wynik.Add(FormattableString.Invariant($"\"{x.nazwa}\": {{\"gpu\": {Kwantyl(gpu, 0.5):F2}, \"gpuP95\": {Kwantyl(gpu, 0.95):F2}, \"cpu\": {Kwantyl(cpu, 0.5):F2}, \"n\": {gpu.Count}}}"));
+                }
+            }
+            if (pomiar != null) File.WriteAllText(pomiar, "{" + string.Join(",\n ", wynik) + "}\n");
+            Application.Quit();
+        }
+
+        static double Kwantyl(List<double> l, double q) { if (l.Count == 0) return 0; l.Sort(); return l[Mathf.Min(l.Count - 1, (int)(l.Count * q))]; }
+
+        static void Zapisz(RenderTexture rt, string plik)
+        {
+            var t = new Texture2D(rt.width, rt.height, GraphicsFormat.R8G8B8A8_SRGB, TextureCreationFlags.None);
+            RenderTexture.active = rt;
+            t.ReadPixels(new Rect(0, 0, rt.width, rt.height), 0, 0);
+            RenderTexture.active = null;
+            Directory.CreateDirectory(Path.GetDirectoryName(plik));
+            File.WriteAllBytes(plik, t.EncodeToPNG());
+            Destroy(t);
+        }
+    }
+}

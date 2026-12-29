@@ -9,6 +9,7 @@ import { Logger, NodeIO, PropertyType } from '@gltf-transform/core';
 import { ALL_EXTENSIONS, EXTMeshoptCompression, EXTTextureWebP } from '@gltf-transform/extensions';
 import { cloneDocument, prune, quantize, reorder } from '@gltf-transform/functions';
 import { MeshoptDecoder, MeshoptEncoder } from 'meshoptimizer';
+import { WARIANTY as WSZYSTKIE, rgb9e5, zszywacz } from './swiatlo_wierzcholkow.mjs';
 
 const [src = 'build/bake/dom', out = 'build/bake/paczka'] = process.argv.slice(2);
 fs.mkdirSync(out, { recursive: true });
@@ -29,43 +30,10 @@ const doc = (await io.readJSON({ json, resources })).setLogger(new Logger(Logger
 
 // Zera na końcu mantysy znikają w kompresji: irradiancja do 8 bitów mantysy (błąd < 0,4%), pozycje do wspólnego
 // rastra 1/16384 m. Zwykła kwantyzacja daje każdej siatce własny raster, a wtedy kafle przenikają się ze ścianą.
-const WARIANTY = ['rano', 'dzien', 'wieczor', 'zlota', 'kuchnia', 'pokoj'].filter((w) => fs.existsSync(path.join(src, w, 'bake.json')));
+const WARIANTY = WSZYSTKIE.filter((w) => fs.existsSync(path.join(src, w, 'bake.json')));
 const wierzcholkowe = doc.getRoot().listMeshes().flatMap((m) => m.listPrimitives()).filter((p) => p.getAttribute('_IRR'));
 const bufor = doc.getRoot().listBuffers()[0];
-function rgb9e5(v) {
-  const wy = new Uint32Array(v.length / 3);
-  for (let i = 0; i < wy.length; i++) {
-    const [r, g, b] = [v[i * 3], v[i * 3 + 1], v[i * 3 + 2]].map((x) => Math.min(Math.max(x, 0), 65408)), m = Math.max(r, g, b);
-    if (m < 1e-5) continue;
-    let e = Math.max(-16, Math.floor(Math.log2(m))) + 16;
-    if (Math.round(m / 2 ** (e - 24)) > 511) e++;
-    const s = 2 ** (e - 24);
-    wy[i] = (Math.round(r / s) | (Math.round(g / s) << 9) | (Math.round(b / s) << 18) | (e << 27)) >>> 0;
-  }
-  return wy;
-}
-// Baker wygładza światło wierzchołków w każdej siatce osobno, więc na stykach siatek oziminy zostają proste krawędzie.
-// Na pasie gruntu przy stacji i do 15 m od niego światło jest średnią ważoną odległością ze wszystkich siatek: zależy tylko
-// od położenia, więc po obu stronach styku jest takie samo. Wierzchołki zakopane (czarne) nie biorą udziału.
-const ozimina = wierzcholkowe.map((p, i) => [p, i]).filter(([p]) => /^(otoczenie|stacja_grunt\d+)_pole$/.test(p.getExtras().nazwa ?? '')).flatMap(([p, i]) => {
-  const poz = p.getAttribute('POSITION').getArray(), irr = p.getAttribute('_IRR').getArray(), pas = p.getExtras().nazwa.startsWith('stacja');
-  return Array.from({ length: poz.length / 3 }, (_, k) => ({ i, k: k * 3, x: poz[k * 3], z: poz[k * 3 + 2], pas, jasny: irr[k * 3 + 1] > 1e-3 })).filter((w) => w.jasny);
-});
-for (const w of ozimina) {
-  const d = w.pas ? 0 : Math.min(...ozimina.filter((q) => q.pas).map((q) => Math.hypot(q.x - w.x, q.z - w.z)));
-  const t = Math.min(Math.max((d - 3) / 12, 0), 1);
-  w.udzial = 1 - t * t * (3 - 2 * t);
-  if (w.udzial) w.sasiedzi = ozimina.map((q) => [q, Math.exp(-((q.x - w.x) ** 2 + (q.z - w.z) ** 2) / 72)]).filter(([, g]) => g > 1e-3);
-}
-function zszyj(irr) { // irr: tablice świateł w kolejności `wierzcholkowe`
-  const nowe = ozimina.filter((w) => w.udzial).map((w) => {
-    const suma = [0, 0, 0]; let waga = 0;
-    for (const [q, g] of w.sasiedzi) { waga += g; for (let c = 0; c < 3; c++) suma[c] += irr[q.i][q.k + c] * g; }
-    return [w, suma.map((v) => v / waga)];
-  });
-  for (const [w, v] of nowe) for (let c = 0; c < 3; c++) irr[w.i][w.k + c] += (v[c] - irr[w.i][w.k + c]) * w.udzial;
-  return irr;
-}
+const zszyj = zszywacz(wierzcholkowe.map((p) => ({ nazwa: p.getExtras().nazwa ?? '', poz: p.getAttribute('POSITION').getArray(), irr: p.getAttribute('_IRR').getArray() })));
 {
   const irr = zszyj(wierzcholkowe.map((p) => new Float32Array(p.getAttribute('_IRR').getArray())));
   wierzcholkowe.forEach((p, i) => p.getAttribute('_IRR').setArray(irr[i]));

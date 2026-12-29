@@ -9,3 +9,14 @@ node_modules/
 __pycache__/
 INSTRUKCJA.md
 Lazuryt/
+unity/Library/
+unity/Temp/
+unity/Logs/
+unity/UserSettings/
+unity/obj/
+unity/Build/
+unity/Build-win/
+unity/*.csproj
+unity/*.sln*
+unity/Assets/Domaniewice/Dane/
+unity/Assets/Domaniewice/Dane.meta

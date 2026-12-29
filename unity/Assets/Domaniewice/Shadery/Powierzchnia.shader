@@ -1,0 +1,219 @@
+// Jedyny shader powierzchni: wypalone światło (lightmapa, wierzchołki albo sondy) + odbicia izb. Warianty wybiera Import z nazwy materiału.
+Shader "Domaniewice/Powierzchnia"
+{
+    Properties
+    {
+        _Kolor ("Kolor (liniowy)", Vector) = (1,1,1,1)
+        [NoScaleOffset] _Mapa ("Kolor", 2D) = "white" {}
+        [NoScaleOffset] _MapaNormalna ("Normalne", 2D) = "bump" {}
+        [NoScaleOffset] _MapaMR ("G szorstkość, B metal", 2D) = "white" {}
+        [NoScaleOffset] _MapaDetalu ("Detal", 2D) = "gray" {}
+        _Metal ("Metal", Float) = 0
+        _Szorstkosc ("Szorstkość", Float) = 1
+        _SilaNormalnej ("Siła normalnej", Float) = 1
+        _Prog ("Próg alfy", Float) = 0.5
+        _Detal ("Detal: rozmiar u, v, jasność, normalna", Vector) = (1,1,0,0)
+        _Orto ("Ortofoto: szerokość, wysokość w m", Vector) = (1,1,0,0)
+        _Mokre ("Moknie", Float) = 0
+        _Swiecenie ("Świecenie", Vector) = (0,0,0,0)
+        _Krotka ("Zasłona krótka", Float) = 1
+        [HideInInspector] _Cull ("", Float) = 2
+        [HideInInspector] _Zapis ("", Float) = 1
+        [HideInInspector] _Zr ("", Float) = 1
+        [HideInInspector] _Cel ("", Float) = 0
+    }
+    HLSLINCLUDE
+    #pragma target 4.5
+    #include "Swiatlo.hlsl"
+    #include "Odmiany.hlsl"
+    #pragma shader_feature_local _WIERZCHOLKI _SONDY _
+    #pragma shader_feature_local _MAPA
+    #pragma shader_feature_local_vertex _FIRANKA
+    #pragma shader_feature_local_fragment _TNIJ
+    #pragma shader_feature_local_fragment _ODM_KURZ _ODM_BIALE _ODM_PODL_KUCHNIA _ODM_PODL_POKOJ _ODM_SUFIT _ODM_TAP_KUCHNIA _ODM_TRZON _ODM_TAP_POKOJ _ODM_LISCIE _ODM_ZBOZE _ODM_LAS _ODM_ST_LISCIE _ODM_PNACZA _ODM_KORA _ODM_LAKA _ODM_ST_KEPY _ODM_TUJA _ODM_POLE _ODM_ST_CEGLA _
+    Texture2D _Mapa, _MapaNormalna, _MapaMR, _MapaDetalu;
+    SamplerState sampler_Mapa, sampler_MapaDetalu;
+    cbuffer UnityPerMaterial
+    {
+        float4 _Kolor, _Detal, _Orto, _Swiecenie, _Mapa_TexelSize;
+        float _Metal, _Szorstkosc, _SilaNormalnej, _Prog, _Mokre, _Krotka;
+    };
+    // glTF liczy v od góry obrazu, Unity od dołu
+    #define UV(uv) float2((uv).x, 1.0 - (uv).y)
+
+    struct Wierzcholek
+    {
+        float3 poz : POSITION;
+        float2 uv : TEXCOORD0;
+        float2 normalna : TEXCOORD2; // oktaedr
+    #if defined(_WIERZCHOLKI)
+        uint irr : TEXCOORD1; // numer w _Irradiancja: światło wszystkich wierzchołków leży w jednym buforze, więc zmiana pory dnia nie rusza siatek
+    #else
+        float2 uv1 : TEXCOORD1;
+    #endif
+    };
+    struct Piksel
+    {
+        float4 sv : SV_Position;
+        float3 p : TEXCOORD0; // układ three
+        float3 n : TEXCOORD1;
+        float2 uv : TEXCOORD2;
+    #if defined(_WIERZCHOLKI)
+        float3 swiatlo : TEXCOORD3;
+    #else
+        float2 swiatlo : TEXCOORD3;
+    #endif
+    };
+    #if defined(_WIERZCHOLKI)
+    StructuredBuffer<uint> _Irradiancja; // RGB9E5
+    #endif
+    float _FirankiCzas; float3 _FirankiWiatr; // siła przy oknie W1, W2, W3
+    float3 polozenie(float3 poz)
+    {
+    #if defined(_FIRANKA)
+        // Port web/firanki.js: z wybiera okno, y mówi, jak daleko od karnisza
+        float3 p = naThree(poz), d = 0.0;
+        float sila = p.z > -2.8 ? _FirankiWiatr.z : p.z > -4.9 ? _FirankiWiatr.y : _FirankiWiatr.x, c = _FirankiCzas;
+        float t = clamp((2.12 - p.y) / 1.3, 0.0, 1.25), zwis = t * sqrt(t) * _Krotka;
+        float brzuch = 0.62 + 0.38 * sin(c * 0.9 + p.z * 1.7) * sin(c * 0.37 + 1.3), fala = 0.20 * sin(p.z * 7.0 - c * 2.3 + p.y * 2.6) + 0.10 * sin(p.z * 15.0 + c * 3.7 - p.y * 5.0);
+        d.x = sila * zwis * max(brzuch + fala, -0.05);
+        d.y = 0.9 * sila * sila * zwis * brzuch;
+        d.z = sila * zwis * 0.12 * sin(c * 1.3 + p.y * 3.0);
+        poz += naThree(d);
+    #endif
+        return mul(unity_ObjectToWorld, float4(poz, 1.0)).xyz;
+    }
+    Piksel wierzcholki(Wierzcholek w)
+    {
+        Piksel o;
+        float3 swiat = polozenie(w.poz);
+        o.sv = mul(unity_MatrixVP, float4(swiat, 1.0));
+        o.p = naThree(swiat);
+        o.n = naThree(mul((float3x3)unity_ObjectToWorld, zOktaedru(w.normalna)));
+        o.uv = w.uv;
+    #if defined(_WIERZCHOLKI)
+        o.swiatlo = zRGB9E5(_Irradiancja[w.irr]);
+    #else
+        o.swiatlo = w.uv1;
+    #endif
+        return o;
+    }
+    ENDHLSL
+
+    SubShader
+    {
+        Tags { "RenderPipeline" = "Domaniewice" }
+        Pass
+        {
+            Name "Kolor"
+            Tags { "LightMode" = "Domaniewice" }
+            Cull [_Cull]
+            ZWrite [_Zapis]
+            Blend [_Zr] [_Cel], One OneMinusSrcAlpha
+            HLSLPROGRAM
+            #pragma vertex wierzcholki
+            #pragma fragment piksel
+            #pragma shader_feature_local_fragment _NORMALNA
+            #pragma shader_feature_local_fragment _MR
+            #pragma shader_feature_local_fragment _DWUSTRONNY
+            #pragma shader_feature_local_fragment _DETAL_ZACHOD _DETAL_POLUDNIE _DETAL_POZIOM _
+            #pragma shader_feature_local_fragment _BOKI
+            #pragma shader_feature_local_fragment _PRZEZROCZYSTY _SZKLO _
+        #if defined(_DETAL_ZACHOD)
+            #define OS_U float3(0, 0, 1)
+            #define OS_V float3(0, 1, 0)
+            #define UV_D(p) float2(p.z, p.y)
+        #elif defined(_DETAL_POLUDNIE)
+            #define OS_U float3(1, 0, 0)
+            #define OS_V float3(0, 1, 0)
+            #define UV_D(p) float2(p.x, p.y)
+        #elif defined(_DETAL_POZIOM)
+            #define OS_U float3(1, 0, 0)
+            #define OS_V float3(0, 0, -1)
+            #define UV_D(p) float2(p.x, -p.z)
+        #endif
+
+            float4 piksel(Piksel i, bool przod : SV_IsFrontFace) : SV_Target
+            {
+                float3 p = i.p, kamera = naThree(_WorldSpaceCameraPos), v = normalize(kamera - p), nG = normalize(i.n);
+            #if defined(_DWUSTRONNY)
+                if (!przod) nG = -nG;
+            #endif
+                float4 k = _Kolor;
+            #if defined(_MAPA)
+              #if defined(_BOKI)
+                // Ortofoto na ściankach bocznych głębokości dałoby smugi: współrzędna głębokości przesuwa odczyt po zdjęciu
+                float3 nD = abs(normalize(cross(ddx(p), ddy(p)))), os = cross(OS_U, OS_V);
+                float bok = 1.0 - step(0.5, dot(nD, abs(os))), pozioma = step(0.5, dot(nD, abs(OS_V))), gl = dot(p, os);
+                float2 kier = bok * float2((1.0 - pozioma) / _Orto.x, pozioma / _Orto.y), uvB = UV(i.uv + kier * gl);
+                k *= _Mapa.SampleBias(sampler_Mapa, uvB, _MipBias);
+              #else
+                k *= _Mapa.SampleBias(sampler_Mapa, UV(i.uv), _MipBias);
+              #endif
+            #endif
+            #if defined(OS_U)
+                float3 det = _MapaDetalu.SampleBias(sampler_MapaDetalu, UV_D(p) / _Detal.xy, _MipBias).rgb * 2.0 - 1.0;
+                k.rgb *= max(0.15, 1.0 + det.r * _Detal.z);
+            #endif
+                float kurz = 0.0;
+                odmiana(k, kurz, p, i.uv, _Mapa_TexelSize.zw, nG, kamera);
+            #if defined(_TNIJ)
+                clip(k.a - _Prog);
+            #endif
+                float szorstkosc = _Szorstkosc, metal = _Metal;
+            #if defined(_MR)
+                float2 mr = _MapaMR.Sample(sampler_Mapa, UV(i.uv)).gb;
+                szorstkosc *= mr.x; metal *= mr.y;
+            #endif
+                szorstkosc = lerp(szorstkosc, 0.95, 0.8 * kurz);
+                if (_Mokre * _Mokrosc > 0.0) // mokre ciemnieje i zaczyna odbijać niebo; tylko to, na co pada z góry
+                {
+                    float gora = _Mokrosc * smoothstep(0.0, 0.8, nG.y);
+                    k.rgb *= 1.0 - 0.45 * max(gora, 0.5 * _Mokrosc);
+                    szorstkosc = lerp(szorstkosc, 0.28, gora);
+                }
+                float3 n = nG;
+            #if defined(_NORMALNA)
+                {
+                    // Styczne z pochodnych, jak w three.js (siatki nie mają własnych)
+                    float2 uvN = float2(i.uv.x, -i.uv.y), s0 = ddx(uvN), s1 = ddy(uvN);
+                    float3 q0 = ddx(p), q1 = ddy(p), a = cross(q1, nG), b = cross(nG, q0), t = a * s0.x + b * s1.x, bt = a * s0.y + b * s1.y;
+                    float det_ = max(dot(t, t), dot(bt, bt)), skala = det_ == 0.0 ? 0.0 : rsqrt(det_) * (dot(cross(q0, q1), nG) < 0.0 ? -1.0 : 1.0);
+                  #if defined(_DWUSTRONNY)
+                    if (!przod) skala = -skala; // three.js odwraca styczne na tylnej stronie
+                  #endif
+                    float2 m = (_MapaNormalna.SampleBias(sampler_Mapa, UV(i.uv), _MipBias).rg * 2.0 - 1.0);
+                    float mz = sqrt(saturate(1.0 - dot(m, m)));
+                    m *= _SilaNormalnej;
+                    n = normalize(t * (skala * m.x) + bt * (skala * m.y) + nG * mz);
+                }
+            #endif
+            #if defined(OS_U)
+                n = normalize(n - (OS_U * det.g + OS_V * det.b) * _Detal.w);
+            #endif
+                float3 dn = max(abs(ddx(nG)), abs(ddy(nG)));
+                Material_ mat;
+                mat.barwa = k.rgb; mat.metal = metal;
+                mat.szorstkosc = min(max(szorstkosc, 0.045) + max(max(dn.x, dn.y), dn.z), 1.0);
+
+            #if defined(_WIERZCHOLKI)
+                float3 irr = i.swiatlo;
+            #elif defined(_SONDY)
+                float3 irr = swiatloSond(p, n);
+            #else
+                float3 irr = swiatloLightmapy(i.swiatlo, n);
+            #endif
+                float3 rozproszone, polysk;
+                oswietl(mat, p, n, v, irr, rozproszone, polysk);
+            #if defined(_SZKLO)
+                return float4(rozproszone * k.a + polysk + _Swiecenie.rgb, k.a); // odblask dodaje się w całości, krycie dotyczy tła
+            #elif defined(_PRZEZROCZYSTY)
+                return float4(rozproszone + polysk + _Swiecenie.rgb, k.a);
+            #else
+                return float4(rozproszone + polysk + _Swiecenie.rgb, 1.0);
+            #endif
+            }
+            ENDHLSL
+        }
+    }
+}

@@ -1,0 +1,40 @@
+// Suma wariantów bake'u dla światła wierzchołków i map odbić (lightmapy: Mieszanie.shader)
+#pragma kernel Wierzcholki
+#pragma kernel Odbicia
+StructuredBuffer<uint> _Z0, _Z1, _Z2; // RGB9E5
+float4 _G[3];
+
+float3 z(uint v) { return float3(v & 511, (v >> 9) & 511, (v >> 18) & 511) * exp2(float(v >> 27) - 24.0); }
+float3 suma(uint i)
+{
+    float3 s = z(_Z0[i]) * _G[0].rgb;
+    if (_G[1].a > 0.0) s += z(_Z1[i]) * _G[1].rgb;
+    if (_G[2].a > 0.0) s += z(_Z2[i]) * _G[2].rgb;
+    return s;
+}
+uint rgb9e5(float3 c)
+{
+    float m = max(c.r, max(c.g, c.b));
+    if (m < 1e-5) return 0;
+    float e = max(-16.0, floor(log2(m))) + 16.0;
+    if (round(m / exp2(e - 24.0)) > 511.0) e += 1.0;
+    uint3 q = uint3(round(c / exp2(e - 24.0)));
+    return q.r | (q.g << 9) | (q.b << 18) | ((uint)e << 27);
+}
+
+RWStructuredBuffer<uint> _Cel;
+uint _Ile;
+[numthreads(256, 1, 1)]
+void Wierzcholki(uint3 id : SV_DispatchThreadID)
+{
+    uint i = id.x + id.y * 256 * 1024;
+    if (i < _Ile) _Cel[i] = rgb9e5(suma(i));
+}
+
+RWTexture2DArray<float4> _Mapa; // jeden poziom tablicy map sześciennych: 4 mapy × 6 ścian
+uint _Bok, _Od, _NaMape;
+[numthreads(8, 8, 1)]
+void Odbicia(uint3 id : SV_DispatchThreadID)
+{
+    if (all(id.xy < _Bok)) _Mapa[id] = float4(suma(id.z / 6 * _NaMape + _Od + ((id.z % 6) * _Bok + id.y) * _Bok + id.x), 1.0);
+}

@@ -131,7 +131,7 @@ async function cameras(file, outDir, query) {
       window.__view.setCamera(pos, target, fov, up);
       window.__view.resetExposure();
     }, conv(c.pos), conv(c.target), c.fov_pionowy_deg ?? 65, conv(c.up ?? (blender ? [0, 0, 1] : [0, 1, 0])));
-    await frames(page, 8);
+    await frames(page, Number(process.env.KLATKI ?? 8)); // KLATKI=60: ustalona ekspozycja i pełne TAA, do porównań
     const out = path.join(outDir, `${c.nazwa}.jpg`);
     fs.writeFileSync(out, Buffer.from((await page.evaluate(() => window.__view.zrzut())).split(',')[1], 'base64')); // odczyt z płótna: dużo szybszy niż screenshot
     console.log('zapisano', out);

@@ -1,0 +1,275 @@
+using System;
+using System.Collections.Generic;
+using System.IO;
+using System.Linq;
+using System.Runtime.InteropServices;
+using System.Text.RegularExpressions;
+using UnityEditor;
+using UnityEditor.SceneManagement;
+using UnityEngine;
+using UnityEngine.Experimental.Rendering;
+using UnityEngine.Rendering;
+
+namespace Domaniewice
+{
+    /// <summary>
+    /// Scena z bake'u: siatki, materiały, światło i Dom.unity, wszystko do Assets/Domaniewice/Dane (poza repo).
+    /// Wejście: build/bake/dom (bake.sh, warianty.sh) i build/unity (node narzedzia/unity_dane.mjs).
+    /// Reguły materiałów są przeniesione z web/main.js i web/materialy.js.
+    /// </summary>
+    public static class Import
+    {
+        public const string DANE = "Assets/Domaniewice/Dane", SCENA = DANE + "/Dom.unity";
+        static readonly string REPO = Path.GetFullPath(Path.Combine(Application.dataPath, "../.."));
+        static readonly string BAKE = Path.Combine(REPO, "build/bake/dom"), UNITY = Path.Combine(REPO, "build/unity"), TEKSTURY = Path.Combine(REPO, "build/tekstury");
+
+        [Serializable] class Siatka { public string nazwa; public int material, wierzcholkow, indeksow, irr; public long poz, nor, uv, uv1, indeksy; }
+        [Serializable] class Opis { public string nazwa, mapa, mr, normalna; public float[] kolor; public float metal, szorstkosc, sila, prog; public bool maska, dwustronny; }
+        [Serializable] class Scena { public int irr; public Siatka[] siatki; public Opis[] materialy; }
+        enum Rodzaj { Lightmapa, Wierzcholki, Sondy }
+
+        public static void Wszystko()
+        {
+            var j = JsonUtility.FromJson<Scena>(File.ReadAllText(Path.Combine(UNITY, "scena.json")));
+            Directory.CreateDirectory(DANE);
+            Swiatlo();
+            Tekstury_(j);
+            Zbuduj(j);
+            AssetDatabase.SaveAssets();
+        }
+
+        // ---------- światło
+
+        static void Swiatlo()
+        {
+            string kat = DANE + "/Resources/swiatlo";
+            foreach (var w in Directory.GetDirectories(Path.Combine(UNITY, "swiatlo")).Select(Path.GetFileName))
+            {
+                string z = w == "chmury" ? BAKE : Path.Combine(BAKE, w), u = Path.Combine(UNITY, "swiatlo", w), cel = $"{kat}/{w}";
+                Directory.CreateDirectory(cel);
+                Kopiuj(Path.Combine(u, "irr.bin"), cel + "/irr.bytes");
+                Kopiuj(Path.Combine(u, "odbicia.bin"), cel + "/odbicia.bytes");
+                Kopiuj(Path.Combine(u, "probes.bin"), cel + "/probes.bytes");
+                Kopiuj(Path.Combine(u, "bake.json"), cel + "/bake.json");
+                Obraz_(Path.Combine(z, "lightmap-rgbm.png"), cel + "/lightmapa.asset", GraphicsFormat.E5B9G9R9_UFloatPack32, true);
+                Obraz_(Path.Combine(z, "lightmap-dir.png"), cel + "/kierunek.asset", GraphicsFormat.R8G8B8A8_UNorm, false);
+            }
+            Kopiuj(Path.Combine(UNITY, "swiatlo/rooms.json"), kat + "/rooms.json");
+            var dfg = new Texture2D(16, 16, GraphicsFormat.R16G16_SFloat, TextureCreationFlags.None) { filterMode = FilterMode.Bilinear, wrapMode = TextureWrapMode.Clamp };
+            dfg.SetPixelData(File.ReadAllBytes(Path.Combine(UNITY, "swiatlo/dfg.bin")), 0);
+            dfg.Apply(false, true);
+            Zapisz(dfg, DANE + "/Dfg.asset");
+            AssetDatabase.Refresh();
+        }
+
+        static bool Swieze(string z, string cel) => File.Exists(cel) && File.GetLastWriteTimeUtc(cel) >= File.GetLastWriteTimeUtc(z);
+        static void Kopiuj(string z, string cel) { if (Swieze(z, cel)) return; Directory.CreateDirectory(Path.GetDirectoryName(cel)); File.Copy(z, cel, true); File.SetLastWriteTimeUtc(cel, DateTime.UtcNow); }
+        static void Zapisz(UnityEngine.Object o, string plik) { AssetDatabase.DeleteAsset(plik); AssetDatabase.CreateAsset(o, plik); }
+
+        /// <summary>PNG z bakera do tekstury z wierszem 0 u góry obrazu, tak jak liczy uv1 w glTF; rgbm rozpakowane do RGB9E5</summary>
+        static void Obraz_(string z, string cel, GraphicsFormat format, bool rgbm)
+        {
+            if (Swieze(z, cel)) return;
+            var png = new Texture2D(2, 2, TextureFormat.RGBA32, false, true);
+            png.LoadImage(File.ReadAllBytes(z));
+            var px = png.GetPixels32(); // LoadImage: wiersz 0 = dół, a format sam zmienia na ARGB32
+            int w = png.width, h = png.height;
+            var t = new Texture2D(w, h, format, TextureCreationFlags.None) { filterMode = FilterMode.Bilinear, wrapMode = TextureWrapMode.Clamp };
+            var wy = t.GetPixelData<uint>(0);
+            for (int y = 0; y < h; y++)
+                for (int x = 0; x < w; x++)
+                {
+                    var c = px[(h - 1 - y) * w + x];
+                    if (rgbm)
+                    {
+                        float a = c.a / 65025f, r = c.r * a, g = c.g * a, b = c.b * a;
+                        wy[y * w + x] = Rgb9e5(16 * r * r, 16 * g * g, 16 * b * b);
+                    }
+                    else wy[y * w + x] = (uint)(c.r | c.g << 8 | c.b << 16 | c.a << 24);
+                }
+            t.Apply(false, true);
+            Zapisz(t, cel);
+            UnityEngine.Object.DestroyImmediate(png);
+        }
+
+        static uint Rgb9e5(float r, float g, float b)
+        {
+            float m = Mathf.Max(r, Mathf.Max(g, b));
+            if (m < 1e-5f) return 0;
+            int e = Mathf.Max(-16, Mathf.FloorToInt(Mathf.Log(m, 2))) + 16;
+            if (Mathf.Round(m * Mathf.Pow(2, 24 - e)) > 511) e++;
+            float s = Mathf.Pow(2, 24 - e);
+            return (uint)Mathf.RoundToInt(r * s) | (uint)Mathf.RoundToInt(g * s) << 9 | (uint)Mathf.RoundToInt(b * s) << 18 | (uint)e << 27;
+        }
+
+        // ---------- tekstury
+
+        static string Tekstura(string rola, string plik) => $"{Tekstury.KAT}{rola}/{plik.Replace('/', '_')}";
+        static Texture2D Wez(string rola, string plik) => string.IsNullOrEmpty(plik) ? null : AssetDatabase.LoadAssetAtPath<Texture2D>(Tekstura(rola, plik)) ?? throw new Exception("Brak tekstury " + plik);
+
+        static void Tekstury_(Scena j)
+        {
+            void K(string rola, string plik) { if (!string.IsNullOrEmpty(plik)) Kopiuj(Path.Combine(TEKSTURY, plik), Tekstura(rola, plik)); }
+            foreach (var m in j.materialy) { K("kolor", m.mapa); if (Rosliny.IsMatch(m.nazwa)) continue; K("mr", m.mr); K("normalna", m.normalna); }
+            foreach (var d in DETAL.Values.Select(d => d.kafel).Distinct()) K("detal", $"detal_{d}.png");
+            AssetDatabase.Refresh();
+        }
+
+        // ---------- materiały
+
+        // Pędy, gałązki i źdźbła mają po kilka pikseli: mapy normalnych nie widać
+        static readonly Regex Rosliny = new("^(pnacza|galezie|liscie|zdzbla|zboze|kielki|st_liscie|st_kepy)$"), Siatki = new("^(siatka|firanka)"), Szyby = new("szyba|glass", RegexOptions.IgnoreCase), Firanki = new("^(firanka|zaslona$)"),
+            Mokre = new("^(grunt|ziemia|papa|orto_dach_tyl|beton|slup_beton|schodek|gruz_beton|orto_szczyt|orto_wejscie|orto_front|orto_tyl|cegla|cegla_komin|pustak|blacha|sciolka|kora|stodola|kamien_brama|brama|laka|st_(cegla|cegla_j|beton|papa|asfalt|trelinka|tluczen|podklad|trawa|plyta|tynk|drewno))$");
+        // materiał → kafel detalu, płaszczyzna, rozmiar u i v w m, siła jasności i normalnej; orto: rozmiar ortofoto w m
+        static readonly Dictionary<string, (string kafel, string plaszczyzna, Vector4 detal, Vector2 orto)> DETAL = new()
+        {
+            ["orto_front"] = ("drewno", "_DETAL_ZACHOD", new(1.1f, 0.28f, 0.6f, 0.5f), new(8.3f, 2.9f)),
+            ["orto_szczyt"] = ("drewno", "_DETAL_POLUDNIE", new(1.1f, 0.28f, 0.6f, 0.5f), new(8.15f, 4.8f)),
+            ["orto_wejscie"] = ("drewno", "_DETAL_POLUDNIE", new(1.1f, 0.28f, 0.3f, 0.35f), new(5.12f, 2.65f)),
+            ["orto_tyl"] = ("drewno", "_DETAL_ZACHOD", new(1.1f, 0.28f, 0.8f, 0.6f), default),
+            ["orto_dach_tyl"] = ("ziemia", "_DETAL_POZIOM", new(0.9f, 0.9f, 0.8f, 0.6f), default),
+            ["grunt"] = ("ziemia", "_DETAL_POZIOM", new(1.1f, 1.1f, 0.45f, 0.35f), default),
+        };
+        static readonly Dictionary<string, string> ODMIANY = new()
+        {
+            ["meblowe"] = "KURZ", ["orzech"] = "KURZ", ["krem"] = "KURZ", ["stol_okragly"] = "KURZ", ["boazeria"] = "KURZ", ["drzwi_biale"] = "BIALE", ["podl_kuchnia"] = "PODL_KUCHNIA", ["podl_pokoj"] = "PODL_POKOJ",
+            ["sufit"] = "SUFIT", ["tap_kuchnia"] = "TAP_KUCHNIA", ["trzon"] = "TRZON", ["tap_pokoj"] = "TAP_POKOJ", ["liscie"] = "LISCIE", ["zboze"] = "ZBOZE", ["las"] = "LAS", ["st_liscie"] = "ST_LISCIE", ["pnacza"] = "PNACZA",
+            ["kora"] = "KORA", ["laka"] = "LAKA", ["st_trawa"] = "LAKA", ["st_kepy"] = "ST_KEPY", ["tuja"] = "TUJA", ["pole"] = "POLE", ["st_cegla"] = "ST_CEGLA", ["st_cegla_j"] = "ST_CEGLA",
+        };
+
+        static Material Material_(Opis o, Rodzaj r)
+        {
+            string n = o.nazwa;
+            if (n == "plamy")
+            {
+                var p = new Material(Shader.Find("Domaniewice/Plamy")) { name = n, renderQueue = 2900 };
+                p.SetTexture("_Mapa", Wez("kolor", o.mapa));
+                return p;
+            }
+            var m = new Material(Shader.Find("Domaniewice/Powierzchnia")) { name = n };
+            void Slowo(string s, bool wl = true) { if (wl) m.EnableKeyword(s); }
+            bool szyba = Szyby.IsMatch(n), banka = n.StartsWith("banka_"), siatka = Siatki.IsMatch(n), rosliny = Rosliny.IsMatch(n), przezroczysty = szyba || banka || siatka, dwustronny = o.dwustronny || szyba || siatka;
+            m.SetVector("_Kolor", szyba ? new Vector4(0.14f, 0.15f, 0.155f, 0.15f) : new Vector4(o.kolor[0], o.kolor[1], o.kolor[2], o.kolor[3]));
+            m.SetFloat("_Metal", szyba ? 1 : rosliny ? 0 : o.metal);
+            m.SetFloat("_Szorstkosc", szyba ? 0.05f : rosliny ? 0.9f : o.szorstkosc);
+            m.SetFloat("_Prog", o.prog);
+            m.SetFloat("_SilaNormalnej", o.sila);
+            m.SetFloat("_Mokre", Mokre.IsMatch(n) && r != Rodzaj.Sondy ? 1 : 0);
+            Slowo("_WIERZCHOLKI", r == Rodzaj.Wierzcholki);
+            Slowo("_SONDY", r == Rodzaj.Sondy);
+            if (o.mapa != "") { m.SetTexture("_Mapa", Wez("kolor", o.mapa)); Slowo("_MAPA"); }
+            if (!rosliny && o.normalna != "") { m.SetTexture("_MapaNormalna", Wez("normalna", o.normalna)); Slowo("_NORMALNA"); }
+            if (!rosliny && o.mr != "") { m.SetTexture("_MapaMR", Wez("mr", o.mr)); Slowo("_MR"); }
+            if (DETAL.TryGetValue(n, out var d))
+            {
+                m.SetTexture("_MapaDetalu", Wez("detal", $"detal_{d.kafel}.png"));
+                m.SetVector("_Detal", d.detal);
+                m.SetVector("_Orto", d.orto);
+                Slowo(d.plaszczyzna);
+                Slowo("_BOKI", d.orto.x > 0);
+            }
+            if (ODMIANY.TryGetValue(Regex.Replace(n, "_w$", ""), out var odmiana)) Slowo("_ODM_" + odmiana);
+            if (Firanki.IsMatch(n)) { Slowo("_FIRANKA"); m.SetFloat("_Krotka", n == "zaslona" ? 3 : 1); }
+            Slowo("_DWUSTRONNY", dwustronny);
+            m.SetFloat("_Cull", dwustronny ? 0 : 2);
+            if (przezroczysty)
+            {
+                Slowo(siatka ? "_PRZEZROCZYSTY" : "_SZKLO");
+                m.SetFloat("_Zapis", 0);
+                m.SetFloat("_Zr", (float)(siatka ? BlendMode.SrcAlpha : BlendMode.One));
+                m.SetFloat("_Cel", (float)BlendMode.OneMinusSrcAlpha);
+                m.renderQueue = 3000;
+            }
+            else if (o.maska) { Slowo("_TNIJ"); m.renderQueue = 2450; }
+            else m.renderQueue = 2000;
+            return m;
+        }
+
+        // ---------- siatki
+
+        [StructLayout(LayoutKind.Sequential)] struct Wierzcholek { public Vector3 poz; public Vector2 uv; public short nx, ny; }
+
+        static (short, short) Oktaedr(Vector3 n)
+        {
+            n /= Mathf.Abs(n.x) + Mathf.Abs(n.y) + Mathf.Abs(n.z);
+            if (n.z < 0) (n.x, n.y) = ((1 - Mathf.Abs(n.y)) * (n.x >= 0 ? 1 : -1), (1 - Mathf.Abs(n.x)) * (n.y >= 0 ? 1 : -1));
+            return ((short)Mathf.RoundToInt(n.x * 32767), (short)Mathf.RoundToInt(n.y * 32767));
+        }
+
+        static Mesh Zbuduj(Siatka s, byte[] bin)
+        {
+            ReadOnlySpan<T> D<T>(long od, int ile) where T : struct => MemoryMarshal.Cast<byte, T>(bin.AsSpan((int)od, ile * Marshal.SizeOf<T>()));
+            int n = s.wierzcholkow;
+            var poz = D<Vector3>(s.poz, n); var nor = D<Vector3>(s.nor, n); var uv = D<Vector2>(s.uv, n); var ind = D<int>(s.indeksy, s.indeksow);
+            var w = new Wierzcholek[n]; var b = new uint[n];
+            var uv1 = s.irr < 0 ? D<Vector2>(s.uv1, n) : default;
+            for (int i = 0; i < n; i++)
+            {
+                var (nx, ny) = Oktaedr(new Vector3(nor[i].x, nor[i].y, -nor[i].z));
+                w[i] = new Wierzcholek { poz = new Vector3(poz[i].x, poz[i].y, -poz[i].z), uv = uv[i], nx = nx, ny = ny };
+                b[i] = s.irr >= 0 ? (uint)(s.irr + i) : (uint)Mathf.RoundToInt(Mathf.Clamp01(uv1[i].x) * 65535) | (uint)Mathf.RoundToInt(Mathf.Clamp01(uv1[i].y) * 65535) << 16;
+            }
+            var t = new int[s.indeksow];
+            for (int i = 0; i < t.Length; i += 3) { t[i] = ind[i]; t[i + 1] = ind[i + 2]; t[i + 2] = ind[i + 1]; } // odbita oś z odwraca trójkąty
+
+            var m = new Mesh { name = s.nazwa };
+            m.SetVertexBufferParams(n, new VertexAttributeDescriptor(VertexAttribute.Position, VertexAttributeFormat.Float32, 3), new VertexAttributeDescriptor(VertexAttribute.TexCoord0, VertexAttributeFormat.Float32, 2),
+                s.irr >= 0 ? new VertexAttributeDescriptor(VertexAttribute.TexCoord1, VertexAttributeFormat.UInt32, 1, 1) : new VertexAttributeDescriptor(VertexAttribute.TexCoord1, VertexAttributeFormat.UNorm16, 2, 1),
+                new VertexAttributeDescriptor(VertexAttribute.TexCoord2, VertexAttributeFormat.SNorm16, 2));
+            m.SetVertexBufferData(w, 0, 0, n, 0);
+            m.SetVertexBufferData(b, 0, 0, n, 1);
+            m.indexFormat = n > 65535 ? IndexFormat.UInt32 : IndexFormat.UInt16;
+            m.SetTriangles(t, 0, false);
+            m.RecalculateBounds();
+            m.Optimize();
+            m.UploadMeshData(true);
+            return m;
+        }
+
+        // ---------- scena
+
+        static void Zbuduj(Scena j)
+        {
+            var bin = File.ReadAllBytes(Path.Combine(BAKE, "scene.bin"));
+            var scena = EditorSceneManager.NewScene(NewSceneSetup.EmptyScene, NewSceneMode.Single); // najpierw: zmiana sceny zwalnia nieużywane zasoby
+            AssetDatabase.DeleteAsset(DANE + "/Siatki.asset");
+            AssetDatabase.DeleteAsset(DANE + "/Materialy.asset");
+            Pojemnik siatki = ScriptableObject.CreateInstance<Pojemnik>(), materialy = ScriptableObject.CreateInstance<Pojemnik>();
+            AssetDatabase.CreateAsset(siatki, DANE + "/Siatki.asset");
+            AssetDatabase.CreateAsset(materialy, DANE + "/Materialy.asset");
+            var dom = new GameObject("Dom");
+            var gotowe = new Dictionary<(int, Rodzaj), Material>();
+            foreach (var s in j.siatki)
+            {
+                var o = j.materialy[s.material];
+                bool dwustronny = o.dwustronny || Szyby.IsMatch(o.nazwa) || Siatki.IsMatch(o.nazwa);
+                var r = s.irr >= 0 ? Rodzaj.Wierzcholki : dwustronny ? Rodzaj.Sondy : Rodzaj.Lightmapa;
+                if (r == Rodzaj.Lightmapa && s.uv1 < 0) throw new Exception($"{s.nazwa}: brak uv lightmapy");
+                if (!gotowe.TryGetValue((s.material, r), out var m)) { gotowe[(s.material, r)] = m = Material_(o, r); AssetDatabase.AddObjectToAsset(m, materialy); }
+                var siatka = Zbuduj(s, bin);
+                AssetDatabase.AddObjectToAsset(siatka, siatki);
+                var g = new GameObject(s.nazwa) { isStatic = true };
+                g.transform.SetParent(dom.transform, false);
+                g.AddComponent<MeshFilter>().sharedMesh = siatka;
+                var mr = g.AddComponent<MeshRenderer>();
+                mr.sharedMaterial = m;
+                mr.shadowCastingMode = ShadowCastingMode.Off;
+                mr.lightProbeUsage = LightProbeUsage.Off;
+                mr.reflectionProbeUsage = ReflectionProbeUsage.Off;
+                mr.motionVectorGenerationMode = MotionVectorGenerationMode.ForceNoMotion;
+            }
+            var kam = new GameObject("Kamera") { tag = "MainCamera" }.AddComponent<Camera>();
+            kam.gameObject.AddComponent<AudioListener>();
+            kam.nearClipPlane = 0.05f; kam.farClipPlane = 800; kam.fieldOfView = 65;
+            kam.transform.SetPositionAndRotation(new Vector3(-9, 1.65f, -4), Quaternion.Euler(0, 60, 0));
+            var sw = new GameObject("Swiatlo").AddComponent<Swiatlo>();
+            sw.mieszanie = Shader.Find("Domaniewice/Mieszanie");
+            sw.sumowanie = AssetDatabase.LoadAssetAtPath<ComputeShader>("Assets/Domaniewice/Shadery/Mieszanie.compute");
+            sw.dfg = AssetDatabase.LoadAssetAtPath<Texture2D>(DANE + "/Dfg.asset");
+            var we = new GameObject("Wejscie").AddComponent<Wejscie>();
+            we.swiatlo = sw; we.kamera = kam;
+            EditorSceneManager.SaveScene(scena, SCENA);
+            Debug.Log($"[dom] siatki {j.siatki.Length}, materiały {gotowe.Count}, trójkąty {j.siatki.Sum(s => (long)s.indeksow) / 3}");
+        }
+    }
+}

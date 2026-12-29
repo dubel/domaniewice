@@ -1,0 +1,1 @@
+{ "name": "Domaniewice", "rootNamespace": "Domaniewice", "references": ["Unity.InputSystem"], "allowUnsafeCode": true, "autoReferenced": true }

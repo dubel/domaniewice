@@ -1,0 +1,230 @@
+// Obróbka obrazu (port web/post.js): mgła, TAA z rekonstrukcją rozdzielczości, pomiar i adaptacja, poświata, ekspozycja, krzywa Neutral, film.
+// Tekstury mają wiersz 0 na dole obrazu, więc uv i NDC są takie same jak w WebGL.
+Shader "Domaniewice/Obraz"
+{
+    SubShader
+    {
+        Tags { "RenderPipeline" = "Domaniewice" }
+        Cull Off ZWrite Off ZTest Always
+        HLSLINCLUDE
+        #pragma target 4.5
+        #pragma fragment f
+        #define LUM float3(0.2126, 0.7152, 0.0722)
+        SamplerState s_linear_clamp_sampler;
+        Texture2D _Zrodlo, _Adaptacja;
+        float2 _Rozmiar, _RozmiarK; // wynik, klatka
+        float _Klucz;
+        float _NaEkran; // 1: bufor okna, który ma wiersz 0 u góry
+        struct P { float4 sv : SV_Position; float2 uv : TEXCOORD0; };
+        P w(uint id : SV_VertexID)
+        {
+            P o; float2 q = float2((id << 1) & 2, id & 2);
+            o.uv = q; o.sv = float4(q.x * 2.0 - 1.0, 1.0 - q.y * 2.0, 0.0, 1.0); return o;
+        }
+        float4 T(Texture2D t, float2 uv) { return t.SampleLevel(s_linear_clamp_sampler, uv, 0); }
+        ENDHLSL
+
+        Pass // 0: mgła
+        {
+            Name "Mgla"
+            HLSLPROGRAM
+            #pragma vertex w
+            Texture2D<float> _Glebia; float4x4 _Odwrotna; float4 _Mgla; float3 _Oko;
+            float4 f(P i) : SV_Target
+            {
+                int3 q = int3(i.sv.xy, 0); float4 c = _Zrodlo.Load(q), s = mul(_Odwrotna, float4(i.uv * 2.0 - 1.0, _Glebia.Load(q), 1.0));
+                c.rgb = lerp(_Mgla.rgb * 0.9, c.rgb, exp(-_Mgla.a * max(length(s.xyz / s.w - _Oko) - 4.0, 0.0))); // od 4 m, żeby nie wchodziła do izb
+                return c;
+            }
+            ENDHLSL
+        }
+        Pass // 1: TAA. Każdy piksel klatki to próbka w znanym miejscu, waga maleje z odległością od środka piksela wyniku; alfa = suma wag
+        {
+            Name "TAA"
+            HLSLPROGRAM
+            #pragma vertex w
+            Texture2D _Historia; Texture2D<float> _Glebia; float4x4 _Powrot; float2 _Drganie; float _OdNowa;
+            static const float WAGA_MAX = 14.0, OSTROSC = 3.0;
+            static float skala; // przybliżona ekspozycja: mieszanie i przycinanie w skali jasności zbliżonej do ekranu
+            float3 doYC(float3 c) { c /= 1.0 + skala * dot(c, LUM); return float3(dot(c, float3(0.25, 0.5, 0.25)), dot(c, float3(0.5, 0.0, -0.5)), dot(c, float3(-0.25, 0.5, -0.25))); }
+            float3 zYC(float3 y) { float t = y.x - y.z; float3 c = max(float3(t + y.y, y.x + y.z, t - y.y), 0.0); return c / max(1.0 - skala * dot(c, LUM), 1e-3); }
+            float4 ostro(float2 uv) // Catmull-Rom w 5 odczytach
+            {
+                float2 p = uv * _Rozmiar, s = floor(p - 0.5) + 0.5, f = p - s;
+                float2 w0 = f * (-0.5 + f * (1.0 - 0.5 * f)), w1 = 1.0 + f * f * (-2.5 + 1.5 * f), w2 = f * (0.5 + f * (2.0 - 1.5 * f)), w3 = f * f * (-0.5 + 0.5 * f);
+                float2 w12 = w1 + w2, a = (s - 1.0) / _Rozmiar, b = (s + w2 / w12) / _Rozmiar, c = (s + 2.0) / _Rozmiar;
+                float4 srodek = T(_Historia, b);
+                float4 r = float4(srodek.rgb, 1.0) * w12.x * w12.y
+                    + float4(T(_Historia, float2(b.x, a.y)).rgb, 1.0) * w12.x * w0.y + float4(T(_Historia, float2(b.x, c.y)).rgb, 1.0) * w12.x * w3.y
+                    + float4(T(_Historia, float2(a.x, b.y)).rgb, 1.0) * w0.x * w12.y + float4(T(_Historia, float2(c.x, b.y)).rgb, 1.0) * w3.x * w12.y;
+                return float4(max(r.rgb / r.a, 0.0), srodek.a);
+            }
+            float4 f(P i) : SV_Target
+            {
+                skala = _Klucz / max(_Adaptacja.Load(int3(0, 0, 0)).r, 1e-4);
+                float2 p = i.uv * _RozmiarK - _Drganie; // gdzie w drgającej klatce leży środek tego piksela
+                int2 kres = int2(_RozmiarK) - 1, px = clamp(int2(floor(p)), 0, kres);
+                float2 odl = px + 0.5 - p;
+                // Ruch z najbliższego sąsiada, żeby krawędź gałązki szła razem z gałązką; głębia odwrócona, bliżej = więcej
+                float d = _Glebia.Load(int3(px, 0));
+                for (int j = 0; j < 4; ++j) d = max(d, _Glebia.Load(int3(clamp(px + int2((j & 1) * 2 - 1, (j & 2) - 1), 0, kres), 0)));
+                float4 q = mul(_Powrot, float4(i.uv * 2.0 - 1.0, d, 1.0));
+                float2 uv = q.xy / q.w * 0.5 + 0.5;
+                bool nowe = _OdNowa > 0.5 || q.w <= 0.0 || any(uv < 0.0) || any(uv > 1.0);
+                float4 stare = nowe ? 0.0 : ostro(uv);
+                float gesto = _Rozmiar.x / _RozmiarK.x, waska = OSTROSC * gesto * gesto, spadek = lerp(OSTROSC, waska, min(stare.a, 1.0));
+                float3 c = 0.0, m1 = 0.0, m2 = 0.0; float suma = 0.0, alfa = 1.0;
+                for (int y = -1; y <= 1; ++y) for (int x = -1; x <= 1; ++x)
+                {
+                    float4 t = _Zrodlo.Load(int3(clamp(px + int2(x, y), 0, kres), 0));
+                    float3 s = doYC(t.rgb); float2 o = odl + float2(x, y); float w = exp(-spadek * dot(o, o));
+                    c += s * w; suma += w; m1 += s; m2 += s * s;
+                    if (x == 0 && y == 0) alfa = t.a;
+                }
+                c /= suma; m1 /= 9.0;
+                float waga = exp(-waska * dot(odl, odl)) + 1e-3;
+                if (!nowe)
+                {
+                    float ruch = length((uv - i.uv) * _Rozmiar);
+                    float3 sigma = sqrt(max(m2 / 9.0 - m1 * m1, 0.0)) * lerp(1.75, 1.1, smoothstep(0.0, 1.5, ruch)) + 1e-4;
+                    float3 h = doYC(stare.rgb), o = h - m1, k = abs(o / sigma);
+                    h = m1 + o / max(max(k.x, max(k.y, k.z)), 1.0);
+                    stare.a = lerp(stare.a, 0.1 * waga, smoothstep(0.0, 0.12, 1.0 - alfa)); // krople, kurz, płomień: prawie sama bieżąca klatka
+                    c = lerp(h, c, waga / (stare.a + waga));
+                }
+                return float4(zYC(c), min(stare.a + waga, WAGA_MAX));
+            }
+            ENDHLSL
+        }
+        Pass // 2: logarytm i jasność do uśrednienia mipmapami
+        {
+            Name "Pomiar"
+            HLSLPROGRAM
+            #pragma vertex w
+            float4 f(P i) : SV_Target { float l = min(dot(T(_Zrodlo, i.uv).rgb, LUM), 1e3); return float4(log(max(l, 1e-4)), l, 0.0, 1.0); }
+            ENDHLSL
+        }
+        Pass // 3: adaptacja 1×1; pomiar między średnią logarytmiczną (0,75) a zwykłą
+        {
+            Name "Adaptacja"
+            HLSLPROGRAM
+            #pragma vertex w
+            float2 _Tempo; // w ciemne, w jasne
+            float4 f(P i) : SV_Target
+            {
+                float2 m = _Zrodlo.SampleLevel(s_linear_clamp_sampler, 0.5, 8).rg;
+                float teraz = exp(0.75 * m.r + 0.25 * log(max(m.g, 1e-4))), przed = _Adaptacja.Load(int3(0, 0, 0)).r;
+                float t = teraz > przed ? _Tempo.y : _Tempo.x;
+                return float4(_Tempo.x >= 1.0 ? teraz : lerp(przed, teraz, t), 0.0, 0.0, 1.0); // po cięciu poprzednia wartość może być śmieciem
+            }
+            ENDHLSL
+        }
+        HLSLINCLUDE
+        float _Limit, _Kompensacja, _Adapt0, _AdaptJasne, _Odniesienie, _Wnetrze, _Noc; float3 _BlyskE;
+        float3 ekspozycja()
+        {
+            const float PROG_JASNY = 0.12;
+            float srednia = max(_Adaptacja.Load(int3(0, 0, 0)).r, 1e-4), ciemny = min(srednia, PROG_JASNY);
+            float pomiar = pow(ciemny, _Adapt0) * pow(max(_Odniesienie, 1e-4), 1.0 - _Adapt0) * pow(srednia / ciemny, _AdaptJasne);
+            return clamp(_Klucz / pomiar, 0.25, _Limit) * _Kompensacja * (1.0 + _BlyskE);
+        }
+        float3 naswietl(float3 c, float3 e)
+        {
+            const float PROG = 0.42, RAMIE = 0.085;
+            c *= e;
+            float l = dot(c, LUM);
+            if (l > PROG) // w izbie: logarytmiczne ramię powyżej bieli, żeby za oknem zostały drzewa i niebo
+            {
+                float k = PROG + RAMIE * log(1.0 + (l - PROG) / RAMIE);
+                float3 st = c * (k / l);
+                c = lerp(c, lerp(st, k, 0.55 * smoothstep(PROG, 5.0 * PROG, l)), _Wnetrze);
+            }
+            return lerp(c, l * float3(0.72, 0.95, 1.35), 0.8 * _Noc * (1.0 - smoothstep(0.06, 0.30, l)) / (1.0 + _BlyskE.g)); // nocą oko widzi prawie bez barw
+        }
+        struct PE { float4 sv : SV_Position; float2 uv : TEXCOORD0; nointerpolation float3 e : TEXCOORD1; };
+        PE wE(uint id : SV_VertexID)
+        {
+            PE o; P b = w(id); o.uv = b.uv; o.e = ekspozycja(); o.sv = b.sv;
+            if (_NaEkran > 0.5) o.sv.y = -o.sv.y;
+            return o;
+        }
+        ENDHLSL
+        Pass // 4: naświetlony obraz w połowie rozmiaru, od razu z progiem poświaty
+        {
+            Name "DoPoswiaty"
+            HLSLPROGRAM
+            #pragma vertex wE
+            float4 f(PE i) : SV_Target
+            {
+                float3 c = naswietl(T(_Zrodlo, i.uv).rgb, i.e); float l = dot(c, LUM);
+                return float4(c * smoothstep(2.5, 2.51, l), 1.0);
+            }
+            ENDHLSL
+        }
+        Pass // 5: rozmycie Gaussa w jednym kierunku; pary próbek łączy filtr dwuliniowy
+        {
+            Name "Rozmycie"
+            HLSLPROGRAM
+            #pragma vertex w
+            float2 _Kierunek; float _Srodek; int _Par; float4 _Pary[11]; // x przesunięcie, y waga
+            float4 f(P i) : SV_Target
+            {
+                float3 s = T(_Zrodlo, i.uv).rgb * _Srodek;
+                for (int k = 0; k < _Par; k++) { float2 o = _Kierunek * _Pary[k].x; s += (T(_Zrodlo, i.uv + o).rgb + T(_Zrodlo, i.uv - o).rgb) * _Pary[k].y; }
+                return float4(s, 1.0);
+            }
+            ENDHLSL
+        }
+        Pass // 6: ostatnie przejście: poświata, ekspozycja, krzywa, film
+        {
+            Name "Wynik"
+            HLSLPROGRAM
+            #pragma vertex wE
+            Texture2D _Poswiata; float _Film, _Klatka;
+            float3 neutral(float3 c)
+            {
+                const float START = 0.76, ODBARW = 0.15;
+                float x = min(c.r, min(c.g, c.b)); c -= x < 0.08 ? x - 6.25 * x * x : 0.04;
+                float szczyt = max(c.r, max(c.g, c.b));
+                if (szczyt < START) return c;
+                float d = 1.0 - START, nowy = 1.0 - d * d / (szczyt + d - START);
+                return lerp(c * (nowy / szczyt), nowy, 1.0 - 1.0 / (ODBARW * (szczyt - nowy) + 1.0));
+            }
+            float3 los3(float2 p) { float3 q = frac(p.xyx * float3(0.1031, 0.1030, 0.0973)); q += dot(q, q.yxz + 33.33); return frac((q.xxy + q.yzz) * q.zyx); }
+            float3 doSRGB(float3 c) { c = saturate(c); return c <= 0.0031308 ? c * 12.92 : 1.055 * pow(c, 1.0 / 2.4) - 0.055; }
+            float3 zSRGB(float3 c) { c = saturate(c); return c <= 0.04045 ? c / 12.92 : pow((c + 0.055) / 1.055, 2.4); }
+            float4 f(PE i) : SV_Target
+            {
+                float2 d = i.uv - 0.5, b = d * float2(_Rozmiar.x / _Rozmiar.y, 1.0), rog = 0.5 * _Rozmiar / _Rozmiar.y;
+                float r2 = dot(b, b) / dot(rog, rog); // 1 w rogu kadru
+                float3 c = T(_Zrodlo, i.uv).rgb;
+                if (_Film > 0.0)
+                {
+                    float2 o = d * r2 * 0.0022 * _Film; // rozszczepienie barw rośnie ku brzegom
+                    c.r = T(_Zrodlo, i.uv - o).r; c.b = T(_Zrodlo, i.uv + o).b;
+                }
+                c = naswietl(c, i.e) + T(_Poswiata, i.uv).rgb;
+                float w = 1.0 + 0.17 * _Film * r2; c /= w * w; // spadek jasności jak cos^4 obiektywu
+                c = doSRGB(neutral(c + 0.004)); // czernie kamery nie schodzą do zera
+                float2 px = i.uv * _Rozmiar, k = floor(px / max(1.0, floor(_Rozmiar.y / 900.0)));
+                float3 n = los3(k + _Klatka * float2(37.0, 17.0)) + los3(k + _Klatka * float2(23.0, 41.0) + 311.0) - 1.0;
+                float l = dot(c, LUM), sila = lerp(0.002, (0.020 + 0.022 * _Noc) * smoothstep(-0.05, 0.18, l) * (1.0 - 0.75 * l), _Film);
+                return float4(zSRGB(c + (0.65 * n.g + 0.35 * n) * sila), 1.0); // cel jest sRGB i koduje sam
+            }
+            ENDHLSL
+        }
+        Pass // 7: suma stopni poświaty
+        {
+            Name "Skladanie"
+            HLSLPROGRAM
+            #pragma vertex w
+            Texture2D _P0, _P1, _P2, _P3, _P4; float4 _Stopnie[5];
+            float4 f(P i) : SV_Target
+            {
+                return float4(T(_P0, i.uv).rgb * _Stopnie[0].rgb + T(_P1, i.uv).rgb * _Stopnie[1].rgb + T(_P2, i.uv).rgb * _Stopnie[2].rgb
+                    + T(_P3, i.uv).rgb * _Stopnie[3].rgb + T(_P4, i.uv).rgb * _Stopnie[4].rgb, 1.0);
+            }
+            ENDHLSL
+        }
+    }
+}
