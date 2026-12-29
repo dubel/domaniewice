@@ -1,0 +1,72 @@
+{
+ "source": "dom.gltf",
+ "width": 4096,
+ "height": 4096,
+ "spp": 512,
+ "bounces": 8,
+ "directSunBaked": false,
+ "sunDirection": [
+  0.26496,
+  0.848048,
+  0.458924
+ ],
+ "sunColor": [
+  1,
+  0.88,
+  0.72
+ ],
+ "sunIrradiance": 0,
+ "skyZenith": [
+  0.95,
+  0.98,
+  1.02
+ ],
+ "skyHorizon": [
+  0.7,
+  0.71,
+  0.7
+ ],
+ "seconds": 722,
+ "probes": {
+  "file": "probes.bin",
+  "layout": "ambient-cube",
+  "dims": [
+   16,
+   7,
+   16
+  ],
+  "origin": [
+   -1,
+   -0.6,
+   -8
+  ],
+  "spacing": 0.6
+ },
+ "environment": {
+  "file": "env.hdr",
+  "position": [
+   -3,
+   1.6,
+   -1
+  ]
+ },
+ "lightmapRGBM": {
+  "file": "lightmap-rgbm.webp",
+  "range": 16,
+  "power": 2
+ },
+ "vertexLit": true,
+ "paczka": true,
+ "warianty": [
+  "rano",
+  "dzien",
+  "wieczor",
+  "zlota",
+  "kuchnia",
+  "pokoj"
+ ],
+ "pliki": {
+  "scene": 2,
+  "stacja": 1
+ }
+}

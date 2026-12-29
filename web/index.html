@@ -1,0 +1,35 @@
+<!doctype html>
+<html lang="pl">
+  <head>
+    <meta charset="utf-8" />
+    <link rel="icon" href="data:," />
+    <meta name="viewport" content="width=device-width, initial-scale=1" />
+    <title>Domaniewice · spacer</title>
+    <style>
+      html, body { margin: 0; height: 100%; background: #111; overflow: hidden; }
+      #hud { position: fixed; left: 12px; top: 10px; color: #eee; font: 13px/1.45 system-ui, sans-serif;
+             background: rgba(0, 0, 0, 0.55); padding: 8px 10px; border-radius: 6px; white-space: pre; }
+      #podpowiedz { position: fixed; left: 50%; bottom: 18%; transform: translateX(-50%); color: #fff; font: 15px system-ui, sans-serif;
+             background: rgba(0, 0, 0, 0.5); padding: 6px 12px; border-radius: 6px; pointer-events: none; }
+      #menu { position: fixed; left: 12px; bottom: 12px; color: #eee; font: 13px system-ui, sans-serif; background: rgba(0, 0, 0, 0.55);
+             padding: 8px 10px; border-radius: 6px; }
+      #menu div + div { margin-top: 6px; }
+      #menu span { display: inline-block; width: 60px; }
+      #menu button { font: inherit; color: inherit; background: rgba(255, 255, 255, 0.12); border: 0; border-radius: 4px; padding: 4px 9px; margin-right: 4px; cursor: pointer; }
+      #menu button[aria-pressed="true"] { background: #e9e4d6; color: #111; }
+      #menu a { color: #bbb; font-size: 12px; }
+      [hidden] { display: none !important; }
+    </style>
+    <script type="importmap">
+      { "imports": { "three": "../node_modules/three/build/three.module.js",
+                     "three/addons/": "../node_modules/three/examples/jsm/",
+                     "three-mesh-bvh": "../node_modules/three-mesh-bvh/src/index.js" } }
+    </script>
+  </head>
+  <body>
+    <div id="hud">wczytywanie…</div>
+    <div id="podpowiedz" hidden></div>
+    <div id="menu" hidden></div>
+    <script type="module" src="./main.js"></script>
+  </body>
+</html>

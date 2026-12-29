@@ -1,0 +1,60 @@
+{
+ "source": "dom.gltf",
+ "width": 4096,
+ "height": 4096,
+ "spp": 384,
+ "bounces": 8,
+ "directSunBaked": true,
+ "sunDirection": [
+  -0.567044,
+  0.802818,
+  -0.184244
+ ],
+ "sunColor": [
+  1,
+  0.92,
+  0.8
+ ],
+ "sunIrradiance": 8,
+ "skyZenith": [
+  0.24,
+  0.44,
+  0.95
+ ],
+ "skyHorizon": [
+  0.72,
+  0.84,
+  1
+ ],
+ "seconds": 1042.9,
+ "probes": {
+  "file": "probes.bin",
+  "layout": "ambient-cube",
+  "dims": [
+   16,
+   7,
+   16
+  ],
+  "origin": [
+   -1,
+   -0.6,
+   -8
+  ],
+  "spacing": 0.6
+ },
+ "environment": {
+  "file": "env.hdr",
+  "position": [
+   -3,
+   1.6,
+   -1
+  ]
+ },
+ "lightmapRGBM": {
+  "file": "lightmap-rgbm.webp",
+  "range": 16,
+  "power": 2
+ },
+ "vertexLit": true,
+ "paczka": true
+}
