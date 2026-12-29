@@ -6,7 +6,7 @@ namespace Domaniewice
     /// <summary>
     /// Własny potok renderowania zamiast URP: całe światło jest wypalone, jest jeden shader powierzchni i jedna obróbka obrazu,
     /// więc klatka to kolor, niebo, przezroczyste i kilka przejść pełnoekranowych.
-    /// Osobnego przejścia głębi nie ma celowo: na Radeonie 860M kosztowało 0,2–0,9 ms i nic nie dawało, także w izbach (docs/MIGRACJA.md).
+    /// Przejście samej głębi mają tylko karty z alfą; dla całej sceny kosztowało na Radeonie 860M 0,2–0,9 ms i nic nie dawało, także w izbach (docs/MIGRACJA.md).
     /// </summary>
     public class PotokAsset : RenderPipelineAsset<Potok>
     {

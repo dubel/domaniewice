@@ -8,7 +8,7 @@ namespace Domaniewice
 {
     public class Potok : RenderPipeline
     {
-        static readonly ShaderTagId KOLOR = new("Domaniewice");
+        static readonly ShaderTagId KOLOR = new("Domaniewice"), GLEBIA = new("Glebia");
         static class Id
         {
             static int N(string n) => Shader.PropertyToID(n);
@@ -148,16 +148,19 @@ namespace Domaniewice
             cmd.SetGlobalFloat(Id.mipBias, Mathf.Log((float)s.kw / w, 2));
             cmd.SetGlobalVector(Id.kamera, kam.transform.position);
 
-            RendererList Lista(RenderQueueRange zakres, SortingCriteria kolejnosc) => ctx.CreateRendererList(new RendererListDesc(KOLOR, widoczne, kam) { renderQueueRange = zakres, sortingCriteria = kolejnosc });
+            RendererList Lista(ShaderTagId tag, RenderQueueRange zakres, SortingCriteria kolejnosc) => ctx.CreateRendererList(new RendererListDesc(tag, widoczne, kam) { renderQueueRange = zakres, sortingCriteria = kolejnosc });
 
             cmd.BeginSample("Scena");
             cmd.SetRenderTarget(s.kolor, RenderBufferLoadAction.DontCare, RenderBufferStoreAction.Store, s.glebia, RenderBufferLoadAction.DontCare, RenderBufferStoreAction.Store);
             cmd.SetViewProjectionMatrices(widok, drgajacy);
             cmd.ClearRenderTarget(RTClearFlags.All, Color.clear, 1, 0);
-            cmd.DrawRendererList(Lista(RenderQueueRange.opaque, SortingCriteria.CommonOpaque));
+            // Pełne bryły, głębia kart z alfą (mają to przejście tylko one), kolor kart: każdy piksel liścia cieniowany raz
+            cmd.DrawRendererList(Lista(KOLOR, new RenderQueueRange(0, 2449), SortingCriteria.CommonOpaque));
+            cmd.DrawRendererList(Lista(GLEBIA, new RenderQueueRange(2450, 2500), SortingCriteria.CommonOpaque));
+            cmd.DrawRendererList(Lista(KOLOR, new RenderQueueRange(2450, 2500), SortingCriteria.CommonOpaque));
             cmd.SetGlobalMatrix(Id.kierunekNieba, (GL.GetGPUProjectionMatrix(rzut, false) * BezPrzesuniecia(widok)).inverse);
             cmd.DrawProcedural(Matrix4x4.identity, niebo, 0, MeshTopology.Triangles, 3);
-            cmd.DrawRendererList(Lista(RenderQueueRange.transparent, SortingCriteria.CommonTransparent));
+            cmd.DrawRendererList(Lista(KOLOR, RenderQueueRange.transparent, SortingCriteria.CommonTransparent));
             cmd.EndSample("Scena");
 
             cmd.BeginSample("Obraz");

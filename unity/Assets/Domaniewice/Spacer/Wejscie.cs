@@ -13,7 +13,7 @@ namespace Domaniewice
     /// Wejście do sceny. Bez opcji: spacer. Tryby narzędzi (narzedzia/unity.sh), poza ekranem w stałym rozmiarze -rozmiar WxH:
     ///   -kamery plik.json -zrzuty katalog     PNG z każdej kamery (format jak w narzedzia/shot.mjs)
     ///   -kamery plik.json -pomiar wynik.json  czas GPU i CPU każdej kamery: mediana i p95
-    /// Światło: -pora, -pogoda, -lampy kuchnia,pokoj. Przełączniki: -skala 0.62, -ukryj regexp, -full, -fps 60 (limit klatek w pomiarze).
+    /// Światło: -pora, -pogoda, -lampy kuchnia,pokoj. Przełączniki: -zaslanianie 0, -skala 0.62, -ukryj regexp, -full, -fps 60 (limit klatek w pomiarze).
     /// </summary>
     public class Wejscie : MonoBehaviour
     {
@@ -31,6 +31,7 @@ namespace Domaniewice
             swiatlo.pogoda = Flagi.Tekst("pogoda", swiatlo.pogoda);
             if (Flagi.Jest("lampy")) swiatlo.lampy = Flagi.Tekst("lampy").Split(',').ToList();
             Obraz.skala = Flagi.Liczba("skala", 0);
+            kamera.useOcclusionCulling = Flagi.Liczba("zaslanianie", 1) > 0;
             Obraz.film = Flagi.Liczba("film", 1);
             var ukryj = Flagi.Jest("ukryj") ? new System.Text.RegularExpressions.Regex(Flagi.Tekst("ukryj")) : null;
             foreach (var r in FindObjectsByType<MeshRenderer>(FindObjectsInactive.Include))

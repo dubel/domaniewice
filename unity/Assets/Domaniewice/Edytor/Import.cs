@@ -120,6 +120,8 @@ namespace Domaniewice
         // Pędy, gałązki i źdźbła mają po kilka pikseli: mapy normalnych nie widać
         static readonly Regex Rosliny = new("^(pnacza|galezie|liscie|zdzbla|zboze|kielki|st_liscie|st_kepy)$"), Siatki = new("^(siatka|firanka)"), Szyby = new("szyba|glass", RegexOptions.IgnoreCase), Firanki = new("^(firanka|zaslona$)"),
             Mokre = new("^(grunt|ziemia|papa|orto_dach_tyl|beton|slup_beton|schodek|gruz_beton|orto_szczyt|orto_wejscie|orto_front|orto_tyl|cegla|cegla_komin|pustak|blacha|sciolka|kora|stodola|kamien_brama|brama|laka|st_(cegla|cegla_j|beton|papa|asfalt|trelinka|tluczen|podklad|trawa|plyta|tynk|drewno))$");
+        // Nakładające się karty z alfą: najpierw sama głębia, potem kolor tylko tam, gdzie głębia jest równa
+        static readonly Regex Karty = new("^(liscie|st_liscie|las|zboze|kielki|zdzbla)$");
         // materiał → kafel detalu, płaszczyzna, rozmiar u i v w m, siła jasności i normalnej; orto: rozmiar ortofoto w m
         static readonly Dictionary<string, (string kafel, string plaszczyzna, Vector4 detal, Vector2 orto)> DETAL = new()
         {
@@ -147,6 +149,7 @@ namespace Domaniewice
                 return p;
             }
             var m = new Material(Shader.Find("Domaniewice/Powierzchnia")) { name = n };
+            bool glebia = false;
             void Slowo(string s, bool wl = true) { if (wl) m.EnableKeyword(s); }
             bool szyba = Szyby.IsMatch(n), banka = n.StartsWith("banka_"), siatka = Siatki.IsMatch(n), rosliny = Rosliny.IsMatch(n), przezroczysty = szyba || banka || siatka, dwustronny = o.dwustronny || szyba || siatka;
             m.SetVector("_Kolor", szyba ? new Vector4(0.14f, 0.15f, 0.155f, 0.15f) : new Vector4(o.kolor[0], o.kolor[1], o.kolor[2], o.kolor[3]));
@@ -180,8 +183,15 @@ namespace Domaniewice
                 m.SetFloat("_Cel", (float)BlendMode.OneMinusSrcAlpha);
                 m.renderQueue = 3000;
             }
-            else if (o.maska) { Slowo("_TNIJ"); m.renderQueue = 2450; }
+            else if (o.maska)
+            {
+                Slowo("_TNIJ");
+                m.renderQueue = 2450;
+                glebia = Karty.IsMatch(n);
+                if (glebia) { Slowo("_PO_GLEBI"); m.SetFloat("_Zapis", 0); m.SetFloat("_Test", (float)CompareFunction.Equal); }
+            }
             else m.renderQueue = 2000;
+            m.SetShaderPassEnabled("Glebia", glebia);
             return m;
         }
 
@@ -196,7 +206,21 @@ namespace Domaniewice
             return ((short)Mathf.RoundToInt(n.x * 32767), (short)Mathf.RoundToInt(n.y * 32767));
         }
 
-        static Mesh Zbuduj(Siatka s, byte[] bin)
+        const int KAWALEK = 4000; // trójkątów
+
+        /// <summary>Dzieli trójkąty [od, do) na pół wzdłuż najdłuższej osi, aż kawałki będą małe: rozległa siatka (źdźbła, pnącza, mech) byłaby rysowana w całości, gdy widać jej skrawek</summary>
+        static void Podziel(int[] t, Vector3[] srodki, int od, int ile, List<(int, int)> wy)
+        {
+            if (ile <= KAWALEK) { wy.Add((od, ile)); return; }
+            var b = new Bounds(srodki[t[od]], Vector3.zero);
+            for (int i = od; i < od + ile; i++) b.Encapsulate(srodki[t[i]]);
+            int os = b.size.x > b.size.y && b.size.x > b.size.z ? 0 : b.size.y > b.size.z ? 1 : 2;
+            Array.Sort(t, od, ile, Comparer<int>.Create((x, y) => srodki[x][os] != srodki[y][os] ? srodki[x][os].CompareTo(srodki[y][os]) : x.CompareTo(y)));
+            Podziel(t, srodki, od, ile / 2, wy);
+            Podziel(t, srodki, od + ile / 2, ile - ile / 2, wy);
+        }
+
+        static IEnumerable<Mesh> Zbuduj(Siatka s, byte[] bin)
         {
             ReadOnlySpan<T> D<T>(long od, int ile) where T : struct => MemoryMarshal.Cast<byte, T>(bin.AsSpan((int)od, ile * Marshal.SizeOf<T>()));
             int n = s.wierzcholkow;
@@ -209,9 +233,30 @@ namespace Domaniewice
                 w[i] = new Wierzcholek { poz = new Vector3(poz[i].x, poz[i].y, -poz[i].z), uv = uv[i], nx = nx, ny = ny };
                 b[i] = s.irr >= 0 ? (uint)(s.irr + i) : (uint)Mathf.RoundToInt(Mathf.Clamp01(uv1[i].x) * 65535) | (uint)Mathf.RoundToInt(Mathf.Clamp01(uv1[i].y) * 65535) << 16;
             }
-            var t = new int[s.indeksow];
-            for (int i = 0; i < t.Length; i += 3) { t[i] = ind[i]; t[i + 1] = ind[i + 2]; t[i + 2] = ind[i + 1]; } // odbita oś z odwraca trójkąty
+            int tr = s.indeksow / 3;
+            var srodki = new Vector3[tr]; var kolejnosc = Enumerable.Range(0, tr).ToArray(); var kawalki = new List<(int od, int ile)>();
+            for (int i = 0; i < tr; i++) srodki[i] = (w[ind[i * 3]].poz + w[ind[i * 3 + 1]].poz + w[ind[i * 3 + 2]].poz) / 3;
+            Podziel(kolejnosc, srodki, 0, tr, kawalki);
+            var wy = new List<Mesh>();
+            foreach (var (od, ile) in kawalki)
+            {
+                var l = new List<int>(ile * 3);
+                foreach (int i in kolejnosc.AsSpan(od, ile)) { l.Add(ind[i * 3]); l.Add(ind[i * 3 + 2]); l.Add(ind[i * 3 + 1]); } // odbita oś z odwraca trójkąty
+                wy.Add(Siatka_(s, w, b, l));
+            }
+            return wy;
+        }
 
+        static Mesh Siatka_(Siatka s, Wierzcholek[] wszystkie, uint[] swiatlo, List<int> trojkaty)
+        {
+            var nowy = new Dictionary<int, int>();
+            var w = new List<Wierzcholek>(); var b = new List<uint>(); var t = new int[trojkaty.Count];
+            for (int i = 0; i < t.Length; i++)
+            {
+                if (!nowy.TryGetValue(trojkaty[i], out int k)) { nowy[trojkaty[i]] = k = w.Count; w.Add(wszystkie[trojkaty[i]]); b.Add(swiatlo[trojkaty[i]]); }
+                t[i] = k;
+            }
+            int n = w.Count;
             var m = new Mesh { name = s.nazwa };
             m.SetVertexBufferParams(n, new VertexAttributeDescriptor(VertexAttribute.Position, VertexAttributeFormat.Float32, 3), new VertexAttributeDescriptor(VertexAttribute.TexCoord0, VertexAttributeFormat.Float32, 2),
                 s.irr >= 0 ? new VertexAttributeDescriptor(VertexAttribute.TexCoord1, VertexAttributeFormat.UInt32, 1, 1) : new VertexAttributeDescriptor(VertexAttribute.TexCoord1, VertexAttributeFormat.UNorm16, 2, 1),
@@ -246,17 +291,22 @@ namespace Domaniewice
                 var r = s.irr >= 0 ? Rodzaj.Wierzcholki : dwustronny ? Rodzaj.Sondy : Rodzaj.Lightmapa;
                 if (r == Rodzaj.Lightmapa && s.uv1 < 0) throw new Exception($"{s.nazwa}: brak uv lightmapy");
                 if (!gotowe.TryGetValue((s.material, r), out var m)) { gotowe[(s.material, r)] = m = Material_(o, r); AssetDatabase.AddObjectToAsset(m, materialy); }
-                var siatka = Zbuduj(s, bin);
-                AssetDatabase.AddObjectToAsset(siatka, siatki);
-                var g = new GameObject(s.nazwa) { isStatic = true };
-                g.transform.SetParent(dom.transform, false);
-                g.AddComponent<MeshFilter>().sharedMesh = siatka;
-                var mr = g.AddComponent<MeshRenderer>();
-                mr.sharedMaterial = m;
-                mr.shadowCastingMode = ShadowCastingMode.Off;
-                mr.lightProbeUsage = LightProbeUsage.Off;
-                mr.reflectionProbeUsage = ReflectionProbeUsage.Off;
-                mr.motionVectorGenerationMode = MotionVectorGenerationMode.ForceNoMotion;
+                // Zasłaniają tylko pełne, nieruchome bryły; skrzydła drzwi i okien będą się otwierać
+                bool ruchome = s.nazwa.StartsWith("ruch_"), zaslania = !ruchome && m.renderQueue == 2000 && !dwustronny && !Rosliny.IsMatch(o.nazwa);
+                foreach (var siatka in Zbuduj(s, bin))
+                {
+                    AssetDatabase.AddObjectToAsset(siatka, siatki);
+                    var g = new GameObject(s.nazwa);
+                    GameObjectUtility.SetStaticEditorFlags(g, ruchome ? 0 : StaticEditorFlags.OccludeeStatic | (zaslania ? StaticEditorFlags.OccluderStatic : 0));
+                    g.transform.SetParent(dom.transform, false);
+                    g.AddComponent<MeshFilter>().sharedMesh = siatka;
+                    var mr = g.AddComponent<MeshRenderer>();
+                    mr.sharedMaterial = m;
+                    mr.shadowCastingMode = ShadowCastingMode.Off;
+                    mr.lightProbeUsage = LightProbeUsage.Off;
+                    mr.reflectionProbeUsage = ReflectionProbeUsage.Off;
+                    mr.motionVectorGenerationMode = MotionVectorGenerationMode.ForceNoMotion;
+                }
             }
             var kam = new GameObject("Kamera") { tag = "MainCamera" }.AddComponent<Camera>();
             kam.gameObject.AddComponent<AudioListener>();
@@ -269,6 +319,13 @@ namespace Domaniewice
             var we = new GameObject("Wejscie").AddComponent<Wejscie>();
             we.swiatlo = sw; we.kamera = kam;
             EditorSceneManager.SaveScene(scena, SCENA);
+            var start = DateTime.Now;
+            StaticOcclusionCulling.smallestOccluder = 1f;
+            StaticOcclusionCulling.smallestHole = 0.15f;
+            StaticOcclusionCulling.backfaceThreshold = 100;
+            if (!StaticOcclusionCulling.Compute()) throw new Exception("occlusion culling");
+            EditorSceneManager.SaveScene(scena, SCENA);
+            Debug.Log($"[dom] zasłanianie: {(DateTime.Now - start).TotalSeconds:F0} s, obiektów {dom.transform.childCount}");
             Debug.Log($"[dom] siatki {j.siatki.Length}, materiały {gotowe.Count}, trójkąty {j.siatki.Sum(s => (long)s.indeksow) / 3}");
         }
     }

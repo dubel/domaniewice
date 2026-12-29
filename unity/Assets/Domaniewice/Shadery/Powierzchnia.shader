@@ -19,6 +19,7 @@ Shader "Domaniewice/Powierzchnia"
         _Krotka ("Zasłona krótka", Float) = 1
         [HideInInspector] _Cull ("", Float) = 2
         [HideInInspector] _Zapis ("", Float) = 1
+        [HideInInspector] _Test ("", Float) = 4
         [HideInInspector] _Zr ("", Float) = 1
         [HideInInspector] _Cel ("", Float) = 0
     }
@@ -30,6 +31,7 @@ Shader "Domaniewice/Powierzchnia"
     #pragma shader_feature_local _MAPA
     #pragma shader_feature_local_vertex _FIRANKA
     #pragma shader_feature_local_fragment _TNIJ
+    #pragma shader_feature_local_fragment _PO_GLEBI
     #pragma shader_feature_local_fragment _ODM_KURZ _ODM_BIALE _ODM_PODL_KUCHNIA _ODM_PODL_POKOJ _ODM_SUFIT _ODM_TAP_KUCHNIA _ODM_TRZON _ODM_TAP_POKOJ _ODM_LISCIE _ODM_ZBOZE _ODM_LAS _ODM_ST_LISCIE _ODM_PNACZA _ODM_KORA _ODM_LAKA _ODM_ST_KEPY _ODM_TUJA _ODM_POLE _ODM_ST_CEGLA _
     Texture2D _Mapa, _MapaNormalna, _MapaMR, _MapaDetalu;
     SamplerState sampler_Mapa, sampler_MapaDetalu;
@@ -54,7 +56,7 @@ Shader "Domaniewice/Powierzchnia"
     };
     struct Piksel
     {
-        float4 sv : SV_Position;
+        precise float4 sv : SV_Position;
         float3 p : TEXCOORD0; // układ three
         float3 n : TEXCOORD1;
         float2 uv : TEXCOORD2;
@@ -81,13 +83,16 @@ Shader "Domaniewice/Powierzchnia"
         d.z = sila * zwis * 0.12 * sin(c * 1.3 + p.y * 3.0);
         poz += naThree(d);
     #endif
-        return mul(unity_ObjectToWorld, float4(poz, 1.0)).xyz;
+        precise float3 swiat = mul(unity_ObjectToWorld, float4(poz, 1.0)).xyz;
+        return swiat;
     }
+    // precise: głębia z przejścia Glebia musi wyjść co do bitu taka sama jak w Kolor
+    float4 rzut(float3 swiat) { precise float4 sv = mul(unity_MatrixVP, float4(swiat, 1.0)); return sv; }
     Piksel wierzcholki(Wierzcholek w)
     {
         Piksel o;
         float3 swiat = polozenie(w.poz);
-        o.sv = mul(unity_MatrixVP, float4(swiat, 1.0));
+        o.sv = rzut(swiat);
         o.p = naThree(swiat);
         o.n = naThree(mul((float3x3)unity_ObjectToWorld, zOktaedru(w.normalna)));
         o.uv = w.uv;
@@ -109,6 +114,7 @@ Shader "Domaniewice/Powierzchnia"
             Tags { "LightMode" = "Domaniewice" }
             Cull [_Cull]
             ZWrite [_Zapis]
+            ZTest [_Test]
             Blend [_Zr] [_Cel], One OneMinusSrcAlpha
             HLSLPROGRAM
             #pragma vertex wierzcholki
@@ -157,7 +163,7 @@ Shader "Domaniewice/Powierzchnia"
             #endif
                 float kurz = 0.0;
                 odmiana(k, kurz, p, i.uv, _Mapa_TexelSize.zw, nG, kamera);
-            #if defined(_TNIJ)
+            #if defined(_TNIJ) && !defined(_PO_GLEBI)
                 clip(k.a - _Prog);
             #endif
                 float szorstkosc = _Szorstkosc, metal = _Metal;
@@ -212,6 +218,24 @@ Shader "Domaniewice/Powierzchnia"
             #else
                 return float4(rozproszone + polysk + _Swiecenie.rgb, 1.0);
             #endif
+            }
+            ENDHLSL
+        }
+        Pass // tylko karty z alfą (Import: Karty)
+        {
+            Name "Glebia"
+            Tags { "LightMode" = "Glebia" }
+            Cull [_Cull]
+            ColorMask 0
+            HLSLPROGRAM
+            #pragma vertex glebiaW
+            #pragma fragment glebiaP
+            struct PikselG { precise float4 sv : SV_Position; float2 uv : TEXCOORD0; };
+            PikselG glebiaW(Wierzcholek w) { PikselG o; o.sv = rzut(polozenie(w.poz)); o.uv = w.uv; return o; }
+            void glebiaP(PikselG i)
+            {
+                float a = _Kolor.a * _Mapa.SampleBias(sampler_Mapa, UV(i.uv), _MipBias).a;
+                clip(a * krycie(i.uv, _Mapa_TexelSize.zw) - _Prog);
             }
             ENDHLSL
         }

@@ -12,6 +12,19 @@ float alfaZDaleka(float2 uv, float2 rozmiar, float k)
     return 1.0 + k * max(0.0, 0.5 * log2(max(dot(a, a), dot(b, b))) + _MipBias);
 }
 
+float krycie(float2 uv, float2 rozmiar)
+{
+#if defined(_ODM_LISCIE) || defined(_ODM_ST_LISCIE)
+    return alfaZDaleka(uv, rozmiar, 0.24);
+#elif defined(_ODM_ZBOZE) || defined(_ODM_ST_KEPY)
+    return alfaZDaleka(uv, rozmiar, 0.14);
+#elif defined(_ODM_LAS)
+    return alfaZDaleka(uv, rozmiar, 0.15) * step(0.05, frac(uv.y * 2.0)); // góra kart jest pusta; bez cięcia mipmapy wnoszą tam dół drugiego pasa
+#else
+    return 1.0;
+#endif
+}
+
 // n = brytów na kafel, tlo = barwa papieru bez wzoru, sila = jak mocno wzór blaknie
 void tapeta(inout float3 c, float3 p, float2 uv, float n, float3 tlo, float sila)
 {
@@ -45,6 +58,7 @@ float3 laka(float3 c, float3 p)
 void odmiana(inout float4 k, inout float kurz, float3 p, float2 uv, float2 rozmiar, float3 n, float3 kamera)
 {
     float3 c = k.rgb;
+    k.a *= krycie(uv, rozmiar);
 #if defined(_ODM_KURZ)
     kurz = smoothstep(0.6, 0.95, n.y) * (0.30 + 0.70 * szum(p.xz * 6.0)) * (0.75 + 0.25 * szum(p.xz * 70.0));
     c = lerp(c, float3(0.27, 0.245, 0.21), 0.34 * kurz);
@@ -68,15 +82,12 @@ void odmiana(inout float4 k, inout float kurz, float3 p, float2 uv, float2 rozmi
 #elif defined(_ODM_TAP_POKOJ)
     tapeta(c, p, uv, 2.0, float3(0.555, 0.490, 0.275), 0.30);
 #elif defined(_ODM_LISCIE)
-    k.a *= alfaZDaleka(uv, rozmiar, 0.24);
     c *= 0.78 + 0.5 * szum(p.xz * 1.7 + p.y);
 #elif defined(_ODM_ZBOZE)
-    k.a *= alfaZDaleka(uv, rozmiar, 0.14);
     c *= lerp(float3(1.15, 1.02, 1.35), float3(1.55, 1.28, 1.65), szum(p.xz * 0.35));
 #elif defined(_ODM_LAS)
-    k.a *= alfaZDaleka(uv, rozmiar, 0.15) * step(0.05, frac(uv.y * 2.0)); // góra kart jest pusta; bez cięcia mipmapy wnoszą tam dół drugiego pasa
+    // samo krycie
 #elif defined(_ODM_ST_LISCIE)
-    k.a *= alfaZDaleka(uv, rozmiar, 0.24);
     c *= 0.8 + 0.45 * szum(p.xz * 1.3 + p.y);
 #elif defined(_ODM_PNACZA)
     c *= lerp(float3(0.62, 0.60, 0.62), float3(1.55, 1.38, 1.22), szum(p.zy * 2.3 + p.x * 3.1) * 0.7 + szum(p.zy * 9.0 + 5.0) * 0.3);
@@ -85,7 +96,6 @@ void odmiana(inout float4 k, inout float kurz, float3 p, float2 uv, float2 rozmi
 #elif defined(_ODM_LAKA)
     c = laka(c, p);
 #elif defined(_ODM_ST_KEPY)
-    k.a *= alfaZDaleka(uv, rozmiar, 0.14);
     c = laka(c, p) * 0.82;
 #elif defined(_ODM_TUJA)
     c *= 0.35 + 1.3 * szum(float2(p.x + p.z, p.y * 0.6) * 90.0);
