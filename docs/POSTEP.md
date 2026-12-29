@@ -2,7 +2,7 @@
 
 Plik do wznowienia pracy po utracie kontekstu. Potok: docs/POTOK.md, założenia: docs/ZALOZENIA.md.
 
-## Stan (27.12.2026)
+## Stan (29.12.2026)
 - [x] Etap 1: kamery z SfM (14 z zewnątrz, 10 z wnętrza), bryła domu. Zgodność mierzy `narzedzia/blad_kamer.py`.
 - [x] Etap 2: potok Blender → bake → spacer na prawdziwym domu, trasa podjazd → sień → kuchnia → pokój.
 - [x] Etap 3: wzorcowe fragmenty; kadry `w_front_5m`, `w_front_50cm`, `w_kilim_50cm` w `build/porownania/wlasne/`. Z 50 cm słoje na froncie są rozmyte (rozdzielczość nagrania).
@@ -22,6 +22,9 @@ Plik do wznowienia pracy po utracie kontekstu. Potok: docs/POTOK.md, założenia
 - [x] Stacja kolejowa: budynek, perony, tory, trakcja, wagony; klawisz J, trzy ujęcia w trailerze. Jej położenie względem domu jest zmyślone, żeby nie zdradzać, gdzie stał.
 - [x] Telewizor jako Lazuryt 102: nowa obudowa, front i napis, włączanie z dwoma programami na czarno-białym kineskopie, podmiana modelu bez pełnego bake'u.
 - [x] Lampa naftowa z migotliwym płomieniem, otwierany kredens i trzydrzwiowa szafa z wnętrzami, lampka w lodówce, dźwięki; bez pełnego bake'u.
+- [x] Unity, etap 0 i 1: własny potok, obraz zgodny ze stroną, klatka krótsza o 35–59%, spacer z kolizjami (`make unity`, `narzedzia/unity.sh`). Wyniki w docs/MIGRACJA.md.
+- [ ] Unity, etap 2: drzwi, meble, dźwięk, menu; potem efekty.
+- [ ] Mgła na stronie zasłania sąsiednią izbę widzianą przez drzwi; w Unity poprawione (`Obraz.shader`, przejście Mgla), w `web/post.js` jeszcze nie.
 - [ ] Dalej: punkt 7 w docs/RAPORT.md (zdjęcia z bliska), kałuże i krople na szybach.
 
 ## Zasady
@@ -31,6 +34,10 @@ Plik do wznowienia pracy po utracie kontekstu. Potok: docs/POTOK.md, założenia
 - Pełna jakość: `npm run bake` (w tle, ok. 53 min; same sondy: `SONDY=1 narzedzia/warianty.sh`, 5 s na wariant), potem `npm run paczka`. Spacer domyślnie czyta `build/bake/paczka`.
 
 ## Wnioski
+- Czas GPU dwóch wersji porównywać bez limitu klatek i razem z zegarem GPU: przy 60 kl./s zegar spada z 2,5 do 1,8 GHz i milisekundy rosną.
+- Zapis do formatu 11-11-10 obcina w dół. W historii TAA strata się zbiera (obraz ciemnieje i traci błękit), więc zaokrąglać losowo w shaderze.
+- Unity: tekstura adaptacji po utworzeniu ma śmieci, a TAA skaluje nią jasność już w pierwszej klatce; trzeba ją wyczyścić sensowną wartością.
+- Unity: drzwi wejściowe mają 1,71 m, więc kapsuła gracza kończy się 12 cm poniżej oczu.
 - `spakuj.mjs` mówi „inna scena”, gdy w katalogu bake'u zostały warianty światła z poprzedniej geometrii. Policzyć je od nowa albo usunąć podkatalogi wariantów.
 - Pojedyncze kępki zboża na kartach wyglądają sztucznie. Naturalnie wychodzą dopiero rzędy z szerokich kart, a przejście w teksturę musi mieć tę samą barwę co karty.
 - Gotowe modele drzew ze Sketchfab są za ciężkie albo za proste na pierwszy plan. Przydają się ich kora, gałązki i sylwetki.

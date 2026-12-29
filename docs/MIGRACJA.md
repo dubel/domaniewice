@@ -1,8 +1,50 @@
 # Migracja do Unity, Godota albo Unreala: czy i jak
 
-Stan na 28.12.2026. Liczby z tego projektu są zmierzone na Radeonie 860M w 1600×900. Szacunki są tak oznaczone.
+Stan na 29.12.2026. Liczby z tego projektu są zmierzone na Radeonie 860M w 1600×900. Szacunki są tak oznaczone.
 
-## Wniosek
+## Wynik etapu 0 (29.12.2026): próg przekroczony, migracja idzie dalej
+
+Wersja Unity (`unity/`) pokazuje całą scenę tak samo jak strona i liczy klatkę o 35–59% krócej. Próg wynosił 25%.
+
+| Widok, GPU w ms | three.js 1600×900 | Unity 1600×900 | three.js 2880×1920 | Unity 2880×1920 | Zysk w 2880×1920 |
+| --- | --- | --- | --- | --- | --- |
+| podjazd | 6,6 | 4,3 | 11,9 | 7,0 | 42% |
+| lipy | 6,4 | 4,1 | 11,5 | 6,7 | 42% |
+| pole | 4,3 | 2,5 | 8,5 | 4,7 | 45% |
+| stodoła | 4,7 | 2,7 | 8,9 | 4,9 | 44% |
+| brama | 4,8 | 2,0 | 9,4 | 3,9 | 59% |
+| korony | 8,1 | 4,7 | 14,0 | 7,7 | 45% |
+| powrót | 6,4 | 3,7 | 11,8 | 6,4 | 46% |
+| kuchnia | 6,3 | 3,6 | 11,1 | 6,5 | 41% |
+
+Pomiar: `narzedzia/pomiar_gpu.sh 2880x1920`. Obie wersje renderują tę samą liczbę pikseli i pracują bez limitu klatek, przy zegarze GPU ok. 2,4–2,5 GHz. Z limitem 60 kl./s Unity schodziło do 1,8 GHz i milisekundy nie były porównywalne. Końcowa tabela to jedna seria na rozdzielczość; w seriach powtarzanych wcześniej rozrzut wynosił do 4%.
+
+**Zgodność obrazu.** Średni błąd po rozmyciu (skala 0–255) w ośmiu kadrach w pochmurny dzień wynosi 0,4–1,3. W innych porach i pogodach (sześć stanów po trzy kadry) wynosi 0,3–1,4 poza dwoma wyjątkami. Pierwszy to mgła we wnętrzach (5,0–7,8 przy mgle i deszczu, 2,3–3,3 o złotej godzinie): na stronie zasłania sąsiednią izbę widzianą przez drzwi, a w Unity pod dachem jej nie ma. Drugi to deszcz na dworze (2,0), bo krople są dopiero w etapie 3. Porównanie: `narzedzia/unity.sh zrzuty` i `narzedzia/porownaj.py`.
+
+### Własny potok zamiast URP
+
+Plan zakładał URP. Powstał mały własny potok (`unity/Assets/Domaniewice/Potok/Potok.cs`), bo URP nie miałby tu co robić: całe światło jest wypalone, nie ma cieni ani świateł czasu rzeczywistego, shader powierzchni jest jeden, a ekspozycja, TAA i krzywa barw i tak muszą być nasze, żeby obraz zgadzał się ze stroną.
+
+### Co dało przyspieszenie
+
+| Zmiana | Wynik (GPU) | Uwagi |
+| --- | --- | --- |
+| Sam natywny player z tym samym obrazem | −20 do −52% w 1600×900 | punkt wyjścia do pozostałych |
+| Bez osobnego przejścia głębi dla całej sceny | kuchnia 5,0 → 4,4 ms | na stronie pomaga, tutaj szkodziło w każdym widoku; Unity sortuje bryły od przodu |
+| Zasłanianie (Umbra) i podział dużych siatek na kawałki po 4 tys. trójkątów | kuchnia 4,5 → 3,9 ms | obraz bez zmian; liczenie zasłaniania 14–23 s przy imporcie |
+| Głębia przed kolorem tylko dla kart z alfą | korony 5,6 → 4,2 ms | każdy piksel liścia cieniowany raz; pomiar razem z drobniejszym podziałem |
+| Tańsze TAA i szum chmur z tekstury | 2880×1920: −0,5 do −0,8 ms | sąsiedztwo liczone raz na piksel klatki, historia 11-11-10 |
+
+Dalsze możliwości: LOD drzew i pnączy oraz stałe koszty obróbki, które w 2880×1920 są dużą częścią klatki.
+
+### Czego jeszcze nie ma i nie sprawdzono
+
+- Jest spacer (WASD i mysz albo pad, kucanie, kolizje) oraz przełączanie pory, pogody i żarówek. Nie ma otwierania drzwi i mebli, dźwięku, menu, telewizora, ognia, deszczu, błyskawic, lustra ani kamery z 2013.
+- Klawiatura, mysz i pad nie były sprawdzone automatycznie; próby chodzenia sterowały ruchem z kodu.
+- Build na Windows powstaje, ale nie był uruchomiony. RTX 4060 niezmierzony.
+- Player waży 1,6 GB, bo zawiera siedem wariantów światła bez dodatkowej kompresji.
+
+## Wniosek sprzed próby (28.12.2026)
 
 **Dla samej wydajności nie przenosić.** Klatkę ograniczają piksele, a nie JavaScript ani three.js, i ten sam obraz trzeba policzyć w każdym silniku. Najdroższe rzeczy dało się potanić na miejscu (2880×1920: z 20–34 do 9–15 ms), bez utraty strony otwieranej linkiem.
 
@@ -43,7 +85,7 @@ W 1600×900 klatka spadła z 5,9–10,9 do 4,5–9,1 ms.
 
 | | three.js (teraz) | Unity 6 URP | Godot 4.8 | Unreal 5 |
 | --- | --- | --- | --- | --- |
-| Radeon 860M | 4,5–9,1 ms | do zmierzenia; w innych projektach URP działa | niesprawdzony | za ciężki |
+| Radeon 860M | 4,3–8,1 ms | 2,0–4,7 ms na własnym potoku | niesprawdzony | za ciężki |
 | Przeglądarka | tak | tak: WebGL 2, a od 6.6 też WebGPU | tak, ale tylko uproszczony renderer | nie zakładać |
 | Nasze światło (7 wariantów mieszanych na żywo) | gotowe | własny shader | własny shader | walka z silnikiem |
 | TAA i skalowanie w górę | TAA własne | wbudowane (STP) | tylko na desktopie (FSR 2) | wbudowane |
@@ -69,7 +111,7 @@ Wbudowanych light map Unity nie używać: podmienia się je [przez tablicę goto
 
 ## Plan migracji do Unity
 
-### Etap 0. Próba i decyzja
+### Etap 0. Próba i decyzja (zrobione)
 
 Osobny katalog `unity/`, scena z kodu, jeden wariant światła (pochmurny dzień), bez interakcji.
 
@@ -80,11 +122,11 @@ Osobny katalog `unity/`, scena z kodu, jeden wariant światła (pochmurny dzień
 
 **Próg:** iść dalej, gdy Unity jest szybsze o co najmniej 25% od three.js **po** poprawkach z tabeli wyżej, a kuchnia i front wyglądają tak samo obok siebie. W przeciwnym razie zostać przy three.js.
 
-### Etap 1. Obraz zgodny z obecnym
+### Etap 1. Obraz zgodny z obecnym (zrobione razem z etapem 0; zostały sondy dla ruchomych rzeczy)
 
 Siedem wariantów i ich mieszanie, sondy dla ruchomych rzeczy, odbicia izb, detal i zużycie powierzchni, szkło, firanki, niebo. Gotowe, gdy te same kadry z obu wersji nie różnią się w oczach.
 
-### Etap 2. Zachowanie
+### Etap 2. Zachowanie (następny; chodzenie, kucanie i pad już są)
 
 Chodzenie, kucanie, pad, drzwi, okna, lodówka, włączniki, dźwięk, menu. Gotowe, gdy przechodzą odpowiedniki wszystkich obecnych testów.
 
@@ -94,7 +136,7 @@ Ogień, burza, deszcz, mgła, pyłki, lustro, kamera z 2013, obraz filmowy.
 
 ### Etap 4. Wydajność i wydanie
 
-Occlusion culling między izbami, LOD drzew, skala dobierana do 60 kl./s. Build na Linuksa i Windows, pomiar na RTX 4060.
+Occlusion culling już jest. Zostają LOD drzew, skala dobierana do 60 kl./s. Build na Linuksa i Windows, pomiar na RTX 4060.
 
 ### Etap 5. Przeglądarka, opcjonalnie
 
@@ -112,4 +154,5 @@ Dopiero gdy desktop jest gotowy, i tylko jeśli wypada lepiej od obecnej strony.
 
 1. Poprawki w three.js: zrobione.
 2. Pomiar w 2880×1920: zrobiony, wszystkie widoki poniżej 16,7 ms na niewygrzanym laptopie.
-3. Etap 0 w Unity już tylko wtedy, gdy chcesz wersję do zainstalowania. Próg liczyć od nowych czasów.
+3. Etap 0 w Unity: zrobiony, próg przekroczony.
+4. Etap 2: drzwi, meble, dźwięk i menu.
