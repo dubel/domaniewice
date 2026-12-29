@@ -1,3 +1,4 @@
+using System;
 using System.Collections.Generic;
 using UnityEngine;
 
@@ -9,7 +10,9 @@ namespace Domaniewice
     /// </summary>
     public class Celownik
     {
-        public class Cel { public Skrzydla.Skrzydlo skrzydlo; public string izba, opis; public float dl; internal Vector3 punkt; internal float ocena, luz; }
+        /// <summary>Sprzęt z własną obsługą: telewizor, lampa naftowa</summary>
+        public class Rzecz { public Bounds pudlo; public Func<string> opis; public Action uzyj; }
+        public class Cel { public Skrzydla.Skrzydlo skrzydlo; public Rzecz rzecz; public string izba, opis; public float dl; internal Vector3 punkt; internal float ocena, luz; }
 
         public const float ZASIEG = 2.3f;
         /// <summary>Włączniki na ścianach (wnetrze.py): izba, której żarówkę zapala, i miejsce</summary>
@@ -17,17 +20,18 @@ namespace Domaniewice
         static readonly Dictionary<string, (string otworz, string zamknij, float luz)> TYPY = new() // luz [rad]: o ile można chybić
         {
             ["okno"] = ("otwórz okno", "zamknij okno", 0.35f), ["drzwi"] = ("otwórz drzwi", "zamknij drzwi", 0.45f), ["lodowka"] = ("otwórz lodówkę", "zamknij lodówkę", 0.4f),
-            ["piec"] = ("otwórz drzwiczki pieca", "zamknij drzwiczki pieca", 0.4f), ["szafka"] = ("otwórz szafkę", "zamknij szafkę", 0.2f), ["szafa"] = ("otwórz szafę", "zamknij szafę", 0.3f),
+            ["piec"] = ("rozpal ogień w piecu", "zgaś ogień", 0.4f), ["szafka"] = ("otwórz szafkę", "zamknij szafkę", 0.2f), ["szafa"] = ("otwórz szafę", "zamknij szafę", 0.3f),
         };
 
         readonly Skrzydla skrzydla;
         readonly Swiatlo swiatlo;
+        readonly Rzecz[] rzeczy;
         readonly Dictionary<Transform, Skrzydla.Skrzydlo> wedlugGrupy = new();
         readonly List<Cel> cele = new();
 
-        public Celownik(Skrzydla skrzydla, Swiatlo swiatlo)
+        public Celownik(Skrzydla skrzydla, Swiatlo swiatlo, params Rzecz[] rzeczy)
         {
-            (this.skrzydla, this.swiatlo) = (skrzydla, swiatlo);
+            (this.skrzydla, this.swiatlo, this.rzeczy) = (skrzydla, swiatlo, rzeczy);
             foreach (var s in skrzydla.lista) wedlugGrupy[s.grupa] = s;
         }
 
@@ -41,6 +45,11 @@ namespace Domaniewice
             }
             if (Physics.Raycast(o, k, out var h, ZASIEG, 1 << Skrzydla.RUCHOME | 1 << Skrzydla.DRZWICZKI))
                 cele.Add(new Cel { skrzydlo = wedlugGrupy[h.rigidbody.transform], dl = h.distance, punkt = h.point, ocena = -0.5f });
+            foreach (var r in rzeczy)
+            {
+                var q = DoPudla(o, k, r.pudlo, Matrix4x4.identity);
+                if (q.dl < ZASIEG) cele.Add(new Cel { rzecz = r, dl = q.dl, punkt = q.punkt, ocena = q.kat > 0 ? q.kat + 0.02f * q.dl : -0.4f, luz = 0.25f });
+            }
             // Skrzydło w bieżącej pozie i otwór, który zamyka: po otwarciu drzwi patrzy się w otwór
             foreach (var s in skrzydla.lista)
             {
@@ -52,6 +61,7 @@ namespace Domaniewice
             foreach (var c in cele) if ((c.ocena < 0 || c.ocena < c.luz) && !Zasloniete(o, c.punkt)) { naj = c; break; } // przez ścianę się nie da
             if (naj == null) return null;
             if (naj.izba != null) naj.opis = swiatlo.lampy.Contains(naj.izba) ? "zgaś światło" : "zapal światło";
+            else if (naj.rzecz != null) naj.opis = naj.rzecz.opis();
             else { var t = TYPY[naj.skrzydlo.typ]; naj.opis = naj.skrzydlo.Otwarte ? t.zamknij : t.otworz; }
             return naj;
         }

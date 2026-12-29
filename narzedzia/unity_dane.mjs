@@ -32,8 +32,8 @@ zapisz(`${out}/dfg.bin`, getDFGLUT().image.data);
   fs.writeFileSync('build/unity/scena.json', JSON.stringify({ irr, siatki, materialy }));
 }
 
-// Skrzydła i próbki dźwięku: JsonUtility nie czyta tablicy na wierzchu ani słownika
-fs.writeFileSync('build/unity/ruch.json', JSON.stringify({ lista: JSON.parse(fs.readFileSync(`${src}/ruch.json`, 'utf8')) }));
+// Skrzydła i próbki dźwięku: JsonUtility nie czyta tablicy na wierzchu, słownika ani tablicy w tablicy
+fs.writeFileSync('build/unity/ruch.json', JSON.stringify({ lista: JSON.parse(fs.readFileSync(`${src}/ruch.json`, 'utf8')).map((r) => (r.fajerki ? { ...r, fajerki: r.fajerki.flat() } : r)) }));
 const indeks = JSON.parse(fs.readFileSync('build/dzwieki/indeks.json', 'utf8'));
 fs.writeFileSync('build/unity/dzwieki.json', JSON.stringify({ probki: Object.entries(indeks).flatMap(([plik, spis]) => Object.entries(spis).flatMap(([nazwa, l]) => l.map(([od, ile]) => ({ nazwa, plik, od, ile })))) }));
 

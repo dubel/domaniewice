@@ -27,7 +27,7 @@ namespace Domaniewice
         [Serializable] class Siatka { public string nazwa; public int material, wierzcholkow, indeksow, irr; public long poz, nor, uv, uv1, indeksy; }
         [Serializable] class Opis { public string nazwa, mapa, mr, normalna; public float[] kolor; public float metal, szorstkosc, sila, prog; public bool maska, dwustronny; }
         [Serializable] class Scena { public int irr; public Siatka[] siatki; public Opis[] materialy; }
-        [Serializable] class Ruch { public string nazwa, typ, para, wneka; public float[] os, srodek, przed; public float kat; public int start; }
+        [Serializable] class Ruch { public string nazwa, typ, para, wneka; public float[] os, srodek, przed, ogien, fajerki, szczeliny; public float kat; public int start; }
         [Serializable] class Ruchy { public Ruch[] lista; }
         [Serializable] class Probki { public Dzwiek.Probka[] probki; }
         enum Rodzaj { Lightmapa, Wierzcholki, Sondy }
@@ -117,19 +117,25 @@ namespace Domaniewice
             foreach (var d in DZWIEKI) Kopiuj(Path.Combine(REPO, $"build/dzwieki/{d}.ogg"), $"{DANE}/Dzwieki/{d}.ogg");
             foreach (var m in j.materialy) { K("kolor", m.mapa); if (Rosliny.IsMatch(m.nazwa)) continue; K("mr", m.mr); K("normalna", m.normalna); }
             foreach (var d in DETAL.Values.Select(d => d.kafel).Distinct()) K("detal", $"detal_{d}.png");
+            foreach (var n in PROGRAMY)
+            {
+                Kopiuj(Path.Combine(REPO, $"build/wideo/unity/{n}.webm"), $"{DANE}/Wideo/{n}.webm");
+                Kopiuj(Path.Combine(REPO, $"build/wideo/unity/{n}.ogg"), $"{DANE}/Wideo/{n}_glos.ogg");
+            }
             AssetDatabase.Refresh();
             foreach (var d in DZWIEKI) // pętle rozpakowywane w locie, krótkie próbki od razu gotowe
             {
                 var im = (AudioImporter)AssetImporter.GetAtPath($"{DANE}/Dzwieki/{d}.ogg");
                 var u = im.defaultSampleSettings;
-                var tryb = d is "petla" or "deszcz" ? AudioClipLoadType.CompressedInMemory : AudioClipLoadType.DecompressOnLoad;
+                var tryb = d is "petla" or "deszcz" or "ogien" ? AudioClipLoadType.CompressedInMemory : AudioClipLoadType.DecompressOnLoad;
                 if (u.loadType == tryb && u.quality == 0.7f) continue;
                 (u.loadType, u.compressionFormat, u.quality, u.preloadAudioData) = (tryb, AudioCompressionFormat.Vorbis, 0.7f, true);
                 im.defaultSampleSettings = u;
                 im.SaveAndReimport();
             }
         }
-        static readonly string[] DZWIEKI = { "petla", "deszcz", "kroki", "zdarzenia" };
+        static readonly string[] DZWIEKI = { "petla", "deszcz", "kroki", "zdarzenia", "ogien" };
+        static readonly string[] PROGRAMY = { "program1", "program2" };
 
         // ---------- materiały
 
@@ -166,6 +172,7 @@ namespace Domaniewice
                 p.SetTexture("_Mapa", Wez("kolor", o.mapa));
                 return p;
             }
+            if (n == "lustro") return new Material(Shader.Find("Domaniewice/Lustro")) { name = n };
             var m = new Material(Shader.Find("Domaniewice/Powierzchnia")) { name = n };
             bool glebia = false;
             void Slowo(string s, bool wl = true) { if (wl) m.EnableKeyword(s); }
@@ -178,6 +185,7 @@ namespace Domaniewice
             if (lampa > 0) m.SetVector("_Swiecenie", (Vector4)(new Vector3(1, 0.62f, 0.28f) * (banka ? 0.7f : 220)) + new Vector4(0, 0, 0, lampa)); // żarnik jest cienki i bardzo jasny, a blask wypełnia bańkę
             m.SetFloat("_SilaNormalnej", o.sila);
             m.SetFloat("_Mokre", Mokre.IsMatch(n) && r != Rodzaj.Sondy ? 1 : 0);
+            Slowo("_KINESKOP", n == "tv_ekran");
             Slowo("_WIERZCHOLKI", r == Rodzaj.Wierzcholki);
             Slowo("_SONDY", r == Rodzaj.Sondy);
             if (o.mapa != "") { m.SetTexture("_Mapa", Wez("kolor", o.mapa)); Slowo("_MAPA"); }
@@ -335,6 +343,7 @@ namespace Domaniewice
             var gotowe = new Dictionary<(int, Rodzaj, string), Material>();
             var ruchy = JsonUtility.FromJson<Ruchy>(File.ReadAllText(Path.Combine(UNITY, "ruch.json"))).lista;
             var skrzydla = Skrzydla_(ruchy, dom.transform, j, bin);
+            var ef = new GameObject("Efekty").AddComponent<Efekty>();
             var siatkiWnek = skrzydla.wneki.ToDictionary(w => w, _ => new List<MeshRenderer>());
             foreach (var s in j.siatki)
             {
@@ -387,6 +396,11 @@ namespace Domaniewice
                     var mr = g.AddComponent<MeshRenderer>();
                     if (wneka != null) siatkiWnek[wneka].Add(mr);
                     mr.sharedMaterial = m;
+                    if (o.nazwa == "banka_lampy") ef.klosz = mr;
+                    else if (o.nazwa == "tv_ekran") (ef.ekran, ef.kierunekEkranu) = (mr, Normalna(s, bin));
+                    else if (o.nazwa == "lustro") Lustro_(mr, Normalna(s, bin), s, bin);
+                    var rozmiar = siatka.bounds.size;
+                    if (o.nazwa != "lustro" && siatka.bounds.Intersects(Domaniewice.Lustro.DOM) && rozmiar.x < 12 && rozmiar.y < 6 && rozmiar.z < 12) mr.renderingLayerMask = 1 | Domaniewice.Lustro.WARSTWA;
                     mr.shadowCastingMode = ShadowCastingMode.Off;
                     mr.lightProbeUsage = LightProbeUsage.Off;
                     mr.reflectionProbeUsage = ReflectionProbeUsage.Off;
@@ -415,9 +429,20 @@ namespace Domaniewice
             sp.gameObject.SetActive(false); me.gameObject.SetActive(false);
             (zy.swiatlo, zy.skrzydla, zy.dzwiek, zy.kamera) = (sw, skrzydla, dz, kam);
             Zaroweczka(zy, materialy);
+            zy.efekty = ef;
+            (ef.swiatlo, ef.skrzydla, ef.dzwiek, ef.kamera, ef.shaderOgnia, ef.shaderDrobin) = (sw, skrzydla, dz, kam, Shader.Find("Domaniewice/Ogien"), Shader.Find("Domaniewice/Drobiny"));
+            var pal = ruchy.First(x => x.nazwa == "palenisko");
+            ef.palenisko = new Ogien.Palenisko
+            {
+                lo = new Vector3(pal.ogien[0], pal.ogien[1], pal.ogien[2]), hi = new Vector3(pal.ogien[3], pal.ogien[4], pal.ogien[5]), szczeliny = new Vector4(pal.szczeliny[0], pal.szczeliny[1], pal.szczeliny[2], pal.szczeliny[3]),
+                fajerki = Enumerable.Range(0, pal.fajerki.Length / 4).Select(i => new Vector4(pal.fajerki[i * 4], pal.fajerki[i * 4 + 1], pal.fajerki[i * 4 + 2], pal.fajerki[i * 4 + 3])).ToArray(),
+            };
+            ef.programy = PROGRAMY.Select(n => AssetDatabase.LoadAssetAtPath<UnityEngine.Video.VideoClip>($"{DANE}/Wideo/{n}.webm")).ToArray();
+            ef.glosy = PROGRAMY.Select(n => AssetDatabase.LoadAssetAtPath<AudioClip>($"{DANE}/Wideo/{n}_glos.ogg")).ToArray();
+            if (!ef.klosz || !ef.ekran || ef.programy.Any(x => !x)) throw new Exception("Efekty: brak klosza, ekranu albo filmów");
             (dz.dom, dz.spacer, dz.swiatlo) = (zy, sp, sw);
             AudioClip Klip(string n) => AssetDatabase.LoadAssetAtPath<AudioClip>($"{DANE}/Dzwieki/{n}.ogg");
-            (dz.petla, dz.deszcz, dz.kroki, dz.zdarzenia) = (Klip("petla"), Klip("deszcz"), Klip("kroki"), Klip("zdarzenia"));
+            (dz.petla, dz.deszcz, dz.kroki, dz.zdarzenia, dz.ogien) = (Klip("petla"), Klip("deszcz"), Klip("kroki"), Klip("zdarzenia"), Klip("ogien"));
             dz.probki = JsonUtility.FromJson<Probki>(File.ReadAllText(Path.Combine(UNITY, "dzwieki.json"))).probki;
             me.dom = zy;
             me.styl = AssetDatabase.LoadAssetAtPath<StyleSheet>("Assets/Domaniewice/Spacer/Menu.uss");
@@ -439,6 +464,20 @@ namespace Domaniewice
             EditorSceneManager.SaveScene(scena, SCENA);
             Debug.Log($"[dom] zasłanianie: {(DateTime.Now - start).TotalSeconds:F0} s, obiektów {dom.transform.childCount}");
             Debug.Log($"[dom] siatki {j.siatki.Length}, materiały {gotowe.Count}, trójkąty {j.siatki.Sum(s => (long)s.indeksow) / 3}");
+        }
+
+        /// <summary>Normalna środkowego wierzchołka, układ Unity</summary>
+        static Vector3 Normalna(Siatka s, byte[] bin) { var n = MemoryMarshal.Cast<byte, Vector3>(bin.AsSpan((int)s.nor, s.wierzcholkow * 12))[s.wierzcholkow / 2]; return new Vector3(n.x, n.y, -n.z).normalized; }
+
+        /// <summary>Tafla to prostokąt: środek, osie i połowy boków</summary>
+        static void Lustro_(MeshRenderer tafla, Vector3 n, Siatka s, byte[] bin)
+        {
+            var l = tafla.gameObject.AddComponent<Lustro>();
+            var p = MemoryMarshal.Cast<byte, Vector3>(bin.AsSpan((int)s.poz, s.wierzcholkow * 12)).ToArray().Select(v => new Vector3(v.x, v.y, -v.z)).ToArray();
+            (l.tafla, l.normalna, l.prawo) = (tafla, n, Vector3.Cross(n, Vector3.up).normalized);
+            l.gora = Vector3.Cross(l.prawo, n);
+            l.srodek = p.Aggregate(Vector3.zero, (a, b) => a + b) / p.Length;
+            foreach (var v in p) l.pol = Vector2.Max(l.pol, new Vector2(Mathf.Abs(Vector3.Dot(v - l.srodek, l.prawo)), Mathf.Abs(Vector3.Dot(v - l.srodek, l.gora))));
         }
 
         /// <summary>Żaróweczka pod zamrażalnikiem i jej oprawka; świecenie na otoczenie liczy shader (swiatloLodowki)</summary>

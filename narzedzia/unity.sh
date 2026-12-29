@@ -6,7 +6,7 @@
 #   narzedzia/unity.sh metoda NAZWA       dowolna statyczna metoda edytora
 #   narzedzia/unity.sh zrzuty KAMERY.json KATALOG [opcje]    PNG z każdej kamery (opcje: Spacer/Wejscie.cs)
 #   narzedzia/unity.sh pomiar KAMERY.json WYNIK.json [opcje] czas GPU z każdej kamery
-#   narzedzia/unity.sh proby [części]     próby zachowania playera: akcje dzwiek wejscie (domyślnie wszystkie, równolegle, bez głosu) → build/proby
+#   narzedzia/unity.sh proby [części]     próby zachowania playera: akcje dzwiek wejscie efekty glosy (domyślnie wszystkie, równolegle, bez głosu) → build/proby
 #   narzedzia/unity.sh run [opcje]        spacer
 set -euo pipefail
 cd "$(dirname "$0")/.."
@@ -29,7 +29,7 @@ case "$co" in
   zrzuty) k=$(realpath "$1") d=$(realpath -m "$2"); shift 2; gra -kamery "$k" -zrzuty "$d" "$@" ;;
   pomiar) k=$(realpath "$1") w=$(realpath -m "$2"); shift 2; gra -kamery "$k" -pomiar "$w" "$@"; cat "$w" ;;
   proby)
-    d=$PWD/build/proby; mkdir -p "$d"; [ $# -gt 0 ] || set -- akcje dzwiek wejscie
+    d=$PWD/build/proby; mkdir -p "$d"; [ $# -gt 0 ] || set -- akcje dzwiek efekty glosy wejscie
     declare -A pid; ok=0
     for c in "$@"; do
       [ $c != wejscie ] || sleep 3 # pad steruje menu tylko w oknie z fokusem, a dostaje go ostatnie otwarte

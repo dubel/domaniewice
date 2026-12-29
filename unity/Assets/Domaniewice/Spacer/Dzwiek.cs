@@ -13,7 +13,7 @@ namespace Domaniewice
     public class Dzwiek : MonoBehaviour
     {
         [Serializable] public class Probka { public string nazwa, plik; public float od, ile; }
-        public AudioClip petla, deszcz, kroki, zdarzenia;
+        public AudioClip petla, deszcz, kroki, zdarzenia, ogien;
         public Probka[] probki;
         public Dom dom;
         public Spacer spacer;
@@ -33,7 +33,8 @@ namespace Domaniewice
             public bool dwor;
         }
         readonly List<Zrodlo> jednorazowe = new();
-        Zrodlo ptaki, ulewa, wiatrNiski, wiatrWysoki;
+        Zrodlo ptaki, ulewa, wiatrNiski, wiatrWysoki, palenisko;
+        AudioSource telewizor; Glosnik glosnik;
         Dictionary<string, Probka[]> spis;
         Probka ostatnia;
         float tlumikF = 16000, tlumikG = 1;
@@ -62,6 +63,8 @@ namespace Domaniewice
         {
             ptaki = Petla(petla); ulewa = Petla(deszcz);
             (wiatrNiski, wiatrWysoki) = (Petla(Wiatr(false)), Petla(Wiatr(true)));
+            palenisko = Petla(ogien);
+            palenisko.dwor = false;
             double t = Teraz; // pies po chwili, pociąg najwcześniej po paru minutach
             (czasPsa, czasKota, czasPociagu, czasPowiewu) = (t + Random.Range(40f, 120), t + Random.Range(90f, 240), t + Random.Range(180f, 600), t + Random.Range(8f, 20));
         }
@@ -116,6 +119,7 @@ namespace Domaniewice
         /// <summary>Jedna próbka; pasmo = dolnoprzepust [Hz], naDworze = przez tłumienie ścian, za = opóźnienie [s], dlugosc = po ilu sekundach wyciszyć</summary>
         public void Graj(string nazwa, float glosnosc = 1, float wysokosc = 1, float pasmo = 0, float pan = 0, bool naDworze = false, float za = 0, float dlugosc = 0)
         {
+            if (!isActiveAndEnabled) return; // tryby narzędzi
             var l = spis[nazwa];
             int i = Random.Range(0, l.Length);
             if (l.Length > 1 && l[i] == ostatnia) i = (i + 1) % l.Length; // bez dwóch takich samych pod rząd
@@ -172,6 +176,47 @@ namespace Domaniewice
                     if (zamyka) Graj("drewno", okno ? 0.22f : 0.5f, okno ? 1.9f : 0.75f, pan: pan, za: czas * 0.93f);
                     break;
             }
+        }
+
+        /// <summary>Trzask ognia; dal w metrach, zza ściany większa</summary>
+        public void Ogien(float moc, float dal, float pan)
+        {
+            if (palenisko == null) return; // tryby narzędzi
+            palenisko.glosnosc = Mathf.Lerp(palenisko.glosnosc, 2.2f * moc / (1 + Mathf.Pow(dal / 1.3f, 2)), 1 - Mathf.Exp(-Time.deltaTime / 0.12f));
+            palenisko.a.panStereo = pan;
+            Nastaw(palenisko, palenisko.glosnosc);
+        }
+
+        /// <summary>Potarcie zapałki po zdjęciu klosza i klosz z powrotem albo zdmuchnięcie</summary>
+        public void LampaNaftowa(bool zapala, float pan)
+        {
+            const float Z = Domaniewice.LampaNaftowa.ZAPALKA;
+            if (!zapala) { Graj("dmuch", 0.5f, Random.Range(0.92f, 1.08f), pan: pan); return; }
+            Graj("szklo", 0.16f, Random.Range(0.95f, 1.05f), pan: pan);
+            Graj("zapalka", 0.55f, Random.Range(0.94f, 1.06f), pan: pan, za: Z - 0.5f);
+            Graj("szklo", 0.24f, Random.Range(0.88f, 0.96f), pan: pan, za: Z + 0.75f);
+        }
+
+        /// <summary>Im dalej uderzył piorun, tym później, ciszej i niżej słychać</summary>
+        public void Grzmot(float km, float pan) => Graj("grzmot", 1.7f / (1 + Mathf.Pow(km / 2.6f, 1.5f)), Random.Range(0.88f, 1.04f), 9000 / (1 + km * km * 0.9f) + 220, pan, true, km / 0.343f);
+
+        /// <summary>film i szum: 0–1, czas: miejsce w filmie [s]; klip == null cichnie, a przy zerach milknie całkiem</summary>
+        public void Telewizor(AudioClip klip, float czas, float film, float szum, float dal, float pan)
+        {
+            if (!isActiveAndEnabled) return;
+            if (!telewizor)
+            {
+                var g = new GameObject("Dzwiek telewizora");
+                g.transform.SetParent(transform.parent, false);
+                telewizor = g.AddComponent<AudioSource>();
+                (telewizor.playOnAwake, telewizor.loop, telewizor.spatialBlend) = (false, true, 0);
+                glosnik = g.AddComponent<Glosnik>();
+            }
+            if (film == 0 && szum == 0) { glosnik.Ustaw(0, 0, 0, pan); if (telewizor.isPlaying && !klip) telewizor.Stop(); return; }
+            if (klip && telewizor.clip != klip) { telewizor.clip = klip; telewizor.time = Mathf.Min(czas, klip.length - 0.05f); }
+            else if (klip && Mathf.Abs(Mathf.DeltaAngle(telewizor.time / klip.length * 360, czas / klip.length * 360)) / 360 * klip.length > 0.12f) telewizor.time = Mathf.Min(czas, klip.length - 0.05f); // rozjechał się z obrazem
+            if (!telewizor.isPlaying && telewizor.clip) telewizor.Play();
+            glosnik.Ustaw(film, szum, ZAPAS / (1 + Mathf.Pow(dal / 1.6f, 2)), pan);
         }
 
         static bool NaPodjezdzie(Vector3 p)

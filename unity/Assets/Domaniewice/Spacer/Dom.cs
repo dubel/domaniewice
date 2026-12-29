@@ -14,13 +14,14 @@ namespace Domaniewice
         public Swiatlo swiatlo;
         public Skrzydla skrzydla;
         public Dzwiek dzwiek;
+        public Efekty efekty;
         public Camera kamera;
         public MeshRenderer zaroweczka, oprawka; // w lodówce
         public Celownik celownik { get; private set; }
         /// <summary>Krótki napis dla gracza</summary>
         public event Action<string> komunikat;
 
-        static readonly string[] OKNA = { "okno_W1_l", "okno_W2_l", "okno_W3_l" };
+        public static readonly string[] OKNA = { "okno_W1_l", "okno_W2_l", "okno_W3_l" };
         static readonly int SIEN = Shader.PropertyToID("_ZamknietaSien"), WIATR = Shader.PropertyToID("_FirankiWiatr"), CZAS = Shader.PropertyToID("_FirankiCzas"), KOLOR = Shader.PropertyToID("_Kolor"),
             LODOWKA = Shader.PropertyToID("_LodowkaKolor"), UCHYL = Shader.PropertyToID("_LodowkaUchyl");
         Skrzydla.Skrzydlo dwor, lodowka;
@@ -32,7 +33,9 @@ namespace Domaniewice
 
         void Awake()
         {
-            celownik = new Celownik(skrzydla, swiatlo);
+            celownik = new Celownik(skrzydla, swiatlo,
+                new Celownik.Rzecz { pudlo = efekty.tv.pudlo, opis = () => efekty.tv.Opis, uzyj = efekty.tv.Przelacz },
+                new Celownik.Rzecz { pudlo = efekty.nafta.pudlo, opis = () => efekty.nafta.Opis, uzyj = efekty.PrzelaczNafte });
             dwor = skrzydla.Wez("drzwi_dwor");
             lodowka = skrzydla.Wez("lodowka");
             okna = OKNA.Select(skrzydla.Wez).ToArray();
@@ -45,6 +48,7 @@ namespace Domaniewice
             skrzydla.Krok(dt);
             Stan();
             Firanki(dt);
+            efekty.Krok(dt);
         }
 
         /// <summary>To, co zależy od położenia skrzydeł: ciemna sień i światło w lodówce</summary>
@@ -109,6 +113,7 @@ namespace Domaniewice
         {
             var c = Cel();
             if (c?.izba != null) PrzelaczLampe(c.izba);
+            else if (c?.rzecz != null) c.rzecz.uzyj();
             else if (c != null) Przelacz(c.skrzydlo);
         }
 
@@ -144,6 +149,18 @@ namespace Domaniewice
         static string Nastepna(string[] l, string x) => l[(Array.IndexOf(l, x) + 1) % l.Length];
 
         void Zmiana() { swiatlo.Zmien(); komunikat?.Invoke($"{swiatlo.pora}, {swiatlo.pogoda}"); }
+
+        public void PrzelaczFilm()
+        {
+            efekty.Film(Obraz.film == 0);
+            komunikat?.Invoke(Obraz.film > 0 ? "obraz filmowy" : "obraz surowy");
+        }
+
+        public void PrzelaczAparat()
+        {
+            efekty.aparat.Przelacz(!Obraz.aparat);
+            komunikat?.Invoke(Obraz.aparat ? "kamera z 2013" : "obraz filmowy");
+        }
 
         public void PrzelaczDzwiek()
         {

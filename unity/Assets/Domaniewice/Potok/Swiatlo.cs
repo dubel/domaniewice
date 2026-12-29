@@ -30,6 +30,11 @@ namespace Domaniewice
         public string pora = "dzień", pogoda = "pochmurno";
         public List<string> lampy = new();
         [NonSerialized] public bool gotowe;
+        /// <summary>Barwa horyzontu i słońce (zero, gdy go nie widać) policzonego stanu</summary>
+        public Vector3 horyzont { get; private set; }
+        public Vector3 slonce { get; private set; }
+        /// <summary>Nowe światło już obowiązuje</summary>
+        public event Action poZmianie;
 
         [Serializable] public class Sondy { public int[] dims; public float[] origin; public float spacing; }
         [Serializable] public class Otoczenie { public float[] position; }
@@ -142,13 +147,15 @@ namespace Domaniewice
 
             Bake niebo = w[0].bake;
             Vector3 barwa = skladniki[0].g;
-            bool slonce = slonecznie;
+            bool zeSloncem = slonecznie;
             bool noc = pora == "noc", gwiazdy = noc && pogoda == "słońce", pada = pogoda is "deszcz" or "burza";
-            Vector3 zenit = Vector3.Scale(V(niebo.skyZenith), barwa), horyzont = Vector3.Scale(V(niebo.skyHorizon), barwa);
+            slonce = zeSloncem ? V(niebo.sunColor) * niebo.sunIrradiance : Vector3.zero;
+            Vector3 zenit = Vector3.Scale(V(niebo.skyZenith), barwa);
+            horyzont = Vector3.Scale(V(niebo.skyHorizon), barwa);
             Shader.SetGlobalVector("_Zenit", zenit * (gwiazdy ? 0.25f : 1));
             Shader.SetGlobalVector("_Horyzont", horyzont * (gwiazdy ? 0.6f : 1));
-            Shader.SetGlobalVector("_SlonceKierunek", slonce ? V(niebo.sunDirection).normalized : Vector3.up);
-            Shader.SetGlobalVector("_Slonce", slonce ? V(niebo.sunColor) * niebo.sunIrradiance : Vector3.zero);
+            Shader.SetGlobalVector("_SlonceKierunek", zeSloncem ? V(niebo.sunDirection).normalized : Vector3.up);
+            Shader.SetGlobalVector("_Slonce", slonce);
             Shader.SetGlobalFloat("_NiebNoc", noc ? 1 : 0);
             Shader.SetGlobalFloat("_Chmury", pogoda == "słońce" ? 0 : 1);
             Shader.SetGlobalFloat("_Gwiazdy", gwiazdy ? 0.05f : 0);
@@ -156,17 +163,18 @@ namespace Domaniewice
             Shader.SetGlobalFloat("_Mokrosc", pada ? 1 : 0);
             Shader.SetGlobalVectorArray("_ZarowkaMoc", LAMPY.Select(l => lampy.Contains(l) ? (Vector4)Vector3.Scale(ZAROWKA, LAMPA) : Vector4.zero).ToArray());
             Shader.SetGlobalFloat("_DroGamma", 0.2f);
-            Shader.SetGlobalFloat("_DroOdbarwienie", lampy.Length > 0 ? 0.08f : slonce ? 0.15f : 0.6f);
+            Shader.SetGlobalFloat("_DroOdbarwienie", lampy.Length > 0 ? 0.08f : zeSloncem ? 0.15f : 0.6f);
             // Ekspozycja jak w web/main.js (swiatlo.poZmianie)
             float Lum(Vector3 c) => Vector3.Dot(c, new Vector3(0.2126f, 0.7152f, 0.0722f));
             Obraz.adapt = noc ? 0.72f : pora == "dzień" ? 1.08f : 0.95f;
-            Obraz.adaptJasne = slonce ? 0.6f : Obraz.adapt;
+            Obraz.adaptJasne = zeSloncem ? 0.6f : Obraz.adapt;
             Obraz.limit = noc ? 64 : 64 * Mathf.Pow(Mathf.Max(1, 1.68f / (Lum(zenit) + Lum(horyzont))), 0.8f); // 64 daje w pochmurny dzień jasność izb z kadrów
             Obraz.mgla = horyzont;
             Obraz.mgla.w = pogoda switch { "mgła" => 0.055f, "deszcz" => 0.007f, "burza" => 0.006f, "słońce" when pora == "złota godzina" => 0.0012f, _ => 0 };
             // Na GPU zostaje suma; składniki wracają z dysku przy następnej zmianie
             foreach (var x in w) foreach (var a in new UnityEngine.Object[] { x.e, x.d, x.irr, x.odbicia, x.sondy }) Resources.UnloadAsset(a);
             if (pierwsze) Obraz.ciecie = true; else Obraz.odNowa = true; // oko przyzwyczaja się do nowego światła stopniowo
+            poZmianie?.Invoke();
         }
 
         static GraphicsBuffer Bufor(TextAsset t)

@@ -22,6 +22,10 @@ namespace Domaniewice
         public static float wnetrze, noc, film = 1;
         public static Vector4 mgla; // kolor, gęstość
         public static Vector3 blysk;
+        /// <summary>Obraz jak z nagrań z 2013 roku; stan automatyki aparatu liczy Kamera2013</summary>
+        public static bool aparat;
+        public static Vector3 aparatObraz = new(0, 1, 1); // rozmycie w pikselach przy 1080 wierszach, wzmocnienie R i B
+        public static float aparatRuch;
         /// <summary>0 = tyle, ile mieści się w PIKSELE</summary>
         public static float skala;
         public const float PIKSELE = 2.1e6f;

@@ -14,11 +14,15 @@ namespace Domaniewice
     ///   -kamery plik.json -zrzuty katalog     PNG z każdej kamery (format jak w narzedzia/shot.mjs)
     ///   -kamery plik.json -pomiar wynik.json  czas GPU i CPU każdej kamery: mediana i p95
     ///   -proby katalog [-cicho]               próby zachowania (Proby.cs), kod wyjścia 1, gdy któraś zawiedzie
-    /// -ruch okno_W1_l,lodowka przestawia skrzydła (bez tego kadry narzędzi mają pozę z bake'u). Światło: -pora, -pogoda, -lampy kuchnia,pokoj. Przełączniki: -zaslanianie 0, -skala 0.62, -ukryj regexp, -full, -fps 60 (limit klatek w pomiarze).
+    /// -ruch okno_W1_l,lodowka przestawia skrzydła (bez tego kadry narzędzi mają pozę z bake'u). Światło: -pora, -pogoda, -lampy kuchnia,pokoj. Ogień: -ruch palenisko, -nafta, -tv 1 albo 2. Obraz: -film 0, -kamera 2013. Przełączniki: -zaslanianie 0, -lustro 0, -efekty 0, -skala 0.62, -ukryj regexp, -full, -fps 60 (limit klatek w pomiarze).
     /// </summary>
     public class Wejscie : MonoBehaviour
     {
-        [Serializable] class Kamera { public string nazwa; public float[] pos, target; public float fov = 65; }
+        [Serializable] class Kamera
+        {
+            public string nazwa; public float[] pos, target; public float fov = 65;
+            public string pora, pogoda; public string[] lampy, ruch; public bool nafta, aparat; public int tv; public float piorun; // stan sceny, gdy podano porę: z narzedzia/stany.mjs, piorun = azymut
+        }
         [Serializable] class Kamery { public string osie; public Kamera[] kamery; }
         public Swiatlo swiatlo;
         public Camera kamera;
@@ -30,8 +34,8 @@ namespace Domaniewice
         // Dom i przybudówka w układzie three
         public static bool Wewnatrz(Vector3 u) { float z = -u.z; return z < 0 && z > -7.45f && u.x > 0 && u.x < (z > -2.75f ? 7.3f : 4.6f); }
 
-        /// <summary>Ile izby i ile nocnego widzenia (prawie bez barw) ma obraz w tym miejscu; przy żarówce oko widzi barwy</summary>
-        public static (float wnetrze, float noc) Miejsce(Vector3 u, Swiatlo s) => (Wewnatrz(u) ? 1 : 0, s.pora == "noc" && !s.lampy.Contains(Izba(u)) ? 1 : 0);
+        /// <summary>Ile izby i ile nocnego widzenia (prawie bez barw) ma obraz w tym miejscu; przy żarówce, ogniu i telewizorze oko widzi barwy</summary>
+        public static (float wnetrze, float noc) Miejsce(Vector3 u, Efekty e) => (Wewnatrz(u) ? 1 : 0, e.swiatlo.pora == "noc" && !e.Jasna(Izba(u)) ? 1 : 0);
         public static string Izba(Vector3 u) => !Wewnatrz(u) || u.x > 4.6f ? null : u.z < 3 ? "kuchnia" : "pokoj";
 
         void Awake()
@@ -51,12 +55,44 @@ namespace Domaniewice
                 }
         }
 
+        bool narzedzia;
+
+        IEnumerator Stan(Kamera x)
+        {
+            var e = dom.efekty;
+            swiatlo.pora = x.pora;
+            swiatlo.pogoda = string.IsNullOrEmpty(x.pogoda) ? "pochmurno" : x.pogoda;
+            swiatlo.lampy = (x.lampy ?? new string[0]).ToList();
+            foreach (var s in dom.skrzydla.lista) if (s.cel == 1 != (s.start ^ (x.ruch?.Contains(s.nazwa) ?? false)) && (string.IsNullOrEmpty(s.para) || s.nazwa.EndsWith("_l"))) dom.skrzydla.Przelacz(s, true);
+            dom.Stan();
+            if (e.nafta.wl != x.nafta) e.nafta.Przelacz(true);
+            if ((e.tv.wl ? e.tv.program + 1 : 0) != x.tv) e.tv.Ustaw(x.tv > 0 ? x.tv - 1 : null, true);
+            e.aparat.Przelacz(x.aparat);
+            swiatlo.Zmien();
+            float od = Time.realtimeSinceStartup;
+            do yield return null; while (!swiatlo.gotowe || x.tv > 0 && e.tv.Odbiornik(x.tv - 1).frame < 10 || Time.realtimeSinceStartup - od < 1.5f); // ogień i lampa rozpalają się przez chwilę
+        }
+
+        void Update()
+        {
+            if (!narzedzia) return;
+            dom.efekty.burza.doNastepnej = 99; // piorun bije losowo, a kadry mają być powtarzalne
+            dom.efekty.Krok(Mathf.Min(Time.deltaTime, 0.1f));
+        }
+
         IEnumerator Start()
         {
             bool narzedzie = Flagi.Jest("kamery");
             Shader.SetGlobalVector("_FirankiWiatr", new Vector3(0.008f, 0.008f, 0.008f));
             foreach (var n in Flagi.Tekst("ruch", "").Split(',')) if (n != "") dom.skrzydla.Przelacz(dom.skrzydla.Wez(n), true);
             dom.Stan();
+            var e = dom.efekty;
+            if (Flagi.Jest("nafta")) e.nafta.Przelacz(true);
+            if (Flagi.Jest("tv")) e.tv.Ustaw((int)Flagi.Liczba("tv", 1) - 1, true);
+            if (Flagi.Tekst("kamera") == "2013") e.aparat.Przelacz(true);
+            if (Flagi.Liczba("lustro", 1) == 0) Lustro.w.enabled = false;
+            if (Flagi.Liczba("efekty", 1) == 0) e.gameObject.SetActive(false);
+            narzedzia = narzedzie && e.gameObject.activeSelf;
             if (!narzedzie)
             {
                 foreach (var s in dom.skrzydla.lista) if (s.start && s.cel == 0) dom.skrzydla.Przelacz(s, true); // jak na nagraniu
@@ -72,7 +108,7 @@ namespace Domaniewice
             }
             QualitySettings.vSyncCount = 0;
             Application.targetFrameRate = (int)Flagi.Liczba("fps", -1);
-            while (!swiatlo.gotowe) yield return null;
+            while (!swiatlo.gotowe || narzedzia && e.tv.wl && e.tv.Odbiornik(e.tv.program).frame < 10) yield return null;
             var r = Flagi.Tekst("rozmiar", "1600x900").Split('x').Select(int.Parse).ToArray();
             kamera.targetTexture = new RenderTexture(r[0], r[1], GraphicsFormat.R8G8B8A8_SRGB, GraphicsFormat.None);
             var k = JsonUtility.FromJson<Kamery>(File.ReadAllText(Flagi.Tekst("kamery")));
@@ -84,13 +120,14 @@ namespace Domaniewice
                 kamera.transform.position = U(x.pos);
                 kamera.transform.LookAt(U(x.target));
                 kamera.fieldOfView = x.fov > 0 ? x.fov : 65;
-                (Obraz.wnetrze, Obraz.noc) = Miejsce(kamera.transform.position, swiatlo);
+                if (!string.IsNullOrEmpty(x.pora)) yield return Stan(x);
+                (Obraz.wnetrze, Obraz.noc) = Miejsce(kamera.transform.position, dom.efekty);
                 Obraz.ciecie = true;
                 if (zrzuty != null)
                 {
-                    for (int i = 0; i < 60; i++) yield return new WaitForEndOfFrame();
+                    for (int i = 0; i < 60; i++) { if (i == 57 && x.piorun != 0) dom.efekty.burza.Uderz(x.piorun, 1.5f); yield return new WaitForEndOfFrame(); }
                     Zapisz(kamera.targetTexture, Path.Combine(zrzuty, x.nazwa + ".png"));
-                    Debug.Log($"[dom] {x.nazwa} jasność {Potok.Jasnosc(kamera)}");
+                    Debug.Log($"[dom] {x.nazwa} jasność {Potok.Jasnosc(kamera)} wnętrze {Obraz.wnetrze} noc {Obraz.noc}");
                 }
                 if (pomiar != null)
                 {

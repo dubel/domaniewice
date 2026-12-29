@@ -92,6 +92,8 @@ namespace Domaniewice
                     if (k.tKey.wasPressedThisFrame) dom.NastepnaPora();
                     if (k.pKey.wasPressedThisFrame) dom.NastepnaPogoda();
                     if (k.mKey.wasPressedThisFrame) dom.PrzelaczDzwiek();
+                    if (k.fKey.wasPressedThisFrame) dom.PrzelaczFilm();
+                    if (k.kKey.wasPressedThisFrame) dom.PrzelaczAparat();
                 }
             }
             if (m != null && chodzi)
@@ -118,6 +120,7 @@ namespace Domaniewice
                     if (p.buttonNorth.wasPressedThisFrame) dom.NastepnaPora();
                     if (p.rightShoulder.wasPressedThisFrame) dom.NastepnaPogoda();
                     if (p.leftShoulder.wasPressedThisFrame) dom.PrzelaczDzwiek();
+                    if (p.dpad.up.wasPressedThisFrame) dom.PrzelaczFilm();
                 }
             }
             if (przelaczMenu) menu.Otwarte = !menu.Otwarte;
@@ -165,7 +168,7 @@ namespace Domaniewice
             float przechyl = 0.0016f * a * Mathf.Sin(faza) + 0.0009f * stoi * Mathf.Sin(0.43f * czas + 1), kiwniecie = 0.0011f * stoi * (Mathf.Sin(1.5f * czas + 0.6f) + 0.6f * Mathf.Sin(0.67f * czas));
             kamera.transform.SetPositionAndRotation(new Vector3(poz.x, wysokosc + oko, poz.z) + kolysze, Quaternion.Euler(pochyl - kiwniecie * Mathf.Rad2Deg, obrot, przechyl * Mathf.Rad2Deg));
 
-            var (wnetrze, noc) = Wejscie.Miejsce(poz, swiatlo);
+            var (wnetrze, noc) = Wejscie.Miejsce(poz, dom.efekty);
             Obraz.wnetrze = Mathf.Lerp(Obraz.wnetrze, wnetrze, 1 - Mathf.Exp(-dt * 3));
             Obraz.noc = Mathf.Lerp(Obraz.noc, noc, 1 - Mathf.Exp(-dt * 2));
         }

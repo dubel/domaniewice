@@ -16,10 +16,11 @@ namespace Domaniewice
                 glebia = N("_Glebia"), odwrotna = N("_Odwrotna"), mgla = N("_Mgla"), oko = N("_Oko"), historia = N("_Historia"), powrot = N("_Powrot"), srednia = N("_Srednia"), sigma = N("_Sigma"), wagi = N("_Wagi"), chmury = N("_SzumChmur"), drganie = N("_Drganie"), odNowa = N("_OdNowa"),
                 tempo = N("_Tempo"), limit = N("_Limit"), kompensacja = N("_Kompensacja"), adapt0 = N("_Adapt0"), adaptJasne = N("_AdaptJasne"), odniesienie = N("_Odniesienie"),
                 wnetrze = N("_Wnetrze"), noc = N("_Noc"), blysk = N("_BlyskE"), kierunek = N("_Kierunek"), srodek = N("_Srodek"), par = N("_Par"), pary = N("_Pary"),
-                poswiata = N("_Poswiata"), stopnie = N("_Stopnie"), film = N("_Film"), klatka = N("_Klatka"), mipBias = N("_MipBias"), kierunekNieba = N("_KierunekNieba"), kamera = N("_WorldSpaceCameraPos");
+                poswiata = N("_Poswiata"), stopnie = N("_Stopnie"), film = N("_Film"), klatka = N("_Klatka"), mipBias = N("_MipBias"), kierunekNieba = N("_KierunekNieba"), kamera = N("_WorldSpaceCameraPos"),
+                aparat = N("_Aparat"), ruch = N("_Ruch");
             public static readonly int[] p = { N("_P0"), N("_P1"), N("_P2"), N("_P3"), N("_P4") };
         }
-        enum P { Mgla, Sasiedztwo, TAA, Pomiar, Adaptacja, DoPoswiaty, Rozmycie, Wynik, Skladanie }
+        enum P { Mgla, Sasiedztwo, TAA, Pomiar, Adaptacja, DoPoswiaty, Rozmycie, Wynik, Skladanie, Naswietlenie, Optyka, Kodek }
 
         const int STOPNI = 5, POMIAR = 256;
         static readonly int[] JADRA = { 6, 10, 14, 18, 22 };
@@ -38,7 +39,7 @@ namespace Domaniewice
         class Stan
         {
             public int w, h, kw, kh, klatka;
-            public RenderTexture kolor, glebia, mgla, pomiar, srednia, sigma;
+            public RenderTexture kolor, glebia, mgla, pomiar, srednia, sigma, kadr;
             public readonly RenderTexture[] historia = new RenderTexture[2], wagi = new RenderTexture[2], adaptacja = new RenderTexture[2], a = new RenderTexture[STOPNI], b = new RenderTexture[STOPNI];
             public Matrix4x4 poprzedni;
             public bool nowy = true;
@@ -69,9 +70,12 @@ namespace Domaniewice
                 nowy = true;
             }
 
+            /// <summary>Kadr aparatu z 2013 roku, w gamma sRGB; mipmapa 3 to średnie bloków 8×8</summary>
+            public RenderTexture Kadr() => kadr ? kadr : kadr = T(kw, kh, GraphicsFormat.R8G8B8A8_UNorm, FilterMode.Trilinear, true);
+
             public void Zwolnij()
             {
-                foreach (var t in new[] { kolor, glebia, mgla, pomiar, srednia, sigma }) Usun(t);
+                foreach (var t in new[] { kolor, glebia, mgla, pomiar, srednia, sigma, kadr }) Usun(t);
                 foreach (var l in new[] { historia, wagi, adaptacja, a, b }) foreach (var t in l) Usun(t);
             }
             static void Usun(RenderTexture t) { if (t) { t.Release(); CoreDestroy(t); } }
@@ -152,6 +156,9 @@ namespace Domaniewice
             var cmd = CommandBufferPool.Get("Domaniewice");
             if (s.nowy) foreach (var a in s.adaptacja) { cmd.SetRenderTarget(a); cmd.ClearRenderTarget(false, true, new Color(0.15f, 0, 0)); } // TAA skaluje jasność adaptacją już w pierwszej klatce
             s.nowy = false;
+            cmd.SetGlobalVector(Id.rozmiar, new Vector2(w, h));
+            cmd.SetGlobalVector(Id.rozmiarK, new Vector2(s.kw, s.kh));
+            if (Lustro.w) Lustro.w.Odbij(ctx, cmd, kam, s.kh, KOLOR);
             cmd.SetGlobalFloat(Id.mipBias, Mathf.Log((float)s.kw / w, 2));
             cmd.SetGlobalVector(Id.kamera, kam.transform.position);
 
@@ -180,8 +187,6 @@ namespace Domaniewice
 
             cmd.BeginSample("Obraz");
             cmd.SetGlobalTexture(Id.glebia, s.glebia);
-            cmd.SetGlobalVector(Id.rozmiar, new Vector2(w, h));
-            cmd.SetGlobalVector(Id.rozmiarK, new Vector2(s.kw, s.kh));
             cmd.SetGlobalFloat(Id.klucz, Obraz.klucz);
             var klatka = s.kolor;
             if (Obraz.mgla.w > 0)
@@ -210,7 +215,7 @@ namespace Domaniewice
 
             Przejscie(cmd, P.Pomiar, gotowy, s.pomiar);
             cmd.GenerateMips(s.pomiar);
-            float dt = Mathf.Min(Time.deltaTime, 0.1f), tempo = 1 - Mathf.Exp(-dt * Obraz.tempo), jasno = 1 - Mathf.Exp(-dt * Obraz.tempo * 2);
+            float dt = Mathf.Min(Time.deltaTime, 0.1f) * (Obraz.aparat ? 1.8f : 1), tempo = 1 - Mathf.Exp(-dt * Obraz.tempo), jasno = 1 - Mathf.Exp(-dt * Obraz.tempo * 2); // automat aparatu jest szybszy niż oko
             cmd.SetGlobalVector(Id.tempo, ciecie ? Vector2.one : new Vector2(tempo, jasno));
             Przejscie(cmd, P.Adaptacja, s.pomiar, s.adaptacja[1]);
             (s.adaptacja[0], s.adaptacja[1]) = (s.adaptacja[1], s.adaptacja[0]);
@@ -221,7 +226,7 @@ namespace Domaniewice
             cmd.SetGlobalFloat(Id.adapt0, Obraz.adapt);
             cmd.SetGlobalFloat(Id.adaptJasne, Obraz.adaptJasne);
             cmd.SetGlobalFloat(Id.odniesienie, Obraz.odniesienie);
-            cmd.SetGlobalFloat(Id.wnetrze, Obraz.wnetrze);
+            cmd.SetGlobalFloat(Id.wnetrze, Obraz.aparat ? 0 : Obraz.wnetrze); // aparat przepala okna
             cmd.SetGlobalFloat(Id.noc, Obraz.noc);
             cmd.SetGlobalVector(Id.blysk, Obraz.blysk);
             cmd.SetGlobalFloat(Id.film, Obraz.film);
@@ -249,12 +254,22 @@ namespace Domaniewice
             Przejscie(cmd, P.Skladanie, s.b[0], s.a[0]);
 
             cmd.SetGlobalTexture(Id.poswiata, s.a[0]);
+            var ostatni = P.Wynik;
+            if (Obraz.aparat)
+            {
+                Przejscie(cmd, P.Naswietlenie, gotowy, s.srednia); // sąsiedztwo TAA nie jest już potrzebne
+                cmd.SetGlobalVector(Id.aparat, new Vector3(Obraz.aparatObraz.x * s.kh / 1080, Obraz.aparatObraz.y, Obraz.aparatObraz.z));
+                cmd.SetGlobalFloat(Id.ruch, Obraz.aparatRuch);
+                Przejscie(cmd, P.Optyka, s.srednia, s.Kadr());
+                cmd.GenerateMips(gotowy = s.kadr);
+                ostatni = P.Kodek;
+            }
             cmd.SetGlobalTexture(Id.zrodlo, gotowy);
             bool ekran = kam.targetTexture == null;
             cmd.SetGlobalFloat(Id.naEkran, ekran ? 1 : 0);
             cmd.SetRenderTarget(ekran ? BuiltinRenderTextureType.CameraTarget : new RenderTargetIdentifier(kam.targetTexture), RenderBufferLoadAction.DontCare, RenderBufferStoreAction.Store);
             if (ekran) cmd.SetViewport(kam.pixelRect);
-            cmd.DrawProcedural(Matrix4x4.identity, obraz, (int)P.Wynik, MeshTopology.Triangles, 3);
+            cmd.DrawProcedural(Matrix4x4.identity, obraz, (int)ostatni, MeshTopology.Triangles, 3);
             cmd.EndSample("Obraz");
             s.klatka++;
 

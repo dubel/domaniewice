@@ -58,9 +58,13 @@ namespace Domaniewice
             Rzad("Pora", Swiatlo.PORY.Select(x => (x, (Action)(() => dom.Pora(x)), (Func<bool>)(() => s.pora == x))));
             Rzad("Pogoda", Swiatlo.POGODY.Select(x => (x, (Action)(() => dom.Pogoda(x)), (Func<bool>)(() => s.pogoda == x))));
             Rzad("Żarówki", Swiatlo.LAMPY.Select(x => (x == "pokoj" ? "pokój" : x, (Action)(() => dom.PrzelaczLampe(x)), (Func<bool>)(() => s.lampy.Contains(x)))));
+            var e = dom.efekty;
+            Rzad("Ogień", new[] { ("ogień w piecu", (Action)(() => dom.Przelacz(dom.skrzydla.Wez("palenisko"))), (Func<bool>)(() => dom.skrzydla.Wez("palenisko").Otwarte)), ("lampa naftowa", e.PrzelaczNafte, () => e.nafta.wl) });
+            Rzad("Telewizor", new[] { "program I", "program II" }.Select((x, i) => (x, (Action)(() => e.tv.Ustaw(e.tv.wl && e.tv.program == i ? null : i)), (Func<bool>)(() => e.tv.wl && e.tv.program == i))));
+            Rzad("Obraz", new[] { ("filmowy", (Action)dom.PrzelaczFilm, (Func<bool>)(() => Obraz.film > 0)), ("kamera z 2013", dom.PrzelaczAparat, () => Obraz.aparat) });
             Rzad("Dźwięk", new[] { ("włączony", (Action)dom.PrzelaczDzwiek, (Func<bool>)(() => dom.dzwiek.Wlaczony)) });
-            var pomoc = new Label("WASD i mysz, Shift bieg, C kucanie, E drzwi, okna, meble i włączniki, L żarówka w izbie\nT pora dnia, P pogoda, M dźwięk, Esc menu\n" +
-                "Pad: gałki, LT bieg, B kucanie, A użyj, X żarówka, Y pora dnia, RB pogoda, LB dźwięk, Menu");
+            var pomoc = new Label("WASD i mysz, Shift bieg, C kucanie, E drzwi, okna, meble, włączniki, piec, lampa naftowa i telewizor\nL żarówka w izbie, T pora dnia, P pogoda, M dźwięk, F obraz filmowy, K kamera z 2013, Esc menu\n" +
+                "Pad: gałki, LT bieg, B kucanie, A użyj, X żarówka, Y pora dnia, RB pogoda, LB dźwięk, krzyżak w górę obraz filmowy, Menu");
             pomoc.AddToClassList("pomoc");
             panel.Add(pomoc);
             var dol = Rzad("", new (string, Action, Func<bool>)[] { ("Wejdź", () => Otwarte = false, null), ("Autorzy i licencje", () => Application.OpenURL(AUTORZY), null), ("Zakończ", Application.Quit, null) });

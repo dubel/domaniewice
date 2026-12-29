@@ -10,7 +10,7 @@ Shader "Domaniewice/Obraz"
         #pragma target 4.5
         #pragma fragment f
         #define LUM float3(0.2126, 0.7152, 0.0722)
-        SamplerState s_linear_clamp_sampler;
+        SamplerState s_linear_clamp_sampler, s_trilinear_clamp_sampler;
         Texture2D _Zrodlo, _Adaptacja;
         float2 _Rozmiar, _RozmiarK; // wynik, klatka
         float _Klucz;
@@ -131,8 +131,8 @@ Shader "Domaniewice/Obraz"
                 }
                 // Losowe zaokrąglenie do kroku 11-11-10: sprzętowe obcina w dół, a strata zbierałaby się w historii (ciemniej i bez błękitu)
                 float3 los = frac(sin(dot(i.sv.xy + _Klatka, float2(12.9898, 78.233)) + float3(0.0, 2.1, 4.2)) * 43758.5453);
-                c = max(zYC(c), 1e-4);
-                float3 krok = exp2(floor(log2(c)) - float3(6.0, 6.0, 5.0));
+                c = zYC(c);
+                float3 krok = exp2(max(floor(log2(max(c, 1e-9))), -14.0) - float3(6.0, 6.0, 5.0)); // poniżej 2^-14 krok jest już stały
                 Wy wy; wy.obraz = float4(floor(c / krok + los) * krok, 1.0); wy.waga = min(stare + waga, WAGA_MAX) / WAGA_MAX;
                 return wy;
             }
@@ -265,6 +265,69 @@ Shader "Domaniewice/Obraz"
             {
                 return float4(T(_P0, i.uv).rgb * _Stopnie[0].rgb + T(_P1, i.uv).rgb * _Stopnie[1].rgb + T(_P2, i.uv).rgb * _Stopnie[2].rgb
                     + T(_P3, i.uv).rgb * _Stopnie[3].rgb + T(_P4, i.uv).rgb * _Stopnie[4].rgb, 1.0);
+            }
+            ENDHLSL
+        }
+        // Kamera z 2013 (port web/kamera2013.js): naświetlenie, obiektyw z matrycą, kodek; zastępuje przejście 7
+        Pass // 9: naświetlony obraz z poświatą w rozmiarze klatki
+        {
+            Name "Naswietlenie"
+            HLSLPROGRAM
+            #pragma vertex wE
+            Texture2D _Poswiata;
+            float4 f(PE i) : SV_Target { return float4(naswietl(T(_Zrodlo, i.uv).rgb, i.e) + T(_Poswiata, i.uv).rgb, 1.0); }
+            ENDHLSL
+        }
+        Pass // 10: ostrzenie, balans bieli, twarda krzywa z przepalonymi oknami, szum w cieniach; wynik w gamma sRGB
+        {
+            Name "Optyka"
+            HLSLPROGRAM
+            #pragma vertex w
+            float3 _Aparat; float _Klatka; // rozmycie [px], wzmocnienie R i B względem G
+            float3 los3(float2 p) { float3 q = frac(p.xyx * float3(0.1031, 0.1030, 0.0973)); q += dot(q, q.yxz + 33.33); return frac((q.xxy + q.yzz) * q.zyx); }
+            float4 f(P i) : SV_Target
+            {
+                float3 c = T(_Zrodlo, i.uv).rgb;
+                [branch] if (_Aparat.x > 0.4) // krążek rozproszenia: spirala o równej gęstości
+                {
+                    float o = los3(i.sv.xy).x * 6.2832;
+                    c = min(c, 4.0);
+                    for (int k = 1; k < 20; k++) { float a = k * 2.39996 + o; c += min(T(_Zrodlo, i.uv + sqrt(k / 20.0) * _Aparat.x * float2(cos(a), sin(a)) / _RozmiarK).rgb, 4.0); }
+                    c /= 20.0;
+                }
+                float2 d = (i.uv - 0.5) * float2(_RozmiarK.x / _RozmiarK.y, 1.0);
+                c *= float3(_Aparat.y, 1.0, _Aparat.z) * (1.0 - 0.22 * dot(d, d));
+                c = max(lerp(dot(c, LUM), c, 0.92), 0.0);  // tania matryca: barwy słabsze niż w naturze
+                c = pow(min(c * 1.02, 1.0), 1.0 / 2.2);    // bez ramienia: powyżej bieli wszystko jest białe
+                c = lerp(c, c * c * (3.0 - 2.0 * c), 0.78);
+                float2 k = floor(i.sv.xy / max(1.0, _RozmiarK.y / 720.0));
+                float3 n = los3(k + _Klatka * float2(37.0, 17.0)) - 0.5;
+                c += (0.75 * n.g + 0.45 * n) * (0.034 + 0.05 * _Noc) * (1.0 - smoothstep(0.05, 0.75, dot(c, float3(0.3, 0.6, 0.1))));
+                return float4(c + 0.004, 1.0);
+            }
+            ENDHLSL
+        }
+        Pass // 11: barwa w połowie rozdzielczości, wyostrzanie z obwódkami, szczegóły kwantowane w blokach 8×8 (mipmapa 3), mocniej w ruchu
+        {
+            Name "Kodek"
+            HLSLPROGRAM
+            #pragma vertex wE
+            float _Ruch;
+            #define Y float3(0.299, 0.587, 0.114)
+            float3 zSRGB(float3 c) { return c <= 0.04045 ? c / 12.92 : pow((c + 0.055) / 1.055, 2.4); }
+            float4 f(PE i) : SV_Target
+            {
+                float2 s = 1.4 / _RozmiarK * max(1.0, _RozmiarK.y / 1080.0);
+                float y = dot(T(_Zrodlo, i.uv).rgb, Y);
+                float obok = 0.25 * dot(T(_Zrodlo, i.uv + float2(s.x, 0.0)).rgb + T(_Zrodlo, i.uv - float2(s.x, 0.0)).rgb + T(_Zrodlo, i.uv + float2(0.0, s.y)).rgb + T(_Zrodlo, i.uv - float2(0.0, s.y)).rgb, Y);
+                y += clamp(0.75 * (y - obok), -0.09, 0.09);
+                float3 mala = _Zrodlo.SampleLevel(s_trilinear_clamp_sampler, i.uv, 1.6).rgb; // 4:2:0
+                float3 blok = _Zrodlo.Load(int3(int2(i.uv * _RozmiarK) >> 3, 3)).rgb, gladko = _Zrodlo.SampleLevel(s_linear_clamp_sampler, i.uv, 3.0).rgb;
+                float ciemno = 1.0 - smoothstep(0.1, 0.55, y);
+                float baza = dot(lerp(gladko, blok, 0.10 + 0.35 * _Ruch), Y), krok = lerp(0.010, 0.022, ciemno) + 0.055 * _Ruch, r = y - baza;
+                y = baza + sign(r) * krok * floor(abs(r) / krok + 0.42); // drobny szczegół poniżej progu znika, reszta skacze o krok
+                float3 b = lerp(mala, lerp(gladko, blok, 0.5), 0.35 * _Ruch); b -= dot(b, Y);
+                return float4(zSRGB(saturate(y + b)), 1.0); // cel jest sRGB i koduje sam
             }
             ENDHLSL
         }

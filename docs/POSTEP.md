@@ -24,7 +24,8 @@ Plik do wznowienia pracy po utracie kontekstu. Potok: docs/POTOK.md, założenia
 - [x] Lampa naftowa z migotliwym płomieniem, otwierany kredens i trzydrzwiowa szafa z wnętrzami, lampka w lodówce, dźwięki; bez pełnego bake'u.
 - [x] Unity, etap 0 i 1: własny potok, obraz zgodny ze stroną, klatka krótsza o 35–59%, spacer z kolizjami (`make unity`, `narzedzia/unity.sh`). Wyniki w docs/MIGRACJA.md.
 - [x] Unity, etap 2: drzwi, okna, meble, lodówka, włączniki, dźwięk, menu; 116 prób na playerze (`narzedzia/unity.sh proby`).
-- [ ] Unity, etap 3: telewizor, lampa naftowa, ogień, burza, deszcz, pyłki, lustro, kamera z 2013.
+- [x] Unity, etap 3: telewizor, lampa naftowa, ogień, burza, deszcz, pyłki, lustro, kamera z 2013; razem 147 prób, efekty mieszczą się w 4,7 ms (1600×900).
+- [ ] Unity, etap 4: LOD drzew, skala do 60 kl./s, build na Windows, RTX 4060.
 - [ ] Mgła na stronie zasłania sąsiednią izbę widzianą przez drzwi; w Unity poprawione (`Obraz.shader`, przejście Mgla), w `web/post.js` jeszcze nie.
 - [ ] Dalej: punkt 7 w docs/RAPORT.md (zdjęcia z bliska), kałuże i krople na szybach.
 
@@ -39,6 +40,8 @@ Plik do wznowienia pracy po utracie kontekstu. Potok: docs/POTOK.md, założenia
 - Zapis do formatu 11-11-10 obcina w dół. W historii TAA strata się zbiera (obraz ciemnieje i traci błękit), więc zaokrąglać losowo w shaderze.
 - Unity: tekstura adaptacji po utworzeniu ma śmieci, a TAA skaluje nią jasność już w pierwszej klatce; trzeba ją wyczyścić sensowną wartością.
 - Unity: drzwi wejściowe mają 1,71 m, więc kapsuła gracza kończy się 12 cm poniżej oczu. Promienie z kamery muszą ją pomijać (warstwa `GRACZ`).
+- Unity: kadry kontrolne muszą obejmować noc. Stała podłoga 1e-4 w TAA zabijała cienie w izbie, a w dzień nie było jej widać. Wspólne stany dla strony i Unity: `narzedzia/efekty.json`, `narzedzia/stany.json`.
+- Unity: głośność telewizora mierzyć na programie II. W programie I między 31. a 41. sekundą jest cisza i wygląda to na zepsuty dźwięk.
 - Unity: pad steruje menu tylko w oknie z fokusem, dlatego część `wejscie` prób startuje jako ostatnia.
 - `spakuj.mjs` mówi „inna scena”, gdy w katalogu bake'u zostały warianty światła z poprzedniej geometrii. Policzyć je od nowa albo usunąć podkatalogi wariantów.
 - Pojedyncze kępki zboża na kartach wyglądają sztucznie. Naturalnie wychodzą dopiero rzędy z szerokich kart, a przejście w teksturę musi mieć tę samą barwę co karty.

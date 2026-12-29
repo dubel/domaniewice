@@ -71,6 +71,45 @@ float3 swiatloLodowki(float3 p, float3 n)
     return _LodowkaKolor * _LodowkaUchyl * (wprost * smoothstep(-0.015, 0.03, min(w.x, w.y)) + 0.30 * max(0.25 - o.x, 0.0) * max(dot(n, o) + 0.1, 0.0) / (o2 + 0.12));
 }
 
+// Ogień w piecu, lampa naftowa i telewizor: człony analityczne (port web/probes.js), wszystko w układzie three
+float3 _OgienKolor, _OgienLo, _OgienHi, _OgienFajerka, _NaftaKolor, _NaftaMiejsce, _TvKolor, _TvMiejsce, _TvKierunek;
+
+float3 swiatloOgnia(float3 p, float3 n)
+{
+    [branch] if (_OgienKolor.r <= 0.0) return 0.0;
+    if (all(p > _OgienLo - 0.012) && all(p < _OgienHi + 0.012)) return _OgienKolor * 0.2 * (1.15 - (p.y - _OgienLo.y) / (_OgienHi.y - _OgienLo.y));
+    if (p.x <= 0.0 || p.x >= 4.45 || p.y >= 2.45 || abs(p.z + 1.565) >= 1.415) return 0.0; // tylko kuchnia: ściany zatrzymują
+    float3 d = float3(0.5 * (_OgienLo.xy + _OgienHi.xy), _OgienHi.z) - p, g = _OgienFajerka - p;
+    float r2 = dot(d, d), g2 = dot(g, g) + 1e-4; float3 l = d / sqrt(r2), h = g / sqrt(g2);
+    // Otwór, szczeliny fajerek i 0,03: światło odbite w izbie (strumień otworu, 45 m² ścian, albedo 0,3)
+    return _OgienKolor * (max(-l.z, 0.0) * max(dot(n, l), 0.0) / (r2 + 0.06) + 0.02 * max(-h.y, 0.0) * max(dot(n, h) + 0.15, 0.0) / (g2 + 0.01) + 0.03);
+}
+
+// 1 w cieniu rzuconym w dół przez poziomą krawędź prostokąta (x, z) na wysokości y: chlebak i lodówka pod lampą
+float podBlatem(float3 zr, float3 p, float y, float4 r)
+{
+    if (p.y > y) return 0.0;
+    float2 q = lerp(zr.xz, p.xz, (zr.y - y) / (zr.y - p.y)), d = min(q - r.xy, r.zw - q);
+    return smoothstep(-0.02, 0.02, min(d.x, d.y));
+}
+
+float3 swiatloNafty(float3 p, float3 n)
+{
+    [branch] if (_NaftaKolor.r <= 0.0 || p.x <= 0.0 || p.x >= 4.5 || p.y >= 2.45 || abs(p.z + 1.565) >= 1.415) return 0.0;
+    float3 d = _NaftaMiejsce - p; float r2 = dot(d, d); float3 l = d / sqrt(r2 + 1e-6);
+    if (p.y >= _NaftaMiejsce.y - 0.045 && p.y <= _NaftaMiejsce.y + 0.15 && length(d.xz) <= 0.047) return 0.0; // klosz jest przezroczysty, więc sam się nie oświetla
+    float cien = max(podBlatem(_NaftaMiejsce, p, 1.588, float4(0.32, -2.778, 0.56, -2.362)), podBlatem(_NaftaMiejsce, p, 1.395, float4(0.24, -2.882, 0.80, -2.298)));
+    cien = max(cien, smoothstep(0.62, 0.78, l.y)); // zbiornik i palnik pod płomieniem
+    return _NaftaKolor * (max(dot(n, l), 0.0) * (1.0 - cien) / (r2 + 0.02) + 0.10); // 0,10: światło odbite od ścian
+}
+
+float3 swiatloTelewizora(float3 p, float3 n)
+{
+    [branch] if (_TvKolor.g <= 0.0 || p.x <= 0.0 || p.x >= 4.5 || p.y >= 2.45 || p.z >= -2.95 || p.z <= -7.35) return 0.0;
+    float3 d = _TvMiejsce - p; float r2 = dot(d, d); float3 l = d / sqrt(r2 + 1e-6); // ekran 37 × 29 cm = 0,09 m², dalej światło odbite od ścian
+    return _TvKolor * (0.09 * max(dot(-l, _TvKierunek), 0.0) * max(dot(n, l), 0.0) / (r2 + 0.045) + 0.008 + 0.25 * smoothstep(0.30, 0.20, sqrt(r2)) * max(dot(n, l) + 0.3, 0.0));
+}
+
 struct Material_
 {
     float3 barwa; float metal; float szorstkosc;
@@ -90,7 +129,7 @@ float3 ggx(float3 l, float3 v, float3 n, float3 f0, float szorstkosc)
 // p, n, v w układzie three; irr: irradiancja wypalona. rozproszone i polysk osobno, bo szyba tłumi tylko pierwsze
 void oswietl(Material_ m, float3 p, float3 n, float3 v, float3 irr, out float3 rozproszone, out float3 polysk)
 {
-    float3 po = dro(irr) + swiatloLodowki(p, n);
+    float3 po = dro(irr) + swiatloLodowki(p, n) + swiatloOgnia(p, n) + swiatloNafty(p, n) + swiatloTelewizora(p, n);
     float2 dfg = _Dfg.SampleLevel(s_linear_clamp_sampler, float2(m.szorstkosc, saturate(dot(n, v))), 0).rg;
     float ess = dfg.x + dfg.y;
     const float3 F0 = 0.04;

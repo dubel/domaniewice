@@ -11,8 +11,8 @@ using UnityEngine.UIElements;
 namespace Domaniewice
 {
     /// <summary>
-    /// Próby zachowania w gotowym playerze (odpowiedniki narzedzia/akcje_test.mjs, trasa.mjs i dzwiek_test.mjs): narzedzia/unity.sh proby.
-    /// -proby katalog, -czesc akcje|wejscie|dzwiek; wynik w katalog/czesc.txt, zrzuty okna obok. Kod wyjścia 1, gdy któraś zawiedzie.
+    /// Próby zachowania w gotowym playerze (odpowiedniki narzedzia/akcje_test.mjs, trasa.mjs, tv_test.mjs i dzwiek_test.mjs): narzedzia/unity.sh proby.
+    /// -proby katalog, -czesc akcje|wejscie|dzwiek|efekty|glosy; wynik w katalog/czesc.txt, zrzuty okna obok. Kod wyjścia 1, gdy któraś zawiedzie.
     /// Akcje i trasa liczą czas same, wejście idzie przez wirtualną klawiaturę, mysz i pad, dźwięk mierzy miks na wyjściu.
     /// Położenia jak w tamtych testach, w osiach three.js.
     /// </summary>
@@ -41,7 +41,7 @@ namespace Domaniewice
             string czesc = Flagi.Tekst("czesc", "akcje");
             Application.logMessageReceived += (t, _, typ) => { if (typ is LogType.Exception or LogType.Error) Proba("wyjątek", false, t); };
             while (!swiatlo.gotowe) yield return null;
-            var r = czesc switch { "wejscie" => Wejscie_(), "dzwiek" => Dzwiek_(), _ => Akcje() };
+            var r = czesc switch { "wejscie" => Wejscie_(), "dzwiek" => Dzwiek_(), "efekty" => Efekty_(), "glosy" => Glosy(), _ => Akcje() };
             while (true)
             {
                 bool dalej;
@@ -62,7 +62,7 @@ namespace Domaniewice
             return dom.Cel();
         }
 
-        static string Co(Celownik.Cel c) => c == null ? "nic" : $"{c.skrzydlo?.nazwa ?? c.izba}: {c.opis}";
+        static string Co(Celownik.Cel c) => c == null ? "nic" : $"{c.skrzydlo?.nazwa ?? c.izba ?? "rzecz"}: {c.opis}";
 
         /// <summary>Doprowadza ruch skrzydeł do końca</summary>
         void Spoczynek() { for (int i = 0; i < 200; i++) skrzydla.Krok(1 / 60f); dom.Stan(); }
@@ -279,12 +279,14 @@ namespace Domaniewice
             Proba("menu: E i chodzenie nie działają", okno.cel == 0 && Vector3.Distance(byl, spacer.transform.position) < 0.02f);
             Button B(string t) => menu.Przyciski.First(b => b.text == t);
             void Wcisnij(string t) { using var e = NavigationSubmitEvent.GetPooled(); var b = B(t); e.target = b; b.SendEvent(e); }
-            foreach (var (t, ok) in new (string, Func<bool>)[] { ("rano", () => swiatlo.pora == "rano"), ("mgła", () => swiatlo.pogoda == "mgła"), ("pokój", () => swiatlo.lampy.Contains("pokoj")) })
+            foreach (var (t, ok) in new (string, Func<bool>)[] { ("rano", () => swiatlo.pora == "rano"), ("mgła", () => swiatlo.pogoda == "mgła"), ("pokój", () => swiatlo.lampy.Contains("pokoj")), ("ogień w piecu", () => skrzydla.Wez("palenisko").Otwarte), ("lampa naftowa", () => dom.efekty.nafta.wl), ("program II", () => dom.efekty.tv.wl && dom.efekty.tv.program == 1) })
             {
                 Wcisnij(t);
                 yield return Swiatlo_(); yield return Klatki(2);
                 Proba($"menu: przycisk {t}", ok() && B(t).ClassListContains("wl"));
             }
+            Wcisnij("program II"); Wcisnij("lampa naftowa"); Wcisnij("ogień w piecu");
+            Proba("menu: drugie wciśnięcie wyłącza sprzęty", !dom.efekty.tv.wl && !dom.efekty.nafta.wl && !skrzydla.Wez("palenisko").Otwarte);
             { Wcisnij("pokój"); Wcisnij("dzień"); Wcisnij("pochmurno"); yield return Swiatlo_(); }
             yield return Klawisz(Key.Escape);
             Proba("Esc zamyka menu", !menu.Otwarte);
@@ -322,6 +324,9 @@ namespace Domaniewice
                 t = Time.realtimeSinceStartup - t; yield return null; najdluzsza = Mathf.Max(najdluzsza, Time.unscaledDeltaTime);
                 Proba($"{k} zmienia światło", f() != przed && menu.Napis == $"{swiatlo.pora}, {swiatlo.pogoda}", $"{przed} → {f()}, {t * 1000:F0} ms, najdłuższa klatka {najdluzsza * 1000:F0} ms");
             }
+            yield return Klawisz(Key.F); bool surowy = Obraz.film == 0 && menu.Napis == "obraz surowy"; yield return Klawisz(Key.F);
+            yield return Klawisz(Key.K); bool aparat = Obraz.aparat && menu.Napis == "kamera z 2013"; yield return Klawisz(Key.K);
+            Proba("F obraz surowy, K kamera z 2013, i z powrotem", surowy && aparat && Obraz.film == 1 && !Obraz.aparat);
             bool gral = dzwiek.Wlaczony; yield return Klawisz(Key.M); bool po = dzwiek.Wlaczony; yield return Klawisz(Key.M);
             Proba("M wycisza i włącza", po != gral && dzwiek.Wlaczony == gral);
 
@@ -346,24 +351,151 @@ namespace Domaniewice
             Proba("pad: prawa gałka obraca w prawo", spacer.obrot - o0 is > 35 and < 90, $"{spacer.obrot - o0:F0}°");
             yield return Przycisk(GamepadButton.East); yield return new WaitForSeconds(0.7f); nisko = spacer.oko; yield return Przycisk(GamepadButton.East);
             Proba("pad: B kuca", nisko < 1.0f, nisko);
+            yield return Przycisk(GamepadButton.DpadUp); surowy = Obraz.film == 0; yield return Przycisk(GamepadButton.DpadUp);
+            Proba("pad: krzyżak w górę przełącza obraz", surowy && Obraz.film == 1);
             string pora = swiatlo.pora, pogoda = swiatlo.pogoda;
             yield return Przycisk(GamepadButton.West); yield return Przycisk(GamepadButton.North); yield return Przycisk(GamepadButton.RightShoulder); yield return Swiatlo_();
             Proba("pad: X żarówka, Y pora, RB pogoda", swiatlo.lampy.Contains("pokoj") && swiatlo.pora != pora && swiatlo.pogoda != pogoda, $"{swiatlo.pora}, {swiatlo.pogoda}");
         }
 
+        // ---------- ogień, lampa naftowa, telewizor, burza, lustro, kamera z 2013
+
+        IEnumerator Efekty_()
+        {
+            spacer.enabled = false;
+            dom.enabled = false; // czas efektów liczy próba
+            var e = dom.efekty;
+            e.burza.doNastepnej = 99;
+            void Kroki(int n, float dt = 1 / 60f) { for (int i = 0; i < n; i++) { skrzydla.Krok(dt); e.Krok(dt); } dom.Stan(); }
+            float Blask(string n) => ((Vector3)Shader.GetGlobalVector(n)).magnitude;
+            IEnumerator Kadr(string n, Vector3 skad, Vector3 dokad)
+            {
+                oko.position = skad; oko.LookAt(dokad); (Obraz.wnetrze, Obraz.noc) = Wejscie.Miejsce(skad, e); Obraz.ciecie = true;
+                for (int i = 0; i < 40; i++) { yield return null; e.Krok(1 / 60f); }
+                ScreenCapture.CaptureScreenshot(Path.Combine(katalog, n + ".png"));
+                yield return Klatki(3);
+            }
+            Vector3 przyPiecu = T(3.45f, 1.55f, -1.2f), drzwiczki = T(3.45f, 0.6f, -2.1f);
+            {
+                var a = Celuj(przyPiecu, drzwiczki); bool zimny = e.ogien.moc == 0 && !e.ogien.Widac && Blask("_OgienKolor") == 0;
+                dom.Uzyj(); Kroki(300);
+                float moc = e.ogien.moc, blask = Blask("_OgienKolor"); bool widac = e.ogien.Widac;
+                yield return Kadr("ogien", przyPiecu, drzwiczki);
+                var b = Celuj(przyPiecu, drzwiczki);
+                dom.Uzyj(); Kroki(600);
+                Proba("ogień: E rozpala", a?.opis == "rozpal ogień w piecu" && zimny && moc > 0.99f && widac && blask > 0.15f, $"{Co(a)}, moc {moc:F2}, blask {blask:F2}");
+                Proba("ogień: E gasi", b?.opis == "zgaś ogień" && e.ogien.moc == 0 && !e.ogien.Widac && Blask("_OgienKolor") == 0, $"{Co(b)}, moc {e.ogien.moc:F2}");
+            }
+            {
+                Vector3 skad = T(1.5f, 1.65f, -2.2f);
+                var a = Celuj(skad, e.nafta.miejsce);
+                dom.Uzyj(); Kroki(45); bool przed = e.nafta.moc == 0; Kroki(180);
+                float min = 99, max = 0, suma = 0;
+                for (int i = 0; i < 1200; i++) { e.nafta.Krok(1 / 60f, false); float m = e.nafta.kolor.magnitude; min = Mathf.Min(min, m); max = Mathf.Max(max, m); suma += m / 1200; }
+                Proba("lampa naftowa: zapala się dopiero po zapałce", a?.opis == "zapal lampę naftową" && przed && e.nafta.moc > 0.99f && e.nafta.Widac && Blask("_NaftaKolor") > 0, Co(a));
+                Proba("lampa naftowa: płomień migocze", min > 0.6f * suma && max < 1.3f * suma && max - min > 0.06f * suma, $"{min / suma:F2}–{max / suma:F2} średniej");
+                yield return Kadr("nafta", T(0.95f, 1.75f, -2.2f), e.nafta.miejsce);
+                var b = Celuj(skad, e.nafta.miejsce);
+                dom.Uzyj(); Kroki(60);
+                Proba("lampa naftowa: E gasi", b?.opis == "zgaś lampę naftową" && !e.nafta.wl && e.nafta.moc == 0 && !e.nafta.Widac && Blask("_NaftaKolor") == 0, Co(b));
+            }
+            {
+                var skad = T(0.9f, 1.4f, -5.75f); var opisy = new List<string>();
+                VideoPlayer_ Film(int i) => new(e.tv.Odbiornik(i));
+                IEnumerator Leci(int i) { float od = Time.realtimeSinceStartup; while (Film(i).klatka < 5 && Time.realtimeSinceStartup - od < 5) yield return null; }
+                opisy.Add(Co(Celuj(skad, e.tv.miejsce))); dom.Uzyj();
+                Kroki(60); float zimny = Blask("_TvKolor");
+                yield return Leci(0); Kroki(240); for (int i = 0; i < 20; i++) { yield return null; e.Krok(1 / 60f); }
+                float cieply = Blask("_TvKolor"); long k0 = Film(0).klatka; yield return new WaitForSeconds(0.5f); long k1 = Film(0).klatka;
+                Proba("telewizor: nagrzewa się i świeci", zimny < 0.1f * cieply && cieply > 0, $"{zimny:F4} → {cieply:F4}");
+                Proba("telewizor: film leci", k1 - k0 is > 5 and < 25 && e.tv.Srednia is > 0.005f and < 0.9f, $"{k1 - k0} klatek w 0,5 s, średnia jasność {e.tv.Srednia:F3}");
+                yield return Kadr("tv1", skad, e.tv.miejsce);
+                opisy.Add(Co(Celuj(skad, e.tv.miejsce))); dom.Uzyj();
+                yield return Leci(1); Kroki(90); yield return null;
+                Proba("telewizor: gra tylko jeden program", Film(1).gra && !Film(0).gra);
+                yield return Kadr("tv2", skad, e.tv.miejsce);
+                {
+                    // Orientacja: jasność siatki 8 × 6 na ekranie musi pasować do filmu, a nie do jego odbić
+                    Vector3 n = e.tv.kierunek, bok = Vector3.Cross(n, Vector3.up).normalized; // w prawo, patrząc na ekran
+                    oko.position = e.tv.miejsce + n * 0.45f; oko.LookAt(e.tv.miejsce);
+                    var odb1 = e.tv.Odbiornik(1); odb1.time = 60; for (int i = 0; i < 30; i++) { yield return null; e.Krok(1 / 60f); }
+                    yield return new WaitForSeconds(0.5f); yield return new WaitForEndOfFrame(); // na planszy tytułowej lustro wygląda podobnie
+                    var zrzut = ScreenCapture.CaptureScreenshotAsTexture(); var film = new Texture2D(480, 360, TextureFormat.RGBA32, false); var rt = RenderTexture.GetTemporary(480, 360);
+                    Graphics.Blit(e.tv.Odbiornik(1).texture, rt); RenderTexture.active = rt; film.ReadPixels(new Rect(0, 0, 480, 360), 0, 0); RenderTexture.active = null;
+                    float[] Siatka(Func<float, float, float> f) { var w = new float[48]; for (int i = 0; i < 48; i++) for (int j = 0; j < 64; j++) w[i] += f((i % 8 + (j % 8 + 0.5f) / 8) / 8, (i / 8 + (j / 8 + 0.5f) / 8) / 6) / 64; return w; }
+                    var ekran = Siatka((x, y) => { var p = e.kamera.WorldToViewportPoint(e.tv.miejsce + bok * ((x - 0.5f) * 0.30f) + Vector3.up * ((y - 0.5f) * 0.22f)); return zrzut.GetPixelBilinear(p.x, p.y).g; });
+                    float Zgodnosc(bool lustro, bool pion) { var g = Siatka((x, y) => film.GetPixelBilinear(0.5f + ((lustro ? 1 - x : x) - 0.5f) * 0.8f, 0.5f + ((pion ? 1 - y : y) - 0.5f) * 0.8f).g); float a = ekran.Average(), b = g.Average(); return ekran.Zip(g, (u, w) => (u - a) * (w - b)).Sum() / Mathf.Sqrt(ekran.Sum(u => (u - a) * (u - a)) * g.Sum(w => (w - b) * (w - b))); }
+                    float prosto = Zgodnosc(false, false), odb = Zgodnosc(true, false), pion = Zgodnosc(false, true);
+                    Proba("telewizor: obraz nie jest odwrócony ani lustrzany", prosto > 0.6f && prosto > odb + 0.1f && prosto > pion + 0.1f, $"zgodność {prosto:F2}, z odbiciem {odb:F2}, do góry nogami {pion:F2}");
+                }
+                opisy.Add(Co(Celuj(skad, e.tv.miejsce))); dom.Uzyj(); Kroki(12); float plamka = Shader.GetGlobalVector("_TvObraz_").z;
+                yield return Kadr("tv_plamka", skad, e.tv.miejsce); Kroki(180); yield return null;
+                Proba("telewizor: gaśnie do plamki, potem całkiem", plamka > 0.5f && Shader.GetGlobalVector("_TvObraz_").z == 0 && Shader.GetGlobalVector("_TvStan").y == 0 && Blask("_TvKolor") == 0 && !Film(0).gra && !Film(1).gra, $"plamka {plamka:F2}");
+                Proba("telewizor: opisy", opisy.SequenceEqual(new[] { "rzecz: włącz telewizor", "rzecz: przełącz na program II", "rzecz: wyłącz telewizor" }), string.Join(" / ", opisy));
+            }
+            {
+                IEnumerator Widac(Vector3 skad, Vector3 dokad, Action<bool> wy) { oko.position = skad; oko.LookAt(dokad); yield return Klatki(2); yield return new WaitForEndOfFrame(); wy(Lustro.w.narysowane); }
+                bool przed = false, tylem = true, kuchnia = true, dwor = true;
+                yield return Widac(T(1.7f, 1.6f, -5), T(0.2f, 1.35f, -5.1f), x => przed = x);
+                yield return Widac(T(1.7f, 1.6f, -5), T(3.2f, 1.35f, -5), x => tylem = x);
+                yield return Widac(T(3.8f, 1.6f, -1.2f), T(0.2f, 1.35f, -1.2f), x => kuchnia = x);
+                yield return Widac(T(-3, 1.6f, -5), T(0, 1.35f, -5.1f), x => dwor = x);
+                Proba("lustro: rysuje się tylko, gdy je widać", przed && !tylem && !kuchnia && !dwor, $"przed {przed}, tyłem {tylem}, kuchnia {kuchnia}, dwór {dwor}");
+            }
+            {
+                dom.PrzelaczAparat(); bool wl = Obraz.aparat; var ap = e.aparat;
+                void Ap(int n) { for (int i = 0; i < n; i++) ap.Krok(1 / 60f, e.kamera, 1, false); }
+                oko.position = T(2.4f, 1.6f, -1.6f); oko.LookAt(T(4.5f, 1.4f, -1.55f)); Physics.SyncTransforms(); Obraz.ciecie = false; Ap(60);
+                float daleko = ap.ostrosc;
+                oko.position = T(3.1f, 1.2f, -0.75f); oko.LookAt(T(3.1f, 1.2f, 0)); Ap(6); float zaraz = ap.ostrosc; Ap(300); float blisko = ap.ostrosc;
+                Proba("kamera 2013: ostrzenie spóźnia się i dojeżdża", wl && daleko < 0.8f && Mathf.Abs(zaraz - daleko) < 0.15f && blisko > 0.9f && Mathf.Abs(blisko - ap.powinno) < 0.1f, $"{daleko:F2} → {zaraz:F2} → {blisko:F2}, cel {ap.powinno:F2} dioptrii");
+                yield return Kadr("kamera2013", T(3.8f, 1.6f, -0.6f), T(1, 1.2f, -2.4f));
+                dom.PrzelaczAparat();
+            }
+            {
+                dom.Pogoda("burza"); while (!swiatlo.gotowe) yield return null;
+                var b = e.burza; b.doNastepnej = 99;
+                oko.position = T(4, 1.6f, -8.5f); oko.LookAt(oko.position + new Vector3(Mathf.Cos(1.04f), 0.3f, Mathf.Sin(1.04f))); // nad polem
+                (Obraz.wnetrze, Obraz.noc, Obraz.ciecie) = (0, 0, true); yield return Klatki(30);
+                b.Uderz(-1.04f, 2); b.Krok(1 / 60f, false);
+                float blysk = Obraz.blysk.magnitude, niebo = b.niebo; bool widac = b.WidacPiorun; int odc = b.odcinki;
+                ScreenCapture.CaptureScreenshot(Path.Combine(katalog, "piorun.png")); yield return Klatki(2);
+                for (int i = 0; i < 100; i++) b.Krok(1 / 60f, false);
+                Proba("burza: piorun błyska i gaśnie", blysk > 0.2f && niebo > 0 && widac && odc is > 80 and <= 420 && Obraz.blysk == Vector3.zero && !b.WidacPiorun, $"błysk {blysk:F2}, odcinków {odc}");
+                int ile = b.licznik; b.doNastepnej = 0; b.Krok(1 / 60f, false);
+                Proba("burza: uderza sama i daje odpocząć", b.licznik == ile + 1 && b.doNastepnej >= 7, $"następny za {b.doNastepnej:F0} s");
+                Proba("burza: pada deszcz, pyłków nie ma", e.drobiny.Deszcz && !e.drobiny.Pylki && !e.drobiny.Kurz);
+                dom.Pogoda("słońce"); while (!swiatlo.gotowe) yield return null;
+                e.Krok(1 / 60f);
+                Proba("po burzy: słońce, pyłki i kurz", !b.trwa && !b.WidacPiorun && Obraz.blysk == Vector3.zero && !e.drobiny.Deszcz && e.drobiny.Pylki && e.drobiny.Kurz);
+                dom.PrzelaczFilm(); bool bez = !e.drobiny.Kurz && Obraz.film == 0; dom.PrzelaczFilm();
+                Proba("obraz surowy: bez kurzu", bez && e.drobiny.Kurz && Obraz.film == 1);
+            }
+        }
+        readonly struct VideoPlayer_ { readonly UnityEngine.Video.VideoPlayer v; public VideoPlayer_(UnityEngine.Video.VideoPlayer v) => this.v = v; public long klatka => v.isPrepared ? v.frame : -1; public bool gra => v.isPlaying; }
+
         // ---------- dźwięk
+
+        float szczyt;
+        void Stan_(Vector3 skad, Vector3 dokad) { spacer.Postaw(skad, dokad); oko.position = skad; }
+        IEnumerator Mierz(float rozbieg, float ile, Action<(float dB, float przed, float szczyt)> wy)
+        {
+            yield return new WaitForSeconds(rozbieg); dzwiek.Poziom(); yield return new WaitForSeconds(ile);
+            var p = dzwiek.Poziom(); szczyt = Mathf.Max(szczyt, p.szczyt); wy(p);
+        }
+
+        IEnumerator Lista(Action co, float s, Action<string, float> wy)
+        {
+            var chce = new[] { "zawias", "drzwi", "drewno", "pstryk", "brzek", "lodowka_otw", "lodowka_zam", "szklo", "zapalka", "dmuch" };
+            dzwiek.Poziom(); int od = dzwiek.dziennik.Count; co(); yield return new WaitForSeconds(s);
+            var p = dzwiek.Poziom(); szczyt = Mathf.Max(szczyt, p.szczyt);
+            wy(string.Join(",", dzwiek.dziennik.Skip(od).Where(chce.Contains)), p.dB);
+        }
 
         IEnumerator Dzwiek_()
         {
             spacer.enabled = false;
             dzwiek.Wlaczony = true;
-            float szczyt = 0;
-            void Stan_(Vector3 skad, Vector3 dokad) { spacer.Postaw(skad, dokad); oko.position = skad; }
-            IEnumerator Mierz(float rozbieg, float ile, Action<(float dB, float przed, float szczyt)> wy)
-            {
-                yield return new WaitForSeconds(rozbieg); dzwiek.Poziom(); yield return new WaitForSeconds(ile);
-                var p = dzwiek.Poziom(); szczyt = Mathf.Max(szczyt, p.szczyt); wy(p);
-            }
             (float dB, float przed, float szczyt) dwor = default, kuchnia = default, otwarta = default, deszcz = default, cisza = default;
             Stan_(T(-1.9f, 1.55f, 4.5f), T(3, 1.35f, 0)); yield return Mierz(5, 5, p => dwor = p);
             Stan_(T(2.4f, 1.7f, -1.6f), T(1, 1.5f, -1.6f)); skrzydla.Przelacz(skrzydla.Wez("drzwi_kuchnia"), true); yield return Mierz(2, 5, p => kuchnia = p);
@@ -381,13 +513,6 @@ namespace Domaniewice
                 Proba($"kroki: {pod}", l.Count >= 2 && l.All(n => n == pod) && gora - dol is > 0.003f and < 0.03f, $"{string.Join(" ", l)}, kołysanie {(gora - dol) * 1000:F0} mm");
             }
 
-            IEnumerator Lista(Action co, float s, Action<string, float> wy)
-            {
-                var chce = new[] { "zawias", "drzwi", "drewno", "pstryk", "brzek", "lodowka_otw", "lodowka_zam" };
-                dzwiek.Poziom(); int od = dzwiek.dziennik.Count; co(); yield return new WaitForSeconds(s);
-                var p = dzwiek.Poziom(); szczyt = Mathf.Max(szczyt, p.szczyt);
-                wy(string.Join(",", dzwiek.dziennik.Skip(od).Where(chce.Contains)), p.dB);
-            }
             dzwiek.Przyspiesz(); // powiew, pies, kot i pociąg od razu; okno w kuchni jest otwarte
             Stan_(T(1.6f, 1.6f, -1.7f), T(0, 1.3f, -1.7f));
             var w3 = skrzydla.Wez("okno_W3_l"); float kat = w3.grupa.eulerAngles.y, wychylenie = 0; int n0 = dzwiek.dziennik.Count;
@@ -404,12 +529,47 @@ namespace Domaniewice
                 yield return Lista(() => dom.Przelacz(s), czas, (x, d) => (a, da) = (x, d)); yield return Lista(() => dom.Przelacz(s), czas, (x, d) => (b, db) = (x, d));
                 Proba($"dźwięk: {n}", a == otwiera && b == zamyka && Mathf.Min(da, db) > -70, $"{a} / {b}, {da:F0} i {db:F0} dB");
             }
-            Stan_(T(-1.9f, 1.55f, 4.5f), T(3, 1.35f, 0)); dom.Pogoda("burza"); yield return Mierz(6, 4, p => deszcz = p);
+            dom.efekty.burza.doNastepnej = 99;
+            Stan_(T(-1.9f, 1.55f, 4.5f), T(3, 1.35f, 0)); dom.Pogoda("burza"); yield return Swiatlo_(); dom.efekty.burza.doNastepnej = 99; yield return Mierz(6, 4, p => deszcz = p);
             Proba("ulewa: głośniej niż w pogodę", deszcz.dB > dwor.dB + 3, $"{deszcz.dB:F1} dB, szczyt {deszcz.przed:F2} przed sufitem, {deszcz.szczyt:F2} za nim");
             Proba("bez przesterowania", szczyt < 1, $"szczyt {szczyt:F2}");
             dom.PrzelaczDzwiek(); yield return Mierz(3, 1, p => cisza = p);
             Proba("M: cisza", cisza.dB < -70, $"{cisza.dB:F0} dB");
             dom.PrzelaczDzwiek();
+            PlayerPrefs.DeleteKey("dzwiek");
+        }
+
+        /// <summary>Dźwięk ognia, lampy naftowej, telewizora i grzmotu</summary>
+        IEnumerator Glosy()
+        {
+            spacer.enabled = false;
+            dzwiek.Wlaczony = true;
+            var e = dom.efekty;
+            (float dB, float przed, float szczyt) a = default, b = default, c = default;
+            Stan_(T(3.45f, 1.55f, -1.2f), T(3.45f, 0.6f, -2.1f)); skrzydla.Przelacz(skrzydla.Wez("drzwi_dwor"), true); yield return Mierz(3, 3, p => a = p);
+            dom.Przelacz(skrzydla.Wez("palenisko")); yield return Mierz(4, 3, p => b = p); dom.Przelacz(skrzydla.Wez("palenisko")); yield return Mierz(7, 3, p => c = p);
+            Proba("ogień: trzaska, po zgaszeniu cichnie", b.dB > a.dB + 3 && c.dB < b.dB - 3, $"{a.dB:F1} → {b.dB:F1} → {c.dB:F1} dB");
+            string zapala = null, gasi = null; float da = 0, db = 0;
+            Stan_(T(1.5f, 1.65f, -2.2f), e.nafta.miejsce);
+            yield return Lista(e.PrzelaczNafte, 2.6f, (x, d) => (zapala, da) = (x, d)); yield return Lista(e.PrzelaczNafte, 1, (x, d) => (gasi, db) = (x, d));
+            Proba("dźwięk: lampa naftowa", zapala == "szklo,zapalka,szklo" && gasi == "dmuch" && Mathf.Min(da, db) > -70, $"{zapala} / {gasi}, {da:F0} i {db:F0} dB");
+            Stan_(T(0.9f, 1.4f, -5.75f), e.tv.miejsce); yield return Mierz(1, 2, p => a = p);
+            e.tv.Ustaw(1, true); yield return new WaitForSeconds(2); // w programie II muzyka gra bez przerw
+            var glosnik = FindAnyObjectByType<Glosnik>(); var gl = glosnik.GetComponent<AudioSource>();
+            IEnumerator Tv(Action<float> wy) { float s = 0; int n = 0; for (float t = 0; t < 3; t += Time.unscaledDeltaTime) { yield return null; s += Mathf.Pow(10, glosnik.Poziom / 10); n++; } wy(10 * Mathf.Log10(s / n)); }
+            float blisko = 0, daleko = 0, cicho = 0;
+            yield return Tv(x => blisko = x);
+            float rozjazd = Mathf.Abs(gl.time - (float)e.tv.Odbiornik(1).time);
+            Stan_(T(2.4f, 1.6f, -1.2f), T(4, 1.5f, -1.2f)); yield return new WaitForSeconds(1); yield return Tv(x => daleko = x);
+            Proba("telewizor: słychać, w kuchni ciszej", blisko is > -45 and < -15 && daleko < blisko - 6, $"{blisko:F1}, w kuchni {daleko:F1} dB");
+            Proba("telewizor: dźwięk idzie z obrazem", gl.isPlaying && rozjazd < 0.2f, $"rozjazd {rozjazd * 1000:F0} ms");
+            Stan_(T(0.9f, 1.4f, -5.75f), e.tv.miejsce); e.tv.Ustaw(0); yield return new WaitForSeconds(3); float pierwszy = 0; yield return Tv(x => pierwszy = x); bool drugi = gl.clip == e.glosy[0];
+            e.tv.Ustaw(null); yield return new WaitForSeconds(4); yield return Tv(x => cicho = x);
+            Proba("telewizor: każdy program ma swój dźwięk, wyłączony milczy", drugi && pierwszy > -60 && !gl.isPlaying && cicho < -80, $"{pierwszy:F1} dB, potem {cicho:F0} dB");
+            Stan_(T(-1.9f, 1.55f, 4.5f), T(3, 1.35f, 0)); dom.Pogoda("burza"); yield return Swiatlo_(); e.burza.doNastepnej = 99; yield return Mierz(5, 3, p => a = p);
+            e.burza.doNastepnej = 99; e.burza.Uderz(2.6f, 0.4f); yield return Mierz(1.2f, 1.5f, p => b = p);
+            Proba("grzmot: bliski przebija ulewę", b.dB > a.dB + 3, $"{a.dB:F1} → {b.dB:F1} dB");
+            Proba("bez przesterowania", szczyt < 1, $"szczyt {szczyt:F2}");
             PlayerPrefs.DeleteKey("dzwiek");
         }
     }

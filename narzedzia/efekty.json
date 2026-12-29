@@ -1,0 +1,16 @@
+{"osie": "blender", "kamery": [
+ {"nazwa": "ogien_noc", "pos": [1.6, 1.2, 1.5], "target": [3.4, 2.5, 0.6], "fov": 62, "pora": "noc", "ruch": ["palenisko"]},
+ {"nazwa": "ogien_dzien", "pos": [2.4, 1.4, 1.4], "target": [3.4, 2.5, 0.7], "fov": 62, "pora": "dzień", "ruch": ["palenisko"]},
+ {"nazwa": "nafta_noc", "pos": [1.5, 2.0, 1.6], "target": [0.9, 2.6, 1.6], "fov": 62, "pora": "noc", "nafta": true},
+ {"nazwa": "kuchnia_nafta", "pos": [3.8, 0.6, 1.6], "target": [1.0, 2.4, 1.2], "fov": 62, "pora": "noc", "nafta": true},
+ {"nazwa": "tv_noc", "pos": [2.3, 4.6, 1.62], "target": [0.6, 6.93, 1.1], "fov": 62, "pora": "noc", "tv": 1},
+ {"nazwa": "tv_dzien", "pos": [0.95, 5.9, 1.35], "target": [0.6, 6.9, 1.25], "fov": 62, "pora": "dzień", "tv": 2},
+ {"nazwa": "lustro", "pos": [1.7, 5.0, 1.6], "target": [0.2, 5.1, 1.35], "fov": 62, "pora": "dzień"},
+ {"nazwa": "kurz", "pos": [3.0, 3.6, 1.6], "target": [0.6, 5.6, 1.0], "fov": 62, "pora": "złota godzina", "pogoda": "słońce"},
+ {"nazwa": "deszcz", "pos": [-1.9, -4.5, 1.55], "target": [3, 0, 1.35], "fov": 62, "pora": "dzień", "pogoda": "deszcz"},
+ {"nazwa": "burza", "pos": [4, 8.5, 1.6], "target": [9, 17, 4.5], "fov": 62, "pora": "dzień", "pogoda": "burza", "piorun": -1.04},
+ {"nazwa": "pylki", "pos": [-1.9, -4.5, 1.55], "target": [3, 0, 1.35], "fov": 62, "pora": "dzień", "pogoda": "słońce"},
+ {"nazwa": "mgla", "pos": [-1.9, -4.5, 1.55], "target": [3, 0, 1.35], "fov": 62, "pora": "rano", "pogoda": "mgła"},
+ {"nazwa": "kamera2013", "pos": [0.9, 1.0, 1.6], "target": [4.4, 1.9, 1.0], "fov": 62, "pora": "dzień", "aparat": true},
+ {"nazwa": "kamera2013_dwor", "pos": [-7, 3.2, 1.6], "target": [0, 3.6, 1.4], "fov": 62, "pora": "dzień", "aparat": true}
+]}

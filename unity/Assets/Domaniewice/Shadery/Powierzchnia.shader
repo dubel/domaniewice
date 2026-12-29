@@ -15,7 +15,7 @@ Shader "Domaniewice/Powierzchnia"
         _Detal ("Detal: rozmiar u, v, jasność, normalna", Vector) = (1,1,0,0)
         _Orto ("Ortofoto: szerokość, wysokość w m", Vector) = (1,1,0,0)
         _Mokre ("Moknie", Float) = 0
-        _Swiecenie ("Świecenie; w = numer lampy, z którą się zapala", Vector) = (0,0,0,0)
+        _Swiecenie ("Świecenie; w = numer lampy, z którą się zapala, albo -1: zawsze", Vector) = (0,0,0,0)
         _Krotka ("Zasłona krótka", Float) = 1
         _Srodek ("Skrzydło: środek w pozie z bake'u; komora: punkt przed otworem", Vector) = (0,0,0,0)
         _Udzial ("Skrzydło: ile światła sond dochodzi w ciemny kąt", Float) = 1
@@ -30,6 +30,8 @@ Shader "Domaniewice/Powierzchnia"
     #pragma target 4.5
     #include "Swiatlo.hlsl"
     #include "Odmiany.hlsl"
+    #include "Kineskop.hlsl"
+    #pragma shader_feature_local_fragment _KINESKOP
     #pragma shader_feature_local _WIERZCHOLKI _SONDY _
     #pragma shader_feature_local _MAPA
     #pragma shader_feature_local_vertex _FIRANKA
@@ -246,7 +248,10 @@ Shader "Domaniewice/Powierzchnia"
                 irr *= przyciemnienieSieni(p);
                 float3 rozproszone, polysk;
                 oswietl(mat, p, n, v, irr, rozproszone, polysk);
-                if (_Swiecenie.w > 0.0 && _ZarowkaMoc[(int)_Swiecenie.w - 1].r > 0.0) polysk += _Swiecenie.rgb;
+                if (_Swiecenie.w < 0.0 || _Swiecenie.w > 0.0 && _ZarowkaMoc[(int)_Swiecenie.w - 1].r > 0.0) polysk += _Swiecenie.rgb;
+            #if defined(_KINESKOP)
+                [branch] if (_TvStan.y + _TvObraz_.z > 0.0) return float4(rozproszone + polysk + kineskop(float2(i.uv.x, 1.0 - i.uv.y)), 0.94); // alfa = znacznik ruchu dla TAA
+            #endif
             #if defined(_SZKLO)
                 return float4(rozproszone * k.a + polysk, k.a); // odblask dodaje się w całości, krycie dotyczy tła
             #elif defined(_PRZEZROCZYSTY)

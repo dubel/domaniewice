@@ -47,7 +47,7 @@ Otwierają się drzwi, okna, lodówka (z żaróweczką), kredens, szafa i drzwic
 | `dzwiek`: poziomy, kroki na czterech podłożach, odgłosy okolicy, dźwięki skrzydeł, przesterowanie, cisza | 18 | `dzwiek_test.mjs` |
 | `wejscie`: wirtualna klawiatura, mysz i pad, menu, podpowiedzi | 22 | `akcje_test.mjs` |
 
-Wszystkie przechodzą. Testy ognia, burzy, lustra, telewizora, lampy naftowej i kamery z 2013 czekają na etap 3, bo dotyczą rzeczy, których w Unity jeszcze nie ma.
+Wszystkie przechodzą. Testy efektów są w etapie 3.
 
 - **Obraz.** Osiem kadrów kontrolnych nie zmieniło się względem etapu 0 (błąd po rozmyciu 0,00–0,05). Z przestawionymi skrzydłami błąd względem strony wynosi 0,5–1,6. Wyjątkiem jest pokój z lustrem (3,7), bo lustro jest w etapie 3.
 - **GPU.** Osiem widoków w 1600×900: 2,0–4,7 ms, tyle co w etapie 0. Otwarta lodówka z żaróweczką i trzy szafki dodają do 0,6 ms w kuchni (3,1 → 3,7 ms).
@@ -59,12 +59,28 @@ Wszystkie przechodzą. Testy ognia, burzy, lustra, telewizora, lampy naftowej i 
 - Kolizje są na warstwach: skrzydła drzwi i okien zatrzymują, drzwiczki mebli nie, a za to mebel zatrzymuje bryłą w pozie zamkniętej. Gracz ma osobną warstwę, której promienie nie widzą. Kamera jest 12 cm nad kapsułą, więc bez tego patrzenie w dół trafiałoby we własną głowę.
 - `Dzwiek.cs`: źródła 2D z dolnoprzepustem, strona i tłumienie ścian liczone w kodzie. Źródła grają na 0,4 głośności, a filtr na wyjściu to wyrównuje i pilnuje szczytów, bo `AudioSource` nie gra głośniej niż 1.
 
-### Czego jeszcze nie ma i nie sprawdzono
+## Wynik etapu 3 (29.12.2026): efekty
 
-- Nie ma telewizora, lampy naftowej, ognia, deszczu, błyskawic, lustra, pyłków ani kamery z 2013. Drzwiczki pieca tylko się otwierają.
+Działa telewizor z dwoma programami, lampa naftowa, ogień w piecu, burza, deszcz, mgła, pyłki, kurz w słońcu, lustro, obraz filmowy (F) i kamera z 2013 (K). Sterowanie i menu są jak na stronie.
+
+- **Próby.** Doszły części `efekty` (18) i `glosy` (7), a `wejscie` ma ich teraz 28. Razem 147 i wszystkie przechodzą, w ok. minutę. Odpowiadają testom strony, które czekały na ten etap, łącznie z `tv_test.mjs`.
+- **Obraz.** Trzynaście kadrów z efektami (`narzedzia/efekty.json`) różni się od strony o 0,4–2,5 (błąd po rozmyciu). Największą różnicę dają krople deszczu, które są w innych miejscach, i migotanie ognia. Kadru z piorunem nie da się tak porównać, bo błysk na każdym zrzucie jest w innej chwili; z wyglądu się zgadza. Osiem kadrów kontrolnych zostało bez zmian (0,5–1,3).
+- **GPU w 1600×900.** Osiem widoków: 2,0–4,7 ms, tyle co w etapie 2. Kadry z efektami: 2,4–4,7 ms. Najdroższy jest deszcz (4,7 ms). Lustro kosztuje 0,6 ms i tylko wtedy, gdy je widać.
+- **Poprawiony błąd z etapu 1.** TAA nie przepuszczało wartości poniżej 0,0001, a nocą tyle ma cała izba, więc cienie robiły się czarne i szare. Dzienne kadry kontrolne tego nie pokazywały.
+
+### Jak to jest zrobione
+
+- `Efekty.cs` składa wszystko i liczy krok. Ogień, lampa, telewizor i burza to osobne klasy bez własnego `Update`, więc próby i zrzuty same sterują czasem.
+- Światło ognia, lampy i telewizora liczy `Swiatlo.hlsl` tymi samymi wzorami co `web/probes.js`. Nie potrzebują bake'u.
+- Płomienie, krople, kurz i piorun to siatki budowane przy starcie. Ruch liczy shader, a znacznik w alfie każe TAA ich nie wygładzać.
+- Film w telewizorze jest w VP8, bo tylko ten kodek Unity obiecuje na Linuksie. Dźwięk to osobny klip przepuszczony przez filtry małego głośnika i pilnowany, żeby nie rozjechał się z obrazem o więcej niż 0,12 s.
+- Lustro rysuje druga kamera, tylko siatki z wnętrza domu i w rozdzielczości zależnej od tego, ile miejsca zajmuje na ekranie.
+
+### Czego jeszcze nie sprawdzono
+
 - Prawdziwa klawiatura, mysz i pad oraz brzmienie na głośnikach czekają na sprawdzenie przez człowieka. Próby używają urządzeń wirtualnych i mierzą poziomy dźwięku bez odtwarzania.
 - Build na Windows powstaje, ale nie był uruchomiony. RTX 4060 niezmierzony.
-- Player waży 1,6 GB, bo zawiera siedem wariantów światła bez dodatkowej kompresji.
+- Player waży 1,7 GB, bo zawiera siedem wariantów światła bez dodatkowej kompresji.
 
 ## Wniosek sprzed próby (28.12.2026)
 
@@ -152,11 +168,11 @@ Siedem wariantów i ich mieszanie, sondy dla ruchomych rzeczy, odbicia izb, deta
 
 Chodzenie, kucanie, pad, drzwi, okna, lodówka, włączniki, dźwięk, menu. Gotowe, gdy przechodzą odpowiedniki wszystkich obecnych testów.
 
-### Etap 3. Efekty (następny)
+### Etap 3. Efekty (zrobione)
 
 Telewizor, lampa naftowa, ogień, burza, deszcz, mgła, pyłki, lustro, kamera z 2013, obraz filmowy.
 
-### Etap 4. Wydajność i wydanie
+### Etap 4. Wydajność i wydanie (następny)
 
 Occlusion culling już jest. Zostają LOD drzew, skala dobierana do 60 kl./s. Build na Linuksa i Windows, pomiar na RTX 4060.
 
@@ -178,4 +194,5 @@ Dopiero gdy desktop jest gotowy, i tylko jeśli wypada lepiej od obecnej strony.
 2. Pomiar w 2880×1920: zrobiony, wszystkie widoki poniżej 16,7 ms na niewygrzanym laptopie.
 3. Etap 0 w Unity: zrobiony, próg przekroczony.
 4. Etap 2 w Unity: zrobiony, 116 prób przechodzi.
-5. Etap 3: efekty.
+5. Etap 3 w Unity: zrobiony, 147 prób przechodzi.
+6. Etap 4: LOD, skala do 60 kl./s, Windows i RTX 4060.

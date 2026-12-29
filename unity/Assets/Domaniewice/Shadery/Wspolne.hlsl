@@ -38,4 +38,12 @@ float szum(float2 p)
     float2 i = floor(p), f = frac(p); f = f * f * (3.0 - 2.0 * f);
     return lerp(lerp(los(i), los(i + float2(1, 0)), f.x), lerp(los(i + float2(0, 1)), los(i + float2(1, 1)), f.x), f.y);
 }
+// Trójwymiarowy, jak SZUM w web/ogien.js
+float los3(float3 p) { p = frac(p * float3(0.1031, 0.1030, 0.0973)); p += dot(p, p.yxz + 33.33); return frac((p.x + p.y) * p.z); }
+float szum3(float3 p)
+{
+    float3 i = floor(p), f = frac(p); f = f * f * (3.0 - 2.0 * f);
+    return lerp(lerp(lerp(los3(i), los3(i + float3(1, 0, 0)), f.x), lerp(los3(i + float3(0, 1, 0)), los3(i + float3(1, 1, 0)), f.x), f.y),
+        lerp(lerp(los3(i + float3(0, 0, 1)), los3(i + float3(1, 0, 1)), f.x), lerp(los3(i + float3(0, 1, 1)), los3(i + float3(1, 1, 1)), f.x), f.y), f.z);
+}
 #endif
