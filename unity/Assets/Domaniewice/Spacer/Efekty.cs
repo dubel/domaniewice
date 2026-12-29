@@ -22,6 +22,7 @@ namespace Domaniewice
         public Vector3 kierunekEkranu;
         public VideoClip[] programy;
         public AudioClip[] glosy;
+        public Wiatr.Sprezyna[] sprezyny; // pnie, konary, gałęzie, pnącza
 
         public Ogien ogien { get; private set; }
         public LampaNaftowa nafta { get; private set; }
@@ -29,7 +30,7 @@ namespace Domaniewice
         public Burza burza { get; private set; }
         public Drobiny drobiny { get; private set; }
         public readonly Kamera2013 aparat = new();
-        public readonly Wiatr wiatr = new();
+        public Wiatr wiatr { get; private set; }
 
         public static readonly Bounds WSZEDZIE = new(Vector3.zero, Vector3.one * 2000);
 
@@ -69,6 +70,7 @@ namespace Domaniewice
         void Awake()
         {
             var t = transform;
+            wiatr = new Wiatr(sprezyny);
             ogien = new Ogien(t, shaderOgnia, skrzydla.Wez("palenisko"), palenisko);
             nafta = new LampaNaftowa(t, shaderOgnia, klosz);
             tv = new Telewizor(t, ekran, kierunekEkranu, programy, glosy, dzwiek);
@@ -78,7 +80,7 @@ namespace Domaniewice
             PoZmianie();
         }
 
-        void OnDestroy() => swiatlo.poZmianie -= PoZmianie;
+        void OnDestroy() { swiatlo.poZmianie -= PoZmianie; wiatr.Dispose(); }
 
         void PoZmianie()
         {

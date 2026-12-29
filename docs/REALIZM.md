@@ -52,9 +52,11 @@ Gotowce Unity (HDRP, Surface Cache GI, STP, ray tracing) nic tu nie dają: świa
 
 ### Wiatr
 
-- **Wychylenie zależy tylko od miejsca** (`Wiatr.hlsl`), więc liść i gałązka, które się stykają, ruszają się razem. Wagi liczy import (`WagiWiatru.cs`): w drzewie z odległości od pnia i od grubych konarów, w pnączach od ściany i dachu, w trawie z wysokości nad podstawą źdźbła. Bake zostaje bez zmian.
-- **Siła zależy od pogody:** mgła 0,3, zwykły dzień 1, deszcz 1,5, burza 2,4. Podmuchy idą przez podwórko falą co ok. 25 m, a szum wiatru głośnieje razem z nimi (`Wiatr.cs`).
-- **TAA dostaje wektory ruchu roślin.** Bez nich ruchome pędy się rozpadały. Skrócenie pamięci TAA dla roślin prawie nic nie dało, więc go nie ma.
-- **Koszt w 2880×1920:** 0,1–1,3 ms, najwięcej w koronach (7,75 do ok. 9 ms). Na laptopie dobierana skala przy 60 kl./s spada z 0,875 do 0,75.
-- **Ograniczenia:** wypalone cienie gałęzi stoją w miejscu. W burzy gęste listowie jest trochę mniej ostre niż w bezruchu. Pole za pasem zboża i daleki las się nie ruszają.
-- `-wiatr 0` wyłącza ruch, a zrzuty mają go wyłączonego, żeby dały się porównywać ze stroną.
+- **Sprężyny zamiast fali.** Pierwsza wersja wychylała rośliny sinusem zależnym od miejsca i wyglądały jak pod wodą: cała korona falowała wolno i zgodnie. Teraz pnie, konary, grubsze gałęzie i płaty pnączy (6068 sztuk) są tłumionymi sprężynami (`Wiatr.cs`). Podmuch odgina je szybko, a potem wracają i dogasają, każda we własnym tempie (0,3–3,4 Hz, im dłuższa, tym wolniej).
+- **Podmuchy** to szum niesiony przez podwórko z prędkością wiatru, z ciszami między nimi. Tak samo kładzie się trawa. Siła: mgła 0,3, zwykły dzień 1, deszcz 1,4, burza 2,4. Szum wiatru w głośnikach idzie za podmuchem na podwórku.
+- **Drobne gałązki i karty z liśćmi** drżą w 2–6 Hz, każda z własną fazą i kierunkiem. Mocniejszy wiatr daje szerszy ruch, a nie szybszy.
+- **Hierarchię gałęzi odtwarza import** (`WagiWiatru.cs`) z siatek: gałąź to osobna rurka i zaczyna się na osi tej, z której wyrasta. Bake zostaje bez zmian. Pnącza ruszają się tym mocniej, im dalej wiszą od ściany.
+- **TAA dostaje wektory ruchu roślin.** Bez nich ruchome pędy się rozpadały.
+- **Koszt w 2880×1920:** karta 0,4–0,9 ms, procesor 0,3–0,8 ms.
+- **Ograniczenia:** wypalone cienie gałęzi stoją w miejscu. Liście na jednej karcie ruszają się razem. Pole za pasem zboża i daleki las stoją.
+- `-wiatr 0` wyłącza ruch, a zrzuty mają go wyłączonego, żeby dały się porównywać ze stroną. `-zrzuty katalog -klatki 240` zapisuje film klatka po klatce, bo ruchu nie da się ocenić z jednego kadru.

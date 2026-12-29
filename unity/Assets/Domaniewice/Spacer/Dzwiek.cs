@@ -259,7 +259,7 @@ namespace Domaniewice
             ulewa.glosnosc = Mathf.Lerp(ulewa.glosnosc, swiatlo.pogoda switch { "deszcz" => 1.6f, "burza" => 1.75f, _ => 0 }, K(1.2f));
             // Powolne podmuchy: dwie fale na pasmo; nagranie szumu jest o połowę ciszej
             float Fala(float okres) => 1 + 0.35f * (float)Math.Sin(2 * Math.PI * t / okres) + 0.2f * (float)Math.Sin(2 * Math.PI * 2.7 * t / okres);
-            float dmie = Mathf.Lerp(0.8f, 1.3f, dom.efekty.wiatr.sila / 2.5f); // słychać te same podmuchy, które kładą trawę; w zwykły dzień 1
+            float dmie = Mathf.Lerp(0.8f, 1.3f, dom.efekty.wiatr.naPodworku / 2.5f); // słychać te same podmuchy, które kładą trawę; w zwykły dzień 1
             wiatrNiski.glosnosc = 2 * 0.22f * Fala(11) * dmie;
             wiatrWysoki.glosnosc = 2 * 0.07f * Fala(7) * dmie;
             Nastaw(ptaki, ptaki.glosnosc); Nastaw(ulewa, ulewa.glosnosc); Nastaw(wiatrNiski, wiatrNiski.glosnosc); Nastaw(wiatrWysoki, wiatrWysoki.glosnosc);

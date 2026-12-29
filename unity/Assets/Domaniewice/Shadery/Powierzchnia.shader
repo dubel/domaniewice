@@ -64,7 +64,8 @@ Shader "Domaniewice/Powierzchnia"
         float2 uv1 : TEXCOORD1;
     #endif
     #if defined(ROSLINA)
-        float2 wiatr : TEXCOORD3;
+        uint2 sprezyna : TEXCOORD3; // numer, waga · 65535
+        float4 drzenie : TEXCOORD4;
     #endif
     };
     struct Piksel
@@ -91,7 +92,7 @@ Shader "Domaniewice/Powierzchnia"
     {
         precise float3 poz = w.poz;
     #if defined(ROSLINA)
-        precise float3 o = wychylenie(naThree(poz), w.wiatr, _WiatrSila.x, _WiatrFaza);
+        precise float3 o = wychylenie(naThree(poz), w.sprezyna, w.drzenie, _WiatrSprezyny, _WiatrFaza, _WiatrPodmuch);
         poz += naThree(o);
     #endif
     #if defined(_FIRANKA)
@@ -124,7 +125,7 @@ Shader "Domaniewice/Powierzchnia"
         o.swiatlo = w.uv1;
     #endif
     #if defined(ROSLINA)
-        float3 byl = w.poz + naThree(wychylenie(naThree(w.poz), w.wiatr, _WiatrSila.y, _WiatrFazaByla));
+        float3 byl = w.poz + naThree(wychylenie(naThree(w.poz), w.sprezyna, w.drzenie, _WiatrSprezynyByly, _WiatrFazaByla, _WiatrPodmuchByl));
         float4 a = mul(_PoprzedniVP, float4(byl, 1.0)), b = mul(_PoprzedniVP, float4(swiat, 1.0));
         o.ruch = min(a.w, b.w) > 0.05 ? 0.5 * (a.xy / a.w - b.xy / b.w) : 0.0;
     #endif

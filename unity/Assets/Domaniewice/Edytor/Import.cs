@@ -280,7 +280,7 @@ namespace Domaniewice
 
         static ReadOnlySpan<T> Dane<T>(byte[] bin, long od, int ile) where T : struct => MemoryMarshal.Cast<byte, T>(bin.AsSpan((int)od, ile * Marshal.SizeOf<T>()));
 
-        static IEnumerable<Mesh> Zbuduj(Siatka s, byte[] bin, Vector2[] wiatr)
+        static IEnumerable<Mesh> Zbuduj(Siatka s, byte[] bin, WagiWiatru.Dane[] wiatr)
         {
             ReadOnlySpan<T> D<T>(long od, int ile) where T : struct => Dane<T>(bin, od, ile);
             int n = s.wierzcholkow;
@@ -309,13 +309,13 @@ namespace Domaniewice
 
         static uint Dwa16(Vector2 v) => (uint)Mathf.RoundToInt(Mathf.Clamp01(v.x) * 65535) | (uint)Mathf.RoundToInt(Mathf.Clamp01(v.y) * 65535) << 16;
 
-        static Mesh Siatka_(Siatka s, Wierzcholek[] wszystkie, uint[] swiatlo, Vector2[] wiatr, List<int> trojkaty)
+        static Mesh Siatka_(Siatka s, Wierzcholek[] wszystkie, uint[] swiatlo, WagiWiatru.Dane[] wiatr, List<int> trojkaty)
         {
             var nowy = new Dictionary<int, int>();
-            var w = new List<Wierzcholek>(); var b = new List<uint>(); var wi = new List<uint>(); var t = new int[trojkaty.Count];
+            var w = new List<Wierzcholek>(); var b = new List<uint>(); var wi = new List<WagiWiatru.Dane>(); var t = new int[trojkaty.Count];
             for (int i = 0; i < t.Length; i++)
             {
-                if (!nowy.TryGetValue(trojkaty[i], out int k)) { nowy[trojkaty[i]] = k = w.Count; w.Add(wszystkie[trojkaty[i]]); b.Add(swiatlo[trojkaty[i]]); if (wiatr != null) wi.Add(Dwa16(wiatr[trojkaty[i]])); }
+                if (!nowy.TryGetValue(trojkaty[i], out int k)) { nowy[trojkaty[i]] = k = w.Count; w.Add(wszystkie[trojkaty[i]]); b.Add(swiatlo[trojkaty[i]]); if (wiatr != null) wi.Add(wiatr[trojkaty[i]]); }
                 t[i] = k;
             }
             int n = w.Count;
@@ -323,7 +323,7 @@ namespace Domaniewice
             var uklad = new List<VertexAttributeDescriptor> { new(VertexAttribute.Position, VertexAttributeFormat.Float32, 3), new VertexAttributeDescriptor(VertexAttribute.TexCoord0, VertexAttributeFormat.Float32, 2),
                 s.irr >= 0 ? new VertexAttributeDescriptor(VertexAttribute.TexCoord1, VertexAttributeFormat.UInt32, 1, 1) : new VertexAttributeDescriptor(VertexAttribute.TexCoord1, VertexAttributeFormat.UNorm16, 2, 1),
                 new(VertexAttribute.TexCoord2, VertexAttributeFormat.SNorm16, 2) };
-            if (wiatr != null) uklad.Add(new(VertexAttribute.TexCoord3, VertexAttributeFormat.UNorm16, 2, 2));
+            if (wiatr != null) uklad.AddRange(new VertexAttributeDescriptor[] { new(VertexAttribute.TexCoord3, VertexAttributeFormat.UInt16, 2, 2), new(VertexAttribute.TexCoord4, VertexAttributeFormat.UNorm8, 4, 2) });
             m.SetVertexBufferParams(n, uklad.ToArray());
             m.SetVertexBufferData(w, 0, 0, n, 0);
             m.SetVertexBufferData(b, 0, 0, n, 1);
@@ -353,8 +353,9 @@ namespace Domaniewice
             var skrzydla = Skrzydla_(ruchy, dom.transform, j, bin);
             var ef = new GameObject("Efekty").AddComponent<Efekty>();
             var siatkiWnek = skrzydla.wneki.ToDictionary(w => w, _ => new List<MeshRenderer>());
-            WagiWiatru.Czesc Czesc(Siatka s) => new() { nazwa = s.nazwa, material = j.materialy[s.material].nazwa, poz = Dane<Vector3>(bin, s.poz, s.wierzcholkow).ToArray(), ind = Dane<int>(bin, s.indeksy, s.indeksow).ToArray() };
+            WagiWiatru.Czesc Czesc(Siatka s) => new() { nazwa = s.nazwa, material = j.materialy[s.material].nazwa, poz = Dane<Vector3>(bin, s.poz, s.wierzcholkow).ToArray(), uv = Dane<Vector2>(bin, s.uv, s.wierzcholkow).ToArray(), ind = Dane<int>(bin, s.indeksy, s.indeksow).ToArray() };
             var wagi = new WagiWiatru(j.siatki.Select(Czesc));
+            ef.sprezyny = wagi.sprezyny.ToArray();
             foreach (var s in j.siatki)
             {
                 var skrzydlo = skrzydla.lista.FirstOrDefault(x => s.nazwa.StartsWith($"ruch_{x.nazwa}_"));
@@ -390,7 +391,7 @@ namespace Domaniewice
                 bool zatrzymuje = wneka == null && (r == Rodzaj.Lightmapa || Bryly.IsMatch(o.nazwa));
                 foreach (var siatka in Zbuduj(s, bin, wiatr != null ? wagi.Policz(Czesc(s)) : null))
                 {
-                    if (wiatr != null) { var gr = siatka.bounds; gr.Expand(wiatr == "_WIATR" ? 0.8f : 0.4f); siatka.bounds = gr; }
+                    if (wiatr != null) { var gr = siatka.bounds; gr.Expand(wiatr == "_WIATR" ? 1.2f : 0.4f); siatka.bounds = gr; }
                     if (Firanki.IsMatch(o.nazwa)) { var gr = siatka.bounds; gr.Expand(new Vector3(1, 0.5f, 0.2f)); siatka.bounds = gr; } // wiatr wydyma je w shaderze
                     AssetDatabase.AddObjectToAsset(siatka, siatki);
                     var g = new GameObject(s.nazwa);

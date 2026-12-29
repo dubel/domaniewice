@@ -14,6 +14,7 @@ namespace Domaniewice
     ///   -kamery plik.json -zrzuty katalog     PNG z każdej kamery (format jak w narzedzia/shot.mjs)
     ///   -kamery plik.json -pomiar wynik.json  czas GPU i CPU każdej kamery: mediana i p95
     ///   -proby katalog [-cicho]               próby zachowania (Proby.cs), kod wyjścia 1, gdy któraś zawiedzie
+    ///   … -zrzuty katalog -klatki 120         zamiast jednego PNG kolejne klatki filmu 60 kl./s: katalog/nazwa_0000.png…
     /// -ruch okno_W1_l,lodowka przestawia skrzydła (bez tego kadry narzędzi mają pozę z bake'u). Światło: -pora, -pogoda, -lampy kuchnia,pokoj. Ogień: -ruch palenisko, -nafta, -tv 1 albo 2. Obraz: -film 0, -kamera 2013. Wiatr w roślinach: -wiatr 2 (mnożnik; zrzuty mają 0, żeby kadry były powtarzalne). Przełączniki: -zaslanianie 0, -lustro 0, -skala 0.7 (stała, bez dobierania), -fps 120 (tempo spaceru zamiast 60), -plynnosc (pomiar tempa w dzienniku), -efekty 0, -skala 0.62, -ukryj regexp, -full, -fps 60 (limit klatek w pomiarze).
     /// </summary>
     public class Wejscie : MonoBehaviour
@@ -87,7 +88,7 @@ namespace Domaniewice
             foreach (var n in Flagi.Tekst("ruch", "").Split(',')) if (n != "") dom.skrzydla.Przelacz(dom.skrzydla.Wez(n), true);
             dom.Stan();
             var e = dom.efekty;
-            e.wiatr.mnoznik = Flagi.Liczba("wiatr", Flagi.Jest("zrzuty") ? 0 : 1);
+            e.wiatr.mnoznik = Flagi.Liczba("wiatr", Flagi.Jest("zrzuty") && !Flagi.Jest("klatki") ? 0 : 1);
             if (Flagi.Jest("nafta")) e.nafta.Przelacz(true);
             if (Flagi.Jest("tv")) e.tv.Ustaw((int)Flagi.Liczba("tv", 1) - 1, true);
             if (Flagi.Tekst("kamera") == "2013") e.aparat.Przelacz(true);
@@ -120,6 +121,7 @@ namespace Domaniewice
             kamera.targetTexture = new RenderTexture(r[0], r[1], GraphicsFormat.R8G8B8A8_SRGB, GraphicsFormat.None);
             var k = JsonUtility.FromJson<Kamery>(File.ReadAllText(Flagi.Tekst("kamery")));
             Vector3 U(float[] v) => k.osie == "blender" ? new Vector3(v[0], v[2], v[1]) : new Vector3(v[0], v[1], -v[2]);
+            if (Flagi.Jest("klatki")) Time.captureFramerate = 60;
             string zrzuty = Flagi.Tekst("zrzuty"), pomiar = Flagi.Tekst("pomiar");
             var wynik = new List<string>();
             foreach (var x in k.kamery)
@@ -134,7 +136,9 @@ namespace Domaniewice
                 {
                     float tempo = Obraz.tempo; // ekspozycja dochodzi od razu: inaczej jasność kadru zależy od poprzedniej kamery i szybkości karty
                     for (int i = 0; i < 60; i++) { Obraz.tempo = i < 55 ? 1000 : tempo; if (i == 57 && x.piorun != 0) dom.efekty.burza.Uderz(x.piorun, 1.5f); yield return new WaitForEndOfFrame(); }
-                    Zapisz(kamera.targetTexture, Path.Combine(zrzuty, x.nazwa + ".png"));
+                    int klatki = (int)Flagi.Liczba("klatki", 0);
+                    if (klatki == 0) Zapisz(kamera.targetTexture, Path.Combine(zrzuty, x.nazwa + ".png"));
+                    for (int i = 0; i < klatki; i++) { Zapisz(kamera.targetTexture, Path.Combine(zrzuty, $"{x.nazwa}_{i:D4}.png")); yield return new WaitForEndOfFrame(); }
                     Debug.Log($"[dom] {x.nazwa} jasność {Potok.Jasnosc(kamera)} wnętrze {Obraz.wnetrze} noc {Obraz.noc}");
                 }
                 if (pomiar != null)
