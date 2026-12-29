@@ -40,7 +40,9 @@ case "$co" in
     d=$PWD/build/proby; mkdir -p "$d"; [ $# -gt 0 ] || set -- akcje dzwiek efekty glosy wejscie
     declare -A pid; ok=0
     for c in "$@"; do
-      [ $c != wejscie ] || sleep 3 # pad steruje menu tylko w oknie z fokusem, a dostaje go ostatnie otwarte
+      if [ $c = wejscie ]; then # pad steruje menu tylko w oknie z fokusem, a dostaje go ostatnie otwarte
+        if [ -n "${WIN:-}" ]; then for p in "${pid[@]}"; do while kill -0 "$p" 2>/dev/null; do sleep 0.5; done; done; else sleep 3; fi # Proton i tak trzyma późniejsze okno, aż skończą się wcześniejsze; wait zgubiłoby kody wyjścia
+      fi
       CZAS=150 narzedzia/lim.sh "${PLAYER[@]}" -screen-fullscreen 0 -screen-width 960 -screen-height 540 -logFile "$PROJ/Logs/proby-$c.log" -proby "$d" -czesc "$c" -cicho >/dev/null 2>&1 &
       pid[$c]=$!
     done

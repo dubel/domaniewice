@@ -15,7 +15,7 @@ namespace Domaniewice
             public const int STOPNI = 16, MIN = 8; // skala w szesnastych: każda zmiana zakłada nowe tekstury, więc nie może być płynna
             const float OKNO = 0.5f, ZAPAS = 0.7f, SPOKOJ = 2, KARA = 30;
             public int stopien;
-            float okno, spokoj, czas;
+            float okno, spokoj, czas, suma;
             int sufit = STOPNI; float sufitDo;
             readonly List<float> gpu = new();
             int klatek, spoznionych;
@@ -23,13 +23,13 @@ namespace Domaniewice
             /// <summary>Kolejna klatka: ile trwała, ile pracowała karta i ile ma trwać [ms]; zwraca, czy zmienić skalę</summary>
             public bool Klatka(float trwala, float praca, float cel)
             {
-                czas += trwala / 1000; okno += trwala / 1000; klatek++;
+                czas += trwala / 1000; okno += trwala / 1000; suma += trwala; klatek++;
                 if (trwala > cel * 1.25f) spoznionych++;
                 if (praca > 0) gpu.Add(praca);
                 if (okno < OKNO) return false;
                 gpu.Sort();
                 float g = gpu.Count > 0 ? gpu[gpu.Count / 2] : 0; int przed = stopien;
-                bool gubi = spoznionych > klatek * 0.1f;
+                bool gubi = spoznionych > klatek * 0.1f || suma > klatek * cel * 1.05f; // kompozytor potrafi oddawać klatki trochę po czasie, ale równo: żadna nie jest spóźniona, a tempo spada
                 // Sam długi czas karty nic nie znaczy: przy małym obciążeniu zwalnia zegar. Scenę zmniejszają dopiero spóźnione klatki, i to spóźnione przez kartę
                 if (gubi && g > cel * 0.8f)
                 {
@@ -40,7 +40,7 @@ namespace Domaniewice
                 float wyzej = (stopien + 1f) / stopien;
                 spokoj = !gubi && g > 0 && stopien < sufit && g * wyzej * wyzej < cel * ZAPAS ? spokoj + okno : 0;
                 if (spokoj >= SPOKOJ) { stopien++; spokoj = 0; }
-                okno = klatek = spoznionych = 0; gpu.Clear();
+                okno = suma = klatek = spoznionych = 0; gpu.Clear();
                 return stopien != przed;
             }
         }
