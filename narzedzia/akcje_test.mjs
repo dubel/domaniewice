@@ -1,7 +1,7 @@
 // Test akcji: E na drzwiach, oknach i włącznikach (przez celownik), kolizja zamkniętych drzwi, L, T, P, kucanie i pad
 // (podstawione navigator.getGamepads, bez prawdziwego urządzenia).
 // Użycie: node narzedzia/akcje_test.mjs ["bake=../build/bake/test"]. Kod wyjścia 1, gdy któraś próba zawiedzie.
-// CZESC=1 i CZESC=2 można puścić równolegle (po ok. 45 s).
+// CZESC=1, 2 i 3 można puścić równolegle (po ok. 45 s).
 import { openViewer } from './shot.mjs';
 
 const { browser, page, errors = [] } = await openViewer(`hud=0&${process.argv[2] ?? ''}`, { width: 480, height: 270 });
@@ -11,7 +11,7 @@ const celuj = (skad, dokad) => page.evaluate((s, d) => {
   window.__view.setCamera(s, d);
   window.__view.camera.updateMatrixWorld(true);
   const c = window.__view.celownik.sprawdz();
-  return c && { opis: c.opis, co: c.skrzydlo?.nazwa ?? c.izba };
+  return c && { opis: c.opis, co: c.skrzydlo?.nazwa ?? c.izba ?? c.rzecz?.constructor.name };
 }, skad, dokad);
 const stan = () => page.evaluate(() => {
   const v = window.__view;
@@ -33,8 +33,8 @@ const idz = (od, dokad) => page.evaluate((a, b) => {
   return Math.hypot(b[0] - camera.position.x, b[1] - camera.position.z) < 0.2;
 }, od, dokad);
 
-const czesc = process.env.CZESC; // 1: skrzydła, światło, ogień, firanki; 2: kucanie, burza, odbicia, kamera, pad; bez niej wszystko
-if (czesc !== '2') {
+const czesc = process.env.CZESC; // 1: skrzydła, światło, ogień, firanki; 2: kucanie, burza, odbicia, kamera, pad; 3: szafki, szafa, lampa naftowa, lampka lodówki; bez niej wszystko
+if (!czesc || czesc === '1') {
 // Drzwi: [nazwa, z którego miejsca, przejście od -> do]; środek otwartego skrzydła jest w ruch.json
 const DRZWI = [['drzwi_dwor', [5.3, 1.6, -0.9], [5.32, 1.2], [5.32, -1.0]], ['drzwi_kuchnia', [5.4, 1.6, -1.6], [5.4, -1.55], [3.4, -1.55]], ['drzwi_pokoj', [1.7, 1.6, -4.4], [1.84, -2.2], [1.84, -4.2]]];
 for (const [nazwa, skad, a, b] of DRZWI) {
@@ -165,7 +165,7 @@ for (const [k, pole] of [['t', 'pora'], ['p', 'pogoda']]) {
   proba('złota godzina: słońce, potem znów chmury', z[0] === 'złota godzina, słońce' && z[1] === 'noc, pochmurno', z);
 }
 }
-if (czesc !== '1') {
+if (!czesc || czesc === '2') {
 // Kucanie: wysokość oczu, wolniejszy chód, wstawanie pod niskim stropem
 const kucanie = await page.evaluate(() => {
   const { walker: w, camera, setCamera, colliders, THREE } = window.__view, krok = (n) => { for (let i = 0; i < n; i++) w.update(1 / 60, true); };
@@ -265,6 +265,64 @@ proba('pad: Menu wchodzi bez blokady wskaźnika', pad.wszedl && pad.bezBlokady, 
 proba('pad: lewa gałka chodzi, martwa strefa trzyma', pad.przeszedl > 0.3 && pad.dryf < 0.02, pad);
 proba('pad: prawa gałka obraca w prawo', pad.obrot > 0.4, pad);
 proba('pad: B kuca, A używa, Menu wychodzi', pad.oczy < 1.1 && pad.akcja && pad.wyszedl, pad);
+}
+if (!czesc || czesc === '3') {
+const wneka = (n) => page.evaluate((x) => { const w = window.__view.skrzydla.wneki.find((k) => k.nazwa === x); return { widac: w.siatki.every((o) => o.visible), nic: w.siatki.every((o) => !o.visible), ile: w.siatki.length, poza: w.poza.value }; }, n);
+// Kredens: każde z ośmiu drzwiczek otwiera się i zamyka z tego samego miejsca, bez ruchu kamery; za zamkniętymi nic się nie rysuje
+{
+  const zle = [];
+  for (const [n, y] of [['dol0', 1.2], ['dol1', 1.2], ['dol2', 1.2], ['bok0', 1.55], ['bok1', 1.55], ['gora0', 1.65], ['gora1', 1.65], ['gora2', 1.65]].map(([a, b]) => [`kredens_${a}`, b])) {
+    const srodek = await page.evaluate((x) => window.__view.skrzydla.poz(x).srodek, n), skad = [srodek[0], y, srodek[2] - 1.25];
+    const a = await celuj(skad, srodek), w0 = await wneka(n);
+    await page.keyboard.press('e');
+    await spoczynek();
+    const b = await celuj(skad, srodek), w1 = await wneka(n);
+    await page.keyboard.press('e');
+    await spoczynek();
+    const w2 = await wneka(n);
+    if (a?.co !== n || a.opis !== 'otwórz szafkę' || b?.co !== n || b.opis !== 'zamknij szafkę' || !w0.ile || !w0.nic || !w1.widac || w1.poza !== 1 || !w2.nic) zle.push([n, a, b, w0, w1, w2]);
+  }
+  proba('kredens: osiem drzwiczek tam i z powrotem', !zle.length, zle);
+  proba('kredens: przed zamkniętym można przejść', await idz([4.2, -1.3], [2.4, -1.3]));
+  await page.evaluate(() => { const k = window.__view.skrzydla; for (const s of k.lista) if (s.typ === 'szafka') k.przelacz(s, true); });
+  proba('kredens: otwarty nie łapie, ale do środka się nie wejdzie', await idz([4.2, -1.3], [2.4, -1.3]) && !(await idz([3.16, -1.5], [3.16, -0.4])));
+}
+// Szafa: środkowe drzwi na starcie otwarte jak na nagraniu, prawe zamknięte; wspólne wnętrze znika dopiero, gdy zamknie się oba
+{
+  const s = (await stan()).skrzydla, skad = [2.0, 1.6, -5.0], w = [await wneka('szafa')];
+  proba('szafa: stan z nagrania', s.szafa_srodek.otwarte && !s.szafa_prawe.otwarte && w[0].widac && w[0].poza === 0.5, [s.szafa_srodek, s.szafa_prawe, w[0]]);
+  const srodek = await page.evaluate(() => ['szafa_prawe', 'szafa_srodek'].map((n) => window.__view.skrzydla.poz(n).srodek)), cele = [];
+  for (const p of srodek) { cele.push(await celuj(skad, p)); await page.keyboard.press('e'); await spoczynek(); w.push(await wneka('szafa')); }
+  cele.push(await celuj(skad, srodek[0])); await page.keyboard.press('e'); await spoczynek(); w.push(await wneka('szafa'));
+  proba('szafa: E otwiera i zamyka oba skrzydła', cele[0]?.co === 'szafa_prawe' && cele[0].opis === 'otwórz szafę' && cele[1]?.co === 'szafa_srodek' && cele[1].opis === 'zamknij szafę' && cele[2]?.opis === 'zamknij szafę', cele);
+  proba('szafa: wnętrze widać, póki coś jest otwarte', w[1].poza === 1 && w[2].poza === 0.5 && w[3].nic && w[3].poza === 0, w);
+}
+// Lampa naftowa: E zapala po zapałce, płomień i blask migoczą, E gasi; to samo robi przycisk w menu
+{
+  const skad = [1.5, 1.65, -2.2], lampa = () => page.evaluate(() => { const l = window.__view.nafta; return { wl: l.wl, moc: +l.moc.toFixed(2), widac: l.plomien.visible, emisja: +l.klosz.material.emissive.r.toFixed(4) }; });
+  const blask = () => page.evaluate(async () => { const { nafta } = await import('/web/probes.js'), v = window.__view, wy = []; for (let i = 0; i < 1200; i++) { v.nafta.update(1 / 60); wy.push(nafta.kolor.value.r); } return { min: Math.min(...wy), max: Math.max(...wy), srednia: wy.reduce((a, b) => a + b) / wy.length }; });
+  const cel = await page.evaluate(() => window.__view.nafta.miejsce.toArray()), c = await celuj(skad, cel);
+  proba('lampa naftowa: celownik', c?.co === 'LampaNaftowa' && c.opis === 'zapal lampę naftową', c);
+  await page.keyboard.press('e');
+  const zaraz = await lampa();
+  await page.waitForFunction(() => window.__view.nafta.moc === 1, { timeout: 15000 }).catch(() => {});
+  const pali = await lampa(), b = await blask();
+  proba('lampa naftowa: E zapala, najpierw zapałka', zaraz.wl && zaraz.moc < 0.2 && pali.moc === 1 && pali.widac && pali.emisja > 0, [zaraz, pali]);
+  proba('lampa naftowa: płomień migocze, ale nie gaśnie', b.min > 0.6 * b.srednia && b.max < 1.3 * b.srednia && b.max - b.min > 0.06 * b.srednia, b);
+  const d = await celuj(skad, cel);
+  await page.keyboard.press('e');
+  await page.waitForFunction(() => window.__view.nafta.moc === 0, { timeout: 15000 }).catch(() => {});
+  const gasnie = await lampa(), ciemno = await blask();
+  proba('lampa naftowa: E gasi', d?.opis === 'zgaś lampę naftową' && !gasnie.widac && !gasnie.emisja && ciemno.max === 0, [d, gasnie, ciemno]);
+  proba('lampa naftowa: przycisk w menu', await page.evaluate(() => { const p = document.querySelector('[data-pole=nafta]'), v = window.__view; p.click(); const w = v.nafta.wl && p.getAttribute('aria-pressed') === 'true'; p.click(); return w && !v.nafta.wl; }));
+}
+// Lampka w lodówce świeci tylko przy uchylonych drzwiczkach
+{
+  const l = () => page.evaluate(async () => { const { lampkaLodowki: u } = await import('/web/probes.js'), v = window.__view; await new Promise((r) => setTimeout(r, 200)); return { kolor: u.kolor.value.r, uchyl: u.uchyl.value, banka: v.lampkaLodowki.banka.visible }; });
+  const przelacz = () => page.evaluate(() => { const k = window.__view.skrzydla; k.przelacz(k.poz('lodowka'), true); });
+  const a = await l(); await przelacz(); const b = await l(); await przelacz(); const c = await l();
+  proba('lodówka: lampka świeci po otwarciu', !a.kolor && !a.banka && b.kolor > 0 && b.uchyl === 1 && b.banka && !c.kolor && !c.banka, [a, b, c]);
+}
 }
 await browser.close();
 console.table(wyniki);

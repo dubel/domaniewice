@@ -3,7 +3,7 @@
 import * as THREE from 'three';
 import { ogien } from './probes.js';
 
-const SZUM = /* glsl */ `
+export const SZUM = /* glsl */ `
   float los(vec3 p) { p = fract(p * vec3(0.1031, 0.1030, 0.0973)); p += dot(p, p.yxz + 33.33); return fract((p.x + p.y) * p.z); }
   float szum(vec3 p) {
     vec3 i = floor(p), f = fract(p); f = f * f * (3.0 - 2.0 * f);

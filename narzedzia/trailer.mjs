@@ -59,7 +59,7 @@ await page.evaluate((W, H, PRZYSLONA) => {
   window.__film = {
     async start(x) {
       u = x; t = 0; zrobione = 0;
-      for (const s of v.skrzydla.lista) if (!s.para || s.nazwa.endsWith('_l')) if (!!s.cel !== (u.ruch ?? []).includes(s.nazwa)) v.skrzydla.przelacz(s, true);
+      for (const s of v.skrzydla.lista) if (!s.para || s.nazwa.endsWith('_l')) if (!!s.cel !== (!!s.start !== (u.ruch ?? []).includes(s.nazwa))) v.skrzydla.przelacz(s, true);
       await v.zmienSwiatlo({ pora: u.pora ?? 'dzień', pogoda: u.pogoda ?? 'pochmurno', lampy: new Set(u.lampy ?? []) });
       v.burza.doNastepnej = 1e9;
       v.setCamera(u.kamera[0][1], u.kamera[0][2], u.fov ?? 45);

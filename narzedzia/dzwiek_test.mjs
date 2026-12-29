@@ -74,6 +74,22 @@ const lodowka = await page.evaluate(async () => { // otwarcie od razu, domknięc
   return { dzwieki: d.dziennik.slice(n).filter((x) => /lodowka/.test(x)).join(), szczyt: +szczyt.toFixed(3) };
 });
 const lodowkaOk = lodowka.dzwieki === 'lodowka_otw,lodowka_zam' && lodowka.szczyt < 1;
+// Szafki, szafa i lampa naftowa: komplet dźwięków przy każdej czynności i szczyt bez przesterowania
+const sprzety = await page.evaluate(async () => {
+  const v = window.__view, { dzwiek: d } = v, b = new Float32Array(32768), wy = {}, czekaj = (ms) => new Promise((r) => setTimeout(r, ms));
+  const lista = async (n, ms, f) => {
+    const od = d.dziennik.length; f(); await czekaj(ms);
+    d.miernik.getFloatTimeDomainData(b); let szczyt = 0; for (const x of b) szczyt = Math.max(szczyt, Math.abs(x));
+    wy[n] = { dzwieki: d.dziennik.slice(od).filter((x) => /zawias|drewno|pstryk|brzek|szklo|zapalka|dmuch/.test(x)).join(), szczyt: +szczyt.toFixed(3) };
+  };
+  v.setCamera([2.6, 1.6, -1.6], [3, 1.3, -0.4]);
+  const s = v.skrzydla.poz('kredens_gora1'), c = v.skrzydla.poz('szafa_prawe');
+  for (const n of ['otwiera', 'zamyka']) await lista(`szafka ${n}`, 1100, () => v.przelaczSkrzydlo(s));
+  for (const n of ['otwiera', 'zamyka']) await lista(`szafa ${n}`, 1700, () => v.przelaczSkrzydlo(c));
+  await lista('lampa zapala', 1900, () => v.nafta.przelacz()); await lista('lampa gaśnie', 500, () => v.nafta.przelacz());
+  return wy;
+});
+const sprzetyOk = Object.values(sprzety).every((x) => x.szczyt > 0.01 && x.szczyt < 1) && Object.values(sprzety).map((x) => x.dzwieki).join(' ') === 'pstryk,zawias,brzek zawias,drewno,brzek pstryk,zawias zawias,drewno szklo,zapalka,szklo dmuch';
 // Włącznik pstryka przy zapaleniu i zgaszeniu. Ogień: przed piecem głośniej niż przy zimnym, po zgaszeniu znów cicho
 const przyPiecu = [[3.0, 1.6, -1.6], [3.48, 0.57, -2.1]], rozpal = () => page.evaluate(() => { const v = window.__view; v.przelaczSkrzydlo(v.ogien.skrzydlo); return new Promise((r) => setTimeout(r, 4500)); });
 const ogien = { zimny: await poziom(przyPiecu) };
@@ -98,6 +114,7 @@ const burza = await page.evaluate(async () => {
   return wy;
 });
 const burzaOk = burza.zagrane === 1 && burza.bliski.dB > burza.ulewa.dB + 3 && burza.bliski.szczyt < 1;
+console.table(sprzety); console.log({ sprzetyOk });
 console.log(burza, burzaOk);
 console.log(ogien, { pstryk }, ogienOk);
 console.log(lodowka, lodowkaOk);
@@ -108,7 +125,7 @@ await page.keyboard.press('m');
 const cisza = await poziom();
 await browser.close();
 console.log({ menuZnika, przed, dwor, kuchnia, cisza });
-const ok = menuZnika && burzaOk && oknaOk && lodowkaOk && ogienOk && !przed && dwor.dB > -60 && dwor.szczyt < 1 && kuchnia.dB < dwor.dB - 3 && cisza.dB < -70
+const ok = menuZnika && sprzetyOk && burzaOk && oknaOk && lodowkaOk && ogienOk && !przed && dwor.dB > -60 && dwor.szczyt < 1 && kuchnia.dB < dwor.dB - 3 && cisza.dB < -70
   && kroki.every((k) => k.ok && k.pion_mm > 3 && k.pion_mm < 30) && ['pies', 'kot', 'pociag'].every((n) => plan.zagrane.includes(n)) && plan.za_s.pociag >= 899;
 console.log(ok ? 'OK' : 'ŹLE');
 process.exit(ok ? 0 : 1);

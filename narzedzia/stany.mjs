@@ -10,7 +10,7 @@ const { browser, page } = await openViewer(`hud=0&${query}`, { width: 1280, heig
 for (const s of JSON.parse(fs.readFileSync(plik, 'utf8'))) {
   const jpg = await page.evaluate(async (s) => {
     const v = window.__view, os = ([x, y, z]) => [x, z, -y];
-    for (const k of v.skrzydla.lista) if (!!k.cel !== !!s.ruch?.includes(k.nazwa) && (!k.para || k.nazwa.endsWith('_l'))) v.skrzydla.przelacz(k, true);
+    for (const k of v.skrzydla.lista) if (!!k.cel !== (!!k.start !== !!s.ruch?.includes(k.nazwa)) && (!k.para || k.nazwa.endsWith('_l'))) v.skrzydla.przelacz(k, true);
     await v.swiatlo.ustaw({ pora: s.pora ?? 'dzień', pogoda: s.pogoda ?? 'pochmurno', lampy: new Set(s.lampy ?? []) });
     v.setCamera(os(s.poz), os(s.cel), s.fov ?? 62);
     await new Promise((r) => setTimeout(r, 200));

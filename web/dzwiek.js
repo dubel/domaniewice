@@ -166,8 +166,16 @@ export class Dzwiek {
     return this.graj('grzmot', { glosnosc: 1.7 / (1 + (km / 2.6) ** 1.5), wysokosc: los(0.88, 1.04), pasmo: 9000 / (1 + km * km * 0.9) + 220, pan, dwor: true, za: km / 0.343 });
   }
 
-  // Skrzypienie zawiasów przez cały ruch skrzydła, na koniec zamykania stuk o futrynę
-  skrzydlo(typ, zamyka, czas, pan = 0) {
+  // Lampa naftowa: zdjęty klosz, potarta zapałka (płomień łapie po zapalka [s]) i klosz z powrotem; gaśnie dmuchnięciem w komin
+  lampaNaftowa(zapala, zapalka, pan = 0) {
+    if (!zapala) { this.graj('dmuch', { glosnosc: 0.5, wysokosc: los(0.92, 1.08), pan }); return; }
+    this.graj('szklo', { glosnosc: 0.16, wysokosc: los(0.95, 1.05), pan });
+    this.graj('zapalka', { glosnosc: 0.55, wysokosc: los(0.94, 1.06), pan, za: Math.max(0, zapalka - 0.5) });
+    this.graj('szklo', { glosnosc: 0.24, wysokosc: los(0.88, 0.96), pan, za: zapalka + 0.75 });
+  }
+
+  // Skrzypienie zawiasów przez cały ruch skrzydła, na koniec zamykania stuk o futrynę; naczynia: za szybką brzęknie porcelana
+  skrzydlo(typ, zamyka, czas, pan = 0, naczynia = false) {
     if (typ === 'lodowka') { // uszczelka puszcza od razu, domyka się na końcu ruchu
       this.graj(zamyka ? 'lodowka_zam' : 'lodowka_otw', { glosnosc: los(0.75, 0.95), wysokosc: los(0.9, 1), pan, za: zamyka ? Math.max(0, czas * 0.95 - 0.3) : 0 });
       return;
@@ -175,6 +183,19 @@ export class Dzwiek {
     if (typ === 'piec') { // żeliwne drzwiczki: krótki, wysoki zgrzyt i stuk
       this.graj('zawias', { glosnosc: 0.30, wysokosc: los(1.5, 1.8), pan, dlugosc: czas * 0.8 });
       this.graj('drewno', { glosnosc: 0.24, wysokosc: los(2.3, 2.7), pan, za: zamyka ? czas * 0.93 : 0 });
+      return;
+    }
+    if (typ === 'szafka') { // zatrzask puszcza, małe zawiasy piszczą krótko, drzwiczki stukają o ramę
+      if (!zamyka) this.graj('pstryk', { glosnosc: 0.20, wysokosc: los(0.70, 0.80), pan });
+      this.graj('zawias', { glosnosc: los(0.12, 0.18), wysokosc: los(1.7, 2.1), pan, dlugosc: czas * 0.75 });
+      if (zamyka) this.graj('drewno', { glosnosc: 0.32, wysokosc: los(1.6, 1.9), pan, za: czas * 0.93 });
+      if (naczynia) this.graj('brzek', { glosnosc: zamyka ? 0.20 : 0.10, wysokosc: los(0.92, 1.1), pan, za: zamyka ? czas * 0.94 : 0.12 });
+      return;
+    }
+    if (typ === 'szafa') { // duże, lekkie skrzydło ze sklejki: niski jęk i pudło rezonansowe
+      if (!zamyka) this.graj('pstryk', { glosnosc: 0.28, wysokosc: los(0.55, 0.62), pan });
+      this.graj('zawias', { glosnosc: los(0.26, 0.34), wysokosc: los(0.80, 0.92), pan, dlugosc: czas * 0.85 });
+      if (zamyka) this.graj('drewno', { glosnosc: 0.50, wysokosc: los(0.95, 1.05), pan, za: czas * 0.93 });
       return;
     }
     const okno = typ === 'okno';

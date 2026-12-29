@@ -151,7 +151,7 @@ ODMIANY.st_cegla = ODMIANY.st_cegla_j = /* glsl */ `{
     diffuseColor.rgb *= mix(vec3(1.24, 1.22, 1.20), vec3(0.62, 0.61, 0.62), clamp(0.75 * smoothstep(0.42, 0.75, n) + 0.35 * smuga + 0.4 * dol, 0.0, 1.0));
   }`;
 export function odmiana(material) {
-  const kod = ODMIANY[material.name];
+  const kod = ODMIANY[material.name.replace(/_w$/, '')]; // _w: ten sam lakier, światło na wierzchołkach
   if (!kod) return;
   const przed = material.onBeforeCompile, klucz = material.customProgramCacheKey();
   material.onBeforeCompile = (shader, r) => {

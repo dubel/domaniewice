@@ -68,7 +68,8 @@ for (const chunk of ['uv_pars_vertex', 'uv_pars_fragment'])
 // so reflections stay put instead of sliding with the viewer. Inside the house the map and the box are the room's own (web/izby.js).
 // ruch: { probes, obrot, poza } for doors and window wings baked in their rest pose: away from it (poza > 0) the light comes
 // from the probes at the new place. Geometry is in rest-pose world space; obrot (Matrix3) is the turn, poza a { value } 0..1, srodek a { value } with the wing's centre in the world.
-// ruch.wneka: a cavity behind such a wing (the fridge): srodek is a point in front of its opening.
+// ruch.wneka: a cavity behind such wings: 'wypalona' was baked with them open, poza dims it as they close; 'sondy' (the fridge)
+// has no usable bake, so it takes the probe at srodek, a point in front of its opening. ruch.udzial: share of that light reaching a wing in a dark corner.
 // mokro: the surface gets wet in the rain (uniform `mokrosc`).
 
 // Scena rysowana mniejsza niż ekran (web/post.js: skala) bierze ostrzejsze mipmapy, bo TAA składa z niej pełną rozdzielczość; log2(skala)
@@ -83,6 +84,9 @@ export const mokrosc = { value: 0 }; // 0 sucho, 1 deszcz
 export const ogien = { kolor: { value: new THREE.Color(0, 0, 0) }, lo: { value: new THREE.Vector3() }, hi: { value: new THREE.Vector3() }, fajerka: { value: new THREE.Vector3() } }; // fajerka: środek kręgów nad paleniskiem
 // Poświata kineskopu (web/telewizor.js): średnia luminancja ekranu, jego środek i kierunek; świeci tylko w pokoju
 export const telewizor = { kolor: { value: new THREE.Color(0, 0, 0) }, miejsce: { value: new THREE.Vector3() }, kierunek: { value: new THREE.Vector3(0, 0, 1) } };
+// Lampa naftowa i żarówka w lodówce (web/lampki.js): kolor × światłość; uchyl: ile światła wypuszczają drzwi lodówki
+export const nafta = { kolor: { value: new THREE.Color(0, 0, 0) }, miejsce: { value: new THREE.Vector3() } };
+export const lampkaLodowki = { kolor: { value: new THREE.Color(0, 0, 0) }, miejsce: { value: new THREE.Vector3(0.675, 1.018, -2.59) }, uchyl: { value: 0 } };
 export const zamknietaSien = { value: 0 }; // 1 = zamknięte drzwi na dwór, w sieni ciemno
 const SIEN = 'step(4.6, p.x) * step(p.x, 7.32) * step(-2.74, p.z) * step(p.z, -0.06) * step(p.y, 2.4)';
 export function useBakedIndirect(material, { probes = null, lightMapDir = null, mirror = null, box = null,
@@ -96,13 +100,22 @@ export function useBakedIndirect(material, { probes = null, lightMapDir = null, 
       shader.fragmentShader = shader.fragmentShader.replace('void main() {', 'centroid varying vec3 vIrr;\nvoid main() {');
     }
     if (box) {
-      Object.assign(shader.uniforms, { ogienKolor: ogien.kolor, ogienLo: ogien.lo, ogienHi: ogien.hi, ogienFajerka: ogien.fajerka, tvKolor: telewizor.kolor, tvMiejsce: telewizor.miejsce, tvKierunek: telewizor.kierunek, envBoxMin: { value: box.min }, envBoxMax: { value: box.max },
+      Object.assign(shader.uniforms, { ogienKolor: ogien.kolor, ogienLo: ogien.lo, ogienHi: ogien.hi, ogienFajerka: ogien.fajerka, tvKolor: telewizor.kolor, tvMiejsce: telewizor.miejsce, tvKierunek: telewizor.kierunek, naftaKolor: nafta.kolor, naftaMiejsce: nafta.miejsce, lodKolor: lampkaLodowki.kolor, lodMiejsce: lampkaLodowki.miejsce, lodUchyl: lampkaLodowki.uchyl, envBoxMin: { value: box.min }, envBoxMax: { value: box.max },
         envCapture: { value: box.center } }, izby);
       shader.vertexShader = shader.vertexShader
         .replace('void main() {', 'varying vec3 vBoxPos;\nvoid main() {')
         .replace('#include <project_vertex>', '#include <project_vertex>\nvBoxPos = (modelMatrix * vec4(transformed, 1.0)).xyz;');
       shader.fragmentShader = shader.fragmentShader.replace('#include <envmap_physical_pars_fragment>',
-        'uniform vec3 envBoxMin, envBoxMax, envCapture, ogienKolor, ogienLo, ogienHi, ogienFajerka, tvKolor, tvMiejsce, tvKierunek;\nvarying vec3 vBoxPos;\n' + izbyGlsl +
+        `uniform vec3 envBoxMin, envBoxMax, envCapture, ogienKolor, ogienLo, ogienHi, ogienFajerka, tvKolor, tvMiejsce, tvKierunek, naftaKolor, naftaMiejsce, lodKolor, lodMiejsce;
+uniform float lodUchyl;
+varying vec3 vBoxPos;
+// 1 w cieniu rzuconym w dół przez poziomą krawędź prostokąta (x, z) na wysokości y: chlebak i lodówka pod lampą
+float podBlatem(vec3 zr, vec3 p, float y, vec4 r) {
+  if (p.y > y) return 0.0;
+  vec2 q = mix(zr.xz, p.xz, (zr.y - y) / (zr.y - p.y)), d = min(q - r.xy, r.zw - q); // przecięcie promienia z płaszczyzną blatu
+  return smoothstep(-0.02, 0.02, min(d.x, d.y));
+}
+` + izbyGlsl +
         THREE.ShaderChunk.envmap_physical_pars_fragment.replace('vec4 envMapColor = textureLod( envMap, envMapRotation * worldNormal, ENVMAP_MAX_LOD );', /* glsl */ `
           int nr = ktoraIzba(vBoxPos, normalize(cameraPosition - vBoxPos));
           vec4 envMapColor = nr < 0 ? textureLod(envMap, envMapRotation * worldNormal, ENVMAP_MAX_LOD) : vec4(izbaOdbicie(nr, worldNormal, 1.0), 1.0);`)
@@ -150,14 +163,19 @@ export function useBakedIndirect(material, { probes = null, lightMapDir = null, 
         #endif
         ${vertexIrr ? 'bakedIrradiance = vIrr;\nirradiance += bakedIrradiance;' : ''}
         ${probes ? 'bakedIrradiance = probeIrradiance(vProbePos, inverseTransformDirection(normal, viewMatrix));\nirradiance += bakedIrradiance;' : ''}
-        ${ruch ? `{ // przestawione skrzydło: światło z sond w nowym miejscu zamiast wypalonego w starym
+        ${ruch?.wneka === 'wypalona' ? `{
+          vec3 przed = bakedIrradiance;
+          bakedIrradiance *= ruchPoza;
+          irradiance += bakedIrradiance - przed;
+        }` : ruch ? `{ // przestawione skrzydło: światło z sond w nowym miejscu zamiast wypalonego w starym
           vec3 przed = bakedIrradiance, nP = inverseTransformDirection(nonPerturbedNormal, viewMatrix);
           // Sześć kierunków sondy przesadza z reliefem: normalna osłabiona
           vec3 nS = normalize(mix(nP, inverseTransformDirection(normal, viewMatrix), 0.35)), zSond = vec3(0.0);
           ${ruch.wneka ? `// Komora lodówki stoi w miejscu, a światło wpada tylko przodem: im głębiej, tym ciemniej
           zSond = probeIrradiance(ruchSrodek, nS) * mix(1.0, 0.35, smoothstep(0.0, 0.5, ruchSrodek.x - 0.35 - vProbePos.x));`
     : `// Kilka punktów przed skrzydłem i najjaśniejszy z nich: sonda zagrzebana w murze lub piecu tylko przyciemnia
-          for (int i = 0; i < 4; ++i) zSond = max(zSond, probeIrradiance(ruchSrodek + nP * (0.5 + 0.3 * float(i)), nS));`}
+          for (int i = 0; i < 4; ++i) zSond = max(zSond, probeIrradiance(ruchSrodek + nP * (0.5 + 0.3 * float(i)), nS));
+          zSond *= ${(ruch.udzial ?? 1).toFixed(2)};`}
           zSond = mix(zSond, vec3(dot(zSond, vec3(0.2126, 0.7152, 0.0722))), droOdbarwienie);
           bakedIrradiance = mix(bakedIrradiance, zSond, smoothstep(0.0, 0.35, ruchPoza));
           irradiance += bakedIrradiance - przed;
@@ -181,14 +199,31 @@ export function useBakedIndirect(material, { probes = null, lightMapDir = null, 
           vec3 o = vec3(0.5 * (ogienLo.xy + ogienHi.xy), ogienHi.z), d = o - vBoxPos;
           float r2 = dot(d, d), blask = 0.0;
           if (all(greaterThan(vBoxPos, ogienLo - 0.012)) && all(lessThan(vBoxPos, ogienHi + 0.012))) blask = 0.2 * (1.15 - (vBoxPos.y - ogienLo.y) / (ogienHi.y - ogienLo.y));
-          else if (vBoxPos.x > 0.15 && vBoxPos.x < 4.45 && vBoxPos.y < 2.45 && abs(vBoxPos.z + 1.565) < 1.415) { // tylko kuchnia: ściany zatrzymują
+          else if (vBoxPos.x > 0.0 && vBoxPos.x < 4.45 && vBoxPos.y < 2.45 && abs(vBoxPos.z + 1.565) < 1.415) { // tylko kuchnia: ściany zatrzymują
             vec3 l = d / sqrt(r2), g = ogienFajerka - vBoxPos, n = inverseTransformDirection(normal, viewMatrix);
             float g2 = dot(g, g) + 1e-4; vec3 h = g / sqrt(g2);
             blask = max(-l.z, 0.0) * max(dot(n, l), 0.0) / (r2 + 0.06) + 0.02 * max(-h.y, 0.0) * max(dot(n, h) + 0.15, 0.0) / (g2 + 0.01) + 0.03; // otwór, szczeliny fajerek i 0,03: światło odbite w izbie (strumień otworu, 45 m² ścian, albedo 0,3)
           }
           irradiance += ogienKolor * blask;
         }
-        if (tvKolor.g > 0.0 && vBoxPos.x > 0.1 && vBoxPos.x < 4.5 && vBoxPos.y < 2.45 && vBoxPos.z < -2.95 && vBoxPos.z > -7.35) {
+        if (naftaKolor.r + lodKolor.r > 0.0 && vBoxPos.x > 0.0 && vBoxPos.x < 4.5 && vBoxPos.y < 2.45 && abs(vBoxPos.z + 1.565) < 1.415) { // znów tylko kuchnia
+          vec3 p = vBoxPos, n = inverseTransformDirection(normal, viewMatrix);
+          vec3 d = naftaMiejsce - p; float r2 = dot(d, d); vec3 l = d / sqrt(r2 + 1e-6);
+          float cien = max(podBlatem(naftaMiejsce, p, 1.588, vec4(0.32, -2.778, 0.56, -2.362)), podBlatem(naftaMiejsce, p, 1.395, vec4(0.24, -2.882, 0.80, -2.298)));
+          cien = max(cien, smoothstep(0.62, 0.78, l.y)); // zbiornik i palnik pod płomieniem
+          if (p.y < naftaMiejsce.y - 0.045 || p.y > naftaMiejsce.y + 0.15 || length(d.xz) > 0.047) irradiance += naftaKolor * (max(dot(n, l), 0.0) * (1.0 - cien) / (r2 + 0.02) + 0.10); // 0,10: światło odbite od ścian; klosz jest przezroczysty, więc sam się nie oświetla
+          if (lodKolor.r > 0.0) {
+            d = lodMiejsce - p; r2 = dot(d, d); l = d / sqrt(r2 + 1e-6);
+            float wprost = max(dot(n, l), 0.0) / (r2 + 0.012);
+            if (p.x < 0.772 && p.x > 0.32 && p.y > 0.208 && p.y < 1.378 && p.z > -2.878 && p.z < -2.302) irradiance += lodKolor * (p.y < 1.055 ? wprost + 1.6 : 0.5 + 0.5 * n.x); // białe wnętrze rozprasza światło; zamrażalnik ma tylko odbite
+            else if (p.x > 0.70) { // do izby wychodzi otworem: promień musi przeciąć jego prostokąt, reszta to świecące białe wnętrze
+              vec2 q = mix(lodMiejsce.zy, p.zy, (0.768 - lodMiejsce.x) / max(p.x - lodMiejsce.x, 0.05)), w = min(q - vec2(-2.845, 0.25), vec2(-2.335, 1.06) - q);
+              vec3 o = vec3(0.768, clamp(p.y, 0.35, 0.95), -2.59) - p; float o2 = dot(o, o); o /= sqrt(o2 + 1e-6);
+              irradiance += lodKolor * lodUchyl * (wprost * smoothstep(-0.015, 0.03, min(w.x, w.y)) + 0.30 * max(-o.x + 0.25, 0.0) * max(dot(n, o) + 0.1, 0.0) / (o2 + 0.12));
+            }
+          }
+        }
+        if (tvKolor.g > 0.0 && vBoxPos.x > 0.0 && vBoxPos.x < 4.5 && vBoxPos.y < 2.45 && vBoxPos.z < -2.95 && vBoxPos.z > -7.35) {
           vec3 d = tvMiejsce - vBoxPos, n = inverseTransformDirection(normal, viewMatrix); // ekran 37 × 29 cm = 0,09 m², dalej światło odbite od ścian
           float r2 = dot(d, d); vec3 l = d / sqrt(r2 + 1e-6);
           irradiance += tvKolor * (0.09 * max(dot(-l, tvKierunek), 0.0) * max(dot(n, l), 0.0) / (r2 + 0.045) + 0.008 + 0.25 * smoothstep(0.30, 0.20, length(d)) * max(dot(n, l) + 0.3, 0.0));
@@ -259,6 +294,6 @@ export function useBakedIndirect(material, { probes = null, lightMapDir = null, 
   };
   material.customProgramCacheKey = () =>
     (vertexIrr ? 'baked-vertex' : probes ? 'baked-probes' : lightMapDir ? 'baked-lightmap-dir' : 'baked-lightmap') + (mirror ? '-mirror' : '') +
-    (box ? '-box' : '') + (ruch ? '-ruch' : '') + (ruch?.wneka ? '-wneka' : '') + (mokro ? '-mokro' : '');
+    (box ? '-box' : '') + (ruch ? '-ruch' : '') + (ruch?.wneka ? `-wneka-${ruch.wneka}` : ruch?.udzial ? `-udzial-${ruch.udzial}` : '') + (mokro ? '-mokro' : '');
   material.needsUpdate = true;
 }

@@ -40,6 +40,8 @@ Budowa bakera (raz): `cmake -S baker -B build/baker -G Ninja && cmake --build bu
 
 Drzwi i okna są osobnymi strefami `ruch_<nazwa>` (`lib.py: ruchome`, opis w `ruch.json`). Przestawione skrzydło bierze światło z sond, ale ściany nadal mają światło z pozy wypalonej: zamknięcie drzwi nie przyciemnia sieni.
 
+Wnętrza kredensu i szafy (`wneka_<nazwa>`, `wnetrze.py: komora`) mają światło na wierzchołkach policzone przy zdjętych drzwiczkach (`gi-baker --hide`), bo za zamkniętymi jest czarno. `akcje.js` mnoży je przez otwarcie skrzydeł, a gdy wszystkie są zamknięte, wnętrza w ogóle nie rysuje. Szafa ma jedno wnętrze dla dwojga drzwi (`wneka: szafa` w `ruch.json`), a `start: 1` oznacza drzwi otwarte od początku. Kolizję daje front w pozie zamkniętej, więc otwarte drzwiczki nie wadzą. Klocki `Z.box(..., krok=.07)` dzielą ściany na siatkę, żeby światło miało na czym siedzieć.
+
 Błysk pioruna nie jest wariantem światła: `burza.js` mnoży gotowy obraz po ekspozycji (`pipeline.blysk`), osobno rozjaśnia chmury w `niebo.js`, a zygzak to wstęga geometrii rysowana za wszystkim innym.
 
 Połysk (`izby.js`): mapa otoczenia z podwórza pasuje tylko na dworze, więc kuchnia, pokój i sień mają własne, zdjęte ze środka izby. Shader wybiera mapę dla każdego piksela po położeniu i rzutuje promień na ściany tej izby. Trzy mapy z pięcioma stopniami rozmycia leżą w jednym atlasie 1536×512, żeby nie przekroczyć 16 tekstur na materiał. Atlas jest sumą wariantów, jak lightmapa. Żarówka jest dla bakera punktem, więc jej odblask liczy się wprost, z zaciemnieniem odczytanym z lightmapy.
@@ -48,15 +50,19 @@ Lustro (`lustro.js`) to druga kamera odbita za taflę, z ostrosłupem dociętym 
 
 Telewizor (`telewizor.js`) dodaje obraz jako emisję do materiału szyby, więc odbicia pokoju zostają na ekranie: linie, szum, pasmo rozmyte w poziomie, zerwana synchronizacja przy zmianie programu, nagrzewanie i gasnąca plamka. Blask na izbie to jeden człon analityczny w `probes.js`, sterowany średnią jasnością obrazu. Film wczytuje się dopiero po włączeniu; wyłączony telewizor kosztuje jedno porównanie w shaderze.
 
+Lampa naftowa i żarówka lodówki (`lampki.js`) świecą tak samo, członami analitycznymi w `probes.js`. Cień pod lampą to stożek zbiornika oraz przecięcie promienia z wierzchem chlebaka i lodówki; światło z lodówki wychodzi do izby tylko przez prostokąt jej otworu. Nie potrzebują więc bake'u ani map cieni.
+
 ## Podmiana jednego modelu bez pełnego bake'u
 
-`narzedzia/podmien.sh telewizor` (ok. 2,5 min zamiast 80) buduje scenę, liczy światło tylko dla strefy o tej nazwie (`gi-baker --only`) w siedmiu wariantach i wstawia jej siatki do gotowych bake'ów (`podmien.py`). Potem `npm run paczka`.
+`narzedzia/podmien.sh telewizor` (ok. 2,5 min zamiast 80; kilka stref po przecinku, np. `szafa,ruch_szafa,wneka_szafa`) buduje scenę, liczy światło tylko dla stref o tej nazwie (`gi-baker --only`) w siedmiu wariantach i wstawia jej siatki do gotowych bake'ów (`podmien.py`). Potem `npm run paczka`.
 
-Warunki: model jest osobną strefą (`Z.strefa` w `wnetrze.py`), a wszystkie jego materiały mają światło na wierzchołkach (lista `WIERZCH` w `bake.sh`), bo atlas lightmapy zostaje stary. Cienie i odbite światło na sąsiadach też są sprzed zmiany, więc nowa bryła powinna zajmować mniej więcej miejsce starej. Przy pełnym bake'u wszystko się wyrówna.
+Warunki: model jest osobną strefą (`Z.strefa` w `wnetrze.py`), a wszystkie jego materiały mają światło na wierzchołkach (lista `WIERZCH` w `bake.sh`), bo atlas lightmapy zostaje stary. Cienie i odbite światło na sąsiadach też są sprzed zmiany, więc nowa bryła powinna zajmować mniej więcej miejsce starej. Przy pełnym bake'u wszystko się wyrówna. Z siatek z lightmapą można trójkąty tylko usuwać (`podmien.py: przytnij` wycina te, których nie ma już w scenie); dodanie nowych przerywa podmianę z błędem.
+
+Wnęki szafek liczą się w osobnym przebiegu, bez drzwiczek. Pełny bake robi to sam na końcu każdego wariantu (`bake.sh`).
 
 ## Zmiany w bakerze względem gi-baker
 
-- **Jedna strefa** (`--only PREFIKS`): światło tylko dla wierzchołków siatek o tej nazwie, liczone w całej scenie.
+- **Wybrane strefy** (`--only PREFIKSY`): światło tylko dla wierzchołków siatek o tych nazwach, liczone w całej scenie. **Bez niektórych siatek** (`--hide PREFIKSY`): np. bez drzwiczek, żeby oświetlić wnętrze szafki.
 - **Dwa przejścia (final gather)**: pierwsze, z jedną czwartą próbek, daje odszumioną lightmapę; w drugim ścieżka kończy się na pierwszej powierzchni z atlasu i czyta z niej światło. Kierunki próbek są rozłożone równomiernie (ciąg R4).
 - **Odszumianie płatów po wyrównaniu jasności** (`chartMeans`): płat z izby leży w atlasie obok płata z podwórza, setki razy jaśniejszego, i OIDN przelewał kolor przez granicę, osobno w każdym kanale. Dawało to tęczowe plamy na deskach sufitu, listwach i kaflach. Każdy płat jest teraz dzielony przez swoją średnią, a po filtrze mnożony z powrotem.
 - **RGBM z pierwiastkiem** (`power: 2`): liniowy zostawiał ciemnym izbom kilka–kilkadziesiąt poziomów na kanał.
@@ -88,7 +94,7 @@ Pełnoekranowe przejścia kosztują przepustowość pamięci, nie obliczenia: w 
 
 ## Firanki i lodówka
 
-`firanki.js` przesuwa wierzchołki w shaderze; karnisz stoi, dół wychyla się o ok. 1 cm przy zamkniętym oknie i do ok. 30 cm przy otwartym w podmuchu. Światło na wierzchołkach nie zależy od normalnej, więc zostaje z bake'u. Wnętrze lodówki jest w bake'u czarne (drzwiczki zamknięte), dlatego po otwarciu bierze światło z sondy przed nią i ciemnieje w głąb (`probes.js: ruch.wneka`).
+`firanki.js` przesuwa wierzchołki w shaderze; karnisz stoi, dół wychyla się o ok. 1 cm przy zamkniętym oknie i do ok. 30 cm przy otwartym w podmuchu. Światło na wierzchołkach nie zależy od normalnej, więc zostaje z bake'u. Wnętrze lodówki jest w bake'u czarne (drzwiczki zamknięte), dlatego po otwarciu bierze światło z sondy przed nią i ciemnieje w głąb (`probes.js: ruch.wneka`), a resztę dokłada lampka.
 
 ## Piec kuchenny i ogień
 
@@ -127,6 +133,7 @@ Parametry URL są opisane na początku `web/main.js`. Klawisze: WASD lub strzał
 | `.venv/bin/python narzedzia/tony.py` | percentyle jasności i nasycenie |
 | `.venv/bin/python narzedzia/co_to.py <kamera> u,v` | materiał i punkt pod pikselem |
 | `node narzedzia/tv_test.mjs "bake=…"` | telewizor: klawisz E, programy, orientacja obrazu, dźwięk, wyłączenie; ok. 25 s |
+| `CZESC=3 node narzedzia/akcje_test.mjs "bake=…"` | kredens, szafa, lampa naftowa, lampka lodówki; części 1, 2 i 3 można puścić równolegle |
 | `narzedzia/wideo.sh` | pobiera i przerabia oba programy telewizora do `build/wideo` |
 | `node narzedzia/shot.mjs --gpu "cam=…"` | czas GPU klatki w 1600×900; `ukryj=<regex>` pokazuje koszt materiału |
 | `node narzedzia/shot.mjs --gpu-kamery narzedzia/kamery_gpu.json "bake=…"` | czas GPU ośmiu widoków w jednym wczytaniu, ok. 30 s |

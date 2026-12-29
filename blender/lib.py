@@ -71,8 +71,8 @@ class Zbior:
             F = [[0, 1, 2, 3]] if len(P) == 4 else [[0, 1, 2, 2]]
             self._put(mat, P, np.repeat(n[None], len(P), 0), u, F)
 
-    def box(self, mat, lo, hi, uv='swiat', R=None, o=None, faza=0.0, bez=(), warp=None):
-        """Prostopadłościan lo..hi, obrócony macierzą R wokół punktu o; faza = ścięcie krawędzi [m]; bez = pominięte ściany ('-x','+z'…)."""
+    def box(self, mat, lo, hi, uv='swiat', R=None, o=None, faza=0.0, bez=(), warp=None, krok=None):
+        """Prostopadłościan lo..hi, obrócony macierzą R wokół punktu o; faza = ścięcie krawędzi [m]; bez = pominięte ściany ('-x','+z'…); krok = siatka płaskich ścian [m], gdy światło ma siedzieć na wierzchołkach."""
         lo, hi = np.minimum(lo, hi).astype(float), np.maximum(lo, hi).astype(float); d = hi - lo; c = min(faza, d.min() * .45); self._ofs = self.g.uniform(0, 7, 2)
         o_ = (lo + hi) / 2 if o is None else np.array(o, float)
         def tr(P):
@@ -104,7 +104,11 @@ class Zbior:
                 m = (lo + hi) / 2; n = np.cross(q[1] - q[0], q[2] - q[0]); polys.append(q if n @ (q.mean(0) - m) > 0 else q[::-1])
         for i, q in enumerate(polys):
             m_ = mat + '_kr' if i >= plaskie and mat in self.starte else mat   # lakier ściera się na krawędziach
-            q = np.array(q, float); P = tr(q); n = nrm(np.cross(P[1] - P[0], P[2] - P[0])); u = self._uv(uv, mat, P, n, d, q)
+            q = np.array(q, float); P = tr(q); n = nrm(np.cross(P[1] - P[0], P[2] - P[0]))
+            if krok and i < plaskie:
+                a, b = (np.linspace(0, 1, max(1, int(np.ceil(np.linalg.norm(q[k] - q[0]) / krok))) + 1) for k in (1, 3)); a, b = np.meshgrid(a, b); h, w = a.shape; q = (q[0] + a[..., None] * (q[1] - q[0]) + b[..., None] * (q[3] - q[0])).reshape(-1, 3)
+                P = tr(q); j = np.arange(h * w).reshape(h, w); self._put(m_, P, np.repeat(n[None], h * w, 0), self._uv(uv, mat, P, n, d, q), np.stack([j[:-1, :-1], j[:-1, 1:], j[1:, 1:], j[1:, :-1]], -1).reshape(-1, 4)); continue
+            u = self._uv(uv, mat, P, n, d, q)
             self._put(m_, P, np.repeat(n[None], len(P), 0), u, [[0, 1, 2, 3]] if len(P) == 4 else [[0, 1, 2, 2]])
 
     def siatka(self, mat, P, uv='swiat', uvs=None, odwroc=False, na=None):

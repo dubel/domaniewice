@@ -66,8 +66,8 @@ export class Telewizor {
 
   get opis() { return !this.wl ? 'włącz telewizor' : this.program === 0 ? 'przełącz na program II' : 'wyłącz telewizor'; }
 
-  // Kolejno: program I, program II, wyłączony
-  dalej() { this.ustaw(!this.wl ? 0 : this.program === 0 ? 1 : null); }
+  // Bez podanego programu po kolei: program I, program II, wyłączony
+  przelacz(program = !this.wl ? 0 : this.program === 0 ? 1 : null) { this.ustaw(program); }
 
   // program: 0, 1 albo null = wyłączony; odRazu: bez nagrzewania (zrzuty, testy)
   ustaw(program, odRazu = false) {

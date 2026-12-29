@@ -1,15 +1,17 @@
 # Raport: spacer po domu w Domaniewicach
 
-Stan na 29.12.2026: telewizor w pokoju to teraz Lazuryt 102 i da się go włączyć. Repo i strona mają już tę wersję.
+Stan na 29.12.2026: w kuchni zapala się lampa naftowa, a kredens, szafa i lodówka mają wnętrza do obejrzenia. To wersja lokalna; repo i strona kończą się na telewizorze.
 
 ## 0. Co nowego
 
-**Telewizor Lazuryt 102** zbudowany od nowa według zdjęć z aukcji: skrzynka w politurze, kremowa ramka ze skosem, panel z żeberkami głośnika, czarna listwa ze znakiem WZT i pionowym napisem LAZURYT, trzy gałki i cztery klawisze.
+1. **Lampa naftowa** na chlebaku: E zapala ją zapałką, płaski płomień lekko faluje, a co kilka sekund szarpnie nim przeciąg. Oświetla kuchnię, a zbiornik, chlebak i lodówka rzucają cień. Jest też w menu („Światło”).
+2. **Kredens naprzeciw pieca:** otwiera się osiem drzwiczek (trzy dolne, dwie szafeczki na blacie, trzy górne z szybami). W środku są półki i zwykłe naczynia; układ jest zmyślony, bo na nagraniu szafki są zamknięte. Szuflady się nie otwierają.
+3. **Szafa w pokoju** jest teraz trzydrzwiowa, jak na nagraniu: środkowe drzwi na starcie otwarte, prawe zamknięte, oba ruchome. Lewych się nie otworzy, bo blokuje je tapczan. W środku wiszą ubrania.
+4. **Lampka w lodówce** zapala się po uchyleniu drzwi i nocą kładzie światło na podłogę.
+5. **Dźwięki:** szafki, szafa i zatrzaski z nagrań, które już były; zapałka, dmuchnięcie, klosz i brzęk naczyń są syntetyczne.
+6. **Bez pełnego bake'u:** `narzedzia/podmien.sh` przeliczył tylko meble w siedmiu wariantach, ok. 11 min liczenia zamiast 80.
 
-1. **Włączanie:** E przy telewizorze (na padzie A) włącza kolejno program I, program II i wyłącza; to samo jest w menu. Lampy nagrzewają się ok. 4 s, przy zmianie programu obraz traci synchronizację, a po wyłączeniu zapada się do gasnącej plamki.
-2. **Program I:** transmisja z lądowania Apollo 11. **Program II:** Kot Feliks z 1928 r. Oba filmy są w domenie publicznej. Dziennika Telewizyjnego ani polskich bajek z lat 70. na wolnej licencji nie ma.
-3. **Kineskop:** linie, szum, pasmo rozmyte w poziomie, odbicie okna na szkle. Obraz oświetla pokój, najlepiej widać to nocą. Dźwięk idzie z miejsca, w którym stoi telewizor, i cichnie w innych izbach.
-4. **Bez pełnego bake'u:** `narzedzia/podmien.sh` przelicza światło samego telewizora w siedmiu wariantach w ok. 2,5 min (docs/POTOK.md).
+Wcześniej tego samego dnia: **telewizor Lazuryt 102** (E włącza program I, program II i wyłącza): transmisja z lądowania Apollo 11 i Kot Feliks z 1928 r., oba w domenie publicznej.
 
 Z poprzedniego dnia:
 
@@ -49,7 +51,7 @@ Otwiera http://127.0.0.1:5191/web/ (serwer tylko lokalny, inny port: `make run P
 | Chodzenie, rozglądanie | WASD, mysz | lewa, prawa gałka |
 | Bieg | Shift | LT albo wciśnięta lewa gałka |
 | Kucanie (przełącznik) | C | B |
-| Drzwi, okna, lodówka, włączniki, telewizor, ogień w piecu | E | A |
+| Drzwi, okna, szafki, szafa, lodówka, włączniki, telewizor, lampa naftowa, ogień w piecu | E | A |
 | Żarówka w izbie | L | X |
 | Pora dnia, pogoda (też burza) | T, P | Y, RB |
 | Dźwięk | M | LB |
@@ -107,13 +109,15 @@ Z `mode=full` powrót od stodoły ma 7,1 ms, a w 2880×1920 12,7 ms, bo widać s
 
 Telewizor nie kosztuje nic mierzalnego: cztery widoki przy nim mają 4,4–5,5 ms i włączony, i wyłączony (29.12, na przemian, z przerwami po 25 s). Widoki domu z tabeli bez zmian (4,4–8,5 ms).
 
+Lampa naftowa, lampka w lodówce i nowe meble też się w tym mieszczą: widoki z tabeli mają 4,4–8,6 ms, kredens i szafa 4,8–6,4 ms zamknięte i 5,2–6,3 ms otwarte, kuchnia nocą 5,5–6,6 ms bez lampy i 5,5–6,7 ms z lampą i otwartą lodówką (29.12, 1600×900). W 2880×1920 tych widoków nie mierzyłem.
+
 **Długie obciążenie:** pomiar puszcza GPU bez limitu klatek. Przed przebudową po kilkunastu sekundach pracy na 100% w profilu „performance” te same widoki rosły o ok. 60%, a po przerwie wracały. To najpewniej limit mocy laptopa. Po zmianach nadal tak jest: 29.12 w długiej serii bez przerw te same widoki rosły o 50–65%. Przy takim zwolnieniu 2880×1920 przekroczyłoby 16,7 ms w większości widoków, więc na długi spacer bezpieczniej wybrać `Q` 50%.
 
 Powtarza to `node narzedzia/shot.mjs --gpu-kamery narzedzia/kamery_gpu.json "bake=../build/bake/paczka"`, dla pełnego ekranu z `W=2880 H=1920` z przodu; dla stacji `narzedzia/kamery_stacja.json` z `mode=full`. Mierzyć po kilka widoków z przerwami. Pokoju, sieni, ognia i złotej godziny nie mierzyłem ponownie. RTX 4060 nie sprawdzałem.
 
 ## 5. Stan
 
-**Gotowe i sprawdzone testami:** kucanie (także pod niskim stropem), pad na podstawionym urządzeniu, skrzypienie okien i drzwi, ruch okna na wietrze, cała trasa podjazd → sień → kuchnia → pokój, trasa po stacji w `mode=full`, kolizje, trzy pary drzwi i trzy okna, lodówka (ruch, przejście obok, dźwięk), firanki przy otwartym i zamkniętym oknie, złota godzina, włączniki, rozpalanie i gaszenie ognia (drzwiczki i menu), dźwięk paleniska i włącznika, kroki na betonie, trawie, klepisku i deskach, start i wyciszanie dźwięku, kołysanie kamery (13 mm w pionie, 8 mm w bok).
+**Gotowe i sprawdzone testami:** kucanie (także pod niskim stropem), pad na podstawionym urządzeniu, skrzypienie okien i drzwi, ruch okna na wietrze, cała trasa podjazd → sień → kuchnia → pokój, trasa po stacji w `mode=full`, kolizje, trzy pary drzwi i trzy okna, lodówka (ruch, przejście obok, dźwięk), firanki przy otwartym i zamkniętym oknie, złota godzina, włączniki, rozpalanie i gaszenie ognia (drzwiczki i menu), osiem drzwiczek kredensu, dwoje drzwi szafy, zapalanie, migotanie i gaszenie lampy naftowej, lampka w lodówce, dźwięk paleniska i włącznika, kroki na betonie, trawie, klepisku i deskach, start i wyciszanie dźwięku, kołysanie kamery (13 mm w pionie, 8 mm w bok).
 
 Położenie słońca jest policzone dla Domaniewic i 4.05.2013. Front patrzy na południe, więc o złotej godzinie jest w cieniu, a świecą szczyt od strony pola i tył domu. Kolorowe plamy na ścianach i sufitach usunięte w bakerze (`docs/POTOK.md`). Jasność zgodna z kadrami: mediana na zewnątrz 97 wobec 90, we wnętrzach 52 wobec 61. TAA zmniejsza migotanie gałęzi z 2,8 do 0,9, a pnączy z 7,5 do 1,4.
 
@@ -130,18 +134,19 @@ Położenie słońca jest policzone dla Domaniewic i 4.05.2013. Front patrzy na 
 **Prowizoryczne:**
 - Odbicia izb są przybliżone: mapa jest z jednego punktu, więc rzeczy stojące blisko połyskliwej powierzchni odbijają się przesunięte. Ognia z pieca w odbiciach nie ma.
 - Błysk pioruna rozjaśnia cały obraz równomiernie, bez cieni; w izbie z zapaloną żarówką jest słaby.
-- Blask ognia nie rzuca cieni i kończy się na ścianach kuchni, także przy otwartych drzwiach.
+- Blask ognia nie rzuca cieni i kończy się na ścianach kuchni, także przy otwartych drzwiach. Lampa naftowa rzuca cień tylko od tego, na czym stoi; meble cieni od niej nie mają.
+- Otwarte drzwiczki kredensu i szafy nie rzucają cienia na wnętrze: jego światło jest policzone przy zdjętych drzwiczkach.
 - Nagrania pieca węglowego na jasnej licencji nie znalazłem: dźwięk to ciąg kotła na drewno zmieszany z trzaskami kominka.
 - Zamknięcie drzwi nie przyciemnia izby: ściany mają światło wypalone przy drzwiach otwartych i oknach zamkniętych.
 - Deszcz to smugi i ciemniejszy grunt, bez kałuż i kropel na szybach.
 - Budynki w tle są uproszczone, las na horyzoncie to płaskie sylwetki.
-- Paczka urosła z 349 do 385 MB (wszystkie pory i tryby razem; przeglądarka pobiera tylko używane). `scene.glb` ma 90 MB, `stacja.glb` 18 MB. Pliki powyżej 90 MB dzielą się same, bo GitHub nie przyjmuje większych niż 100 MB.
+- Paczka urosła z 349 do 388 MB (wszystkie pory i tryby razem; przeglądarka pobiera tylko używane). `scene.glb` ma 90 MB, `stacja.glb` 18 MB. Pliki powyżej 90 MB dzielą się same, bo GitHub nie przyjmuje większych niż 100 MB.
 - Okna i drzwi parteru w niskiej części stacji są zasłonięte płytami, a do budynku nie da się wejść.
 - Relief na ryngrafie jest słabo czytelny.
-- Lodówka ma kształt i napisy modelu „Morozko-10”, nie tej z nagrania. Nie ma lampki w środku.
+- Lodówka ma kształt i napisy modelu „Morozko-10”, nie tej z nagrania. Miejsce lampki w środku jest dorobione.
 - Szybko poruszające się firanki i skrzydła TAA wygładza słabiej niż resztę obrazu.
 
-**Niesprawdzone:** prawdziwy pad, brzmienie i głośność nagrań (testy mierzą tylko poziom i dobór), RTX 4060, inne przeglądarki niż Chrome.
+**Niesprawdzone:** prawdziwy pad, brzmienie i głośność nagrań oraz syntetycznej zapałki, dmuchnięcia i brzęku (testy mierzą tylko poziom i dobór), RTX 4060, inne przeglądarki niż Chrome.
 
 ## 6. Założenia i pytania do rodziny
 

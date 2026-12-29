@@ -5,7 +5,7 @@ import numpy as np
 
 import bryla as B
 import telewizor
-from lib import fbm1, model, nrm, rot, szum2
+from lib import _Strefa, fbm1, model, nrm, rot, szum2
 from zewnatrz import DRZWI_SK, OKNA, pr
 
 W = B.WN; P0, PS, SU = B.PODLOGA, B.PODLOGA_SIEN, B.SUFIT; X0, X1, YK0, YK1, YP0, YP1 = (W[k] for k in ('x0', 'x1', 'yk0', 'yk1', 'yp0', 'yp1')); DP = (1.44, 2.28); HD = P0 + 1.84   # drzwi kuchnia → pokój
@@ -13,11 +13,13 @@ XS1, YS0, YS1 = B.XA - .13, .12, B.Y_SIEN - .06          # sień w świetle
 MATERIALY = {
     'tap_kuchnia': ('tapeta_kuchnia', 1.38, None, .85, 0, ''), 'tap_pokoj': ('tapeta_pokoj', 1.06, None, .85, 0, ''), 'podl_kuchnia': ('podloga', 1.8, None, .8, 0, ''), 'podl_pokoj': ('podloga_pokoj', 1.7, None, .55, 0, ''),
     'sufit': ('sufit', 1.6, None, .92, 0, ''), 'sien_ciemne': ('sien_ciemne', .95, None, .8, 0, ''), 'sien_deski': ('sien', 1.15, None, .75, 0, ''), 'drzwi_biale': ('drzwi_biale', 1.4, None, .5, 0, ''), 'chodnik': ('chodnik', 1, None, .95, 0, ''), 'narzuta': ('narzuta', 1, None, .92, 0, ''),
-    'pasy_zielone': ('pasy_zielone', .22, None, .93, 0, ''), 'mata': ('mata', 1, None, .95, 0, ''), 'orzech': ('orzech', 1.6, None, .38, 0, ''), 'meblowe': ('meblowe', 1.6, None, .33, 0, ''), 'boazeria': ('boazeria', 1.6, None, .4, 0, ''), 'jodelka': ('jodelka', .5, None, .32, 0, ''),
+    'pasy_zielone': ('pasy_zielone', .22, None, .93, 0, ''), 'mata': ('mata', 1, None, .95, 0, ''), 'orzech': ('orzech', 1.6, None, .38, 0, ''), 'meblowe': ('meblowe', 1.6, None, .33, 0, ''), 'boazeria': ('boazeria', 1.6, None, .4, 0, ''),
     'cerata': ('cerata', 1.4, None, .4, 0, ''), 'kafel_bialy': ('kafel_bialy', .6, None, .16, 0, ''), 'kafel_braz': ('kafel_braz', .7, None, .14, 0, ''), 'szklo_fakt': ('szklo_fakt', .4, None, .15, 0, ''), 'panterka': ('panterka', .55, None, .95, 0, ''),
     'plamy': ('plamy', 1, None, .9, 0, 'dwie alfa'), 'kilim': ('kilim', 1, None, .95, 0, ''), 'obraz_lodz': ('obraz_lodz', 1, None, .35, 0, ''), 'obraz_mb': ('obraz_mb', 1, None, .3, 0, ''),
     'krem': ('krem', 1.2, None, .4, 0, ''), 'krem_kr': ('krem_kr', .5, None, .5, 0, ''), 'drzwi_biale_kr': ('drzwi_biale_kr', .5, None, .5, 0, ''), 'plast_krem': ('plast_krem', .5, None, .4, 0, ''), 'plast_zolty': (None, 1, (.55, .42, .08), .4, 0, ''),
     'klepisko': ('klepisko', 1.6, None, .95, 0, ''), 'schodek': ('schodek', 1.1, None, .9, 0, ''), 'glosnik': ('glosnik', .12, None, .95, 0, ''), 'skala': ('skala', 1, None, .15, 0, ''), 'zarowka_kuchnia': (None, 1, (.10, .10, .10), .4, 0, ''), 'zarowka_pokoj': (None, 1, (.10, .10, .10), .4, 0, ''),
+    # powierzchnie skrzydeł i wnęk, światło na wierzchołkach (lista WIERZCH w narzedzia/bake.sh)
+    'krem_w': ('krem', 1.2, None, .4, 0, ''), 'krem_w_kr': ('krem_kr', .5, None, .5, 0, ''), 'orzech_w': ('orzech', 1.6, None, .38, 0, ''), 'jodelka_w': ('jodelka', 1, None, .32, 0, ''), 'meblowe_w': ('meblowe', 1.6, None, .33, 0, ''), 'szklo_fakt_w': ('szklo_fakt', .4, None, .15, 0, ''), 'szyba_w': (None, 1, (.75, .82, .80), .06, 0, 'szyba'), 'ciemne_w': (None, 1, (.018, .016, .014), 1, 0, ''),
     # pobrane modele: narzedzia/modele.py
     'trzonek': ('zarowka', 1, None, .4, 0, 'dwie'), 'banka_kuchnia': ('banka', 1, None, .1, 0, 'dwie alfa'), 'banka_pokoj': ('banka', 1, None, .1, 0, 'dwie alfa'), 'czajnik': ('czajnik', 1, None, .2, 0, 'dwie'), 'kubek': ('kubek', 1, None, .2, 0, ''), 'krzeslo': ('krzeslo', 1, None, .6, 0, ''), 'czajnik_pokr': ('czajnik_pokr', 1, None, .2, 0, 'dwie'),
     'garnek': ('garnek', 1, None, .2, 0, ''), 'garnek_pokr': ('garnek_pokr', 1, None, .3, 0, ''), 'termos': ('termos', 1, None, .35, 0, ''), 'lopata': ('lopata', 1, None, .7, 0, ''),
@@ -44,6 +46,54 @@ def zarowka(Z, x, y, izba):
     """Goła żarówka na przewodzie: oprawka, gwint wkręcony do połowy, bańka w dół. Środek światła w bake'u: narzedzia/warianty.sh."""
     Z.rurka('plast_czarny', [(x, y, SU), (x, y, SU - .32)], .003, 5); Z.toczony('plast_czarny', (x, y, SU - .40), [(0, .09), (.012, .085), (.018, .05), (.018, 0), (.0155, .001), (.0155, .02)], 16)
     for c, m in (('trzonek', 'trzonek'), ('banka', 'banka_' + izba), ('zarnik', 'zarowka_' + izba)): model(Z, 'zarowka', c, m, (x, y, SU - .402), rot((1, 0, 0), 180))
+
+
+def komora(Z, nazwa, mat, lo, hi, przod, polki=(), R=None, o=None, uv='swiat', krok=.05, opaska=None):
+    """Wnętrze szafki za drzwiczkami (strefa wneka_<nazwa>, światło liczone przy otwartych: narzedzia/bake.sh): ściany lo..hi od środka i półki na wysokościach polki; przod = ściana z drzwiczkami;
+    opaska = (y lica, szerokość): czoło ramy wokół otworu, bo rama wypalona przy zamkniętych drzwiczkach jest czarna.
+    Zwraca kontekst strefy, w którym układa się zawartość."""
+    lo, hi = np.array(lo, float), np.array(hi, float); st = _Strefa(Z, 'wneka_' + nazwa); k = dict(R=R, o=o, uv=uv, krok=krok)
+    with st:
+        for i, ax in enumerate('xyz'):
+            for s in (0, 1):
+                if '-+'[s] + ax == przod: continue
+                a, b = lo.copy(), hi.copy(); a[i], b[i] = (hi[i], hi[i] + .004) if s else (lo[i] - .004, lo[i]); Z.box(mat, a, b, bez=[t for t in ('-x', '+x', '-y', '+y', '-z', '+z') if t != '+-'[s] + ax], **k)
+        for z in polki: a, b = lo.copy(), hi.copy(); j = 'xy'.index(przod[1]); (b if przod[0] == '+' else a)[j] += -.025 if przod[0] == '+' else .025; a[2], b[2] = z - .014, z; Z.box(mat, a, b, faza=.002, **k)
+        if opaska:
+            y, e = opaska; y0, y1 = sorted((y, y - .001 if przod[0] == '+' else y + .001)); tyl = [t for t in ('-x', '+x', '-y', '+y', '-z', '+z') if t != przod]
+            for a, b in (((lo[0] - e, lo[2] - e), (lo[0], hi[2] + e)), ((hi[0], lo[2] - e), (hi[0] + e, hi[2] + e)), ((lo[0], lo[2] - e), (hi[0], lo[2])), ((lo[0], hi[2]), (hi[0], hi[2] + e))): Z.box(mat, (a[0], y0, a[1]), (b[0], y1, b[1]), bez=tyl, **k)
+    return st
+
+
+def szafa(Z, f, Rs, o, w, G, H):
+    """Fronty i wnętrze szafy w jej układzie: x wzdłuż frontu, y w głąb, z od podłogi; f przenosi punkty do izby."""
+    bx = lambda m, lo, hi, **k: Z.box(m, o + lo, o + hi, R=Rs, o=o, uv='drewno', krok=.10, **k); w3, y0, z0, z1 = w / 3, -.004, .11, H - .008; osi = lambda p: [float(t) for t in (p[0], p[2], -p[1])]
+
+    def drzwi(a, b, zam):      # rama, okleina w jodełkę z obu stron i zamek przy wolnej krawędzi
+        bx('orzech_w', (a, y0, z0), (b, .017, z1), faza=.004); T_ = b - a
+        for y, s in ((y0 - .0012, -1), (.0182, 1)):
+            q, z = np.meshgrid(lin(a + .010, b - .010, 7), lin(z0 + .010, z1 - .010, 20)); Z.siatka('jodelka_w', f(np.stack([q, np.full_like(q, y), z], -1)), uvs=np.stack([(q - a) / T_, (z - z0) / T_], -1), na=Rs @ (0, s, 0))
+        Z.toczony('chrom', f((zam, y0 - .001, .98)), [(.011, 0), (.010, .002), (.005, .003), (0, .003)], 14, Rs @ rot((1, 0, 0), 90)); bx('ciemne_w', (zam - .0015, y0 - .0052, .966), (zam + .0015, y0 - .0040, .982))
+    with _Strefa(Z, 'szafa'):
+        drzwi(.004, w3 - .002, .045); bx('orzech_w', (w3 - .010, .022, .10), (w3 + .010, G - .012, H)); bx('orzech_w', (.03, .022, .10), (w - .03, .034, z0 + .012)); bx('orzech_w', (.03, .022, H - .035), (w - .03, .034, H))
+    for n, a, b, os_, kat, zam, start in (('szafa_srodek', w3 + .002, 2 * w3 - .002, w3 + .002, -96, 2 * w3 - .045, 1), ('szafa_prawe', 2 * w3 + .002, w - .004, w - .004, 86, 2 * w3 + .045, 0)):
+        with Z.ruchome(n, f((os_, y0, 0)), kat, typ='szafa', wneka='szafa', start=start, srodek=osi(f(((a + b) / 2, 0, 1.0)))):
+            drzwi(a, b, zam)
+            if start: bx('zelazo', (b - .032, .0186, z1 - .15), (b - .016, .0215, z1 - .03)); Z.rurka('zelazo', f([(b - .024, .026, z1 - .15), (b - .024, .026, z1 + .004)]), .0035, 8, True)      # zasuwka od środka
+    L = type('L', (), dict(kafel=Z.kafel, siatka=lambda s, m, P, uvs=None, na=None: Z.siatka(m, f(np.clip(P, (0, .040, 0), (w, .440, H))), uvs=uvs, na=Rs @ np.array(na, float)), rurka=lambda s, m, P, *a, **k: Z.rurka(m, f(P), *a, **k)))()
+    xa, xb = w3 + .012, w - .032
+    with komora(Z, 'szafa', 'orzech_w', o + (xa, .034, .102), o + (xb, G - .014, H - .002), '-y', R=Rs, o=o, uv='drewno', krok=.08, opaska=(o[1] + .0215, .018)):
+        bx('orzech_w', (xa, .045, 1.52), (xb, G - .014, 1.54), faza=.002); L.rurka('chrom', [(xa, .235, 1.47), (xb, .235, 1.47)], .010, 10)
+        #      materiał, x na drążku, długość, szerokość góra/dół, grubość, fałdy, skręt wieszaka [°]
+        for i, (mm, x, h, w0, w1, gl, fa, sk) in enumerate((('sukno_turk', .065, .66, .30, .33, .085, 4, 16), ('plaszcz_braz', .150, 1.02, .31, .35, .100, 5, 10), ('koszula_jasna', .240, .78, .30, .31, .075, 6, 14), ('sukno_ciemne', .335, .80, .32, .34, .110, 4, 18), ('posciel_szara', .430, 1.05, .32, .35, .095, 5, 8),
+                ('koszula', .530, .74, .30, .31, .080, 6, 15), ('plaszcz_ciemny', .640, 1.10, .32, .36, .125, 5, 12), ('sukno_roz', .745, .70, .28, .32, .085, 7, 17), ('dzins', .845, .92, .30, .30, .080, 3, 9), ('plaszcz_braz', .950, .98, .31, .35, .105, 4, 13))):
+            c = np.array([xa + x, .235, 1.405]); Rk = rot((0, 0, 1), -.45 * sk); K = type('K', (), dict(kafel=Z.kafel, siatka=lambda s, m, P, uvs=None, na=None: L.siatka(m, (P - c) @ Rk.T + c, uvs=uvs, na=Rk @ np.array(na, float)), rurka=lambda s, m, P, *a, **k: L.rurka(m, (np.array(P) - c) @ Rk.T + c, *a, **k)))()
+            ubranie(K, mm, c + (0, 0, .008), h, w0, w1, .82 * gl, fa, seed=i + 3, n=(72, 26), kant=.45); q = lin(0, np.pi * 1.35, 9)
+            L.rurka('zelazo', np.concatenate([[c + (0, 0, .0)], c + np.stack([0 * q, -.016 * np.cos(q - np.pi * .35), .065 + .016 * np.sin(q - np.pi * .35)], -1)]), .0016, 5); K.rurka('meblowe_w', [c + (0, -w0 * .46, -.035), c + (0, -w0 * .2, -.004), c + (0, 0, .004), c + (0, w0 * .2, -.004), c + (0, w0 * .46, -.035)], .006, 7)
+            if i in (0, 3, 6): rekaw(K, mm, [c + (0, -.125, -.030), c + (-.012, -.147, -.30), c + (-.004, -.137, -.545 - .06 * (i == 6))], (.052, .046, .037), seed=i)
+        zwis(L, 'recznik', (xa + .10, .10, 1.482), (xa + .155, .10, 1.482), .30, 1, .010, .02, (14, 14), seed=5, norm=(0, -1, 0)); zwis(L, 'sukno_nieb', (xa + .18, .066, 1.484), (xa + .29, .066, 1.484), .46, 2, .012, .03, (22, 18), seed=8, norm=(0, -1, 0))
+        for mm, x0_, x1_ in (('recznik', .10, .155), ('sukno_nieb', .18, .29)): q, y = np.meshgrid(lin(xa + x0_, xa + x1_, 8), lin(.066 if mm == 'sukno_nieb' else .10, .37, 12)); L.siatka(mm, np.stack([q, y, 1.484 + .012 * np.sin((y - .066) / .304 * np.pi)], -1), uvs=np.stack([q, y], -1), na=(0, 0, 1))      # przewieszone przez wieszaki
+        for mm, x, z, l, h, sd in (('posciel_szara', .20, 1.60, .30, .12, 14), ('sukno_ciemne', .42, 1.61, .24, .13, 5), ('posciel', .74, 1.59, .36, .10, 6), ('sukno_nieb', .76, 1.68, .30, .07, 7), ('sukno_roz', .30, .18, .36, .15, 8), ('posciel_szara', .82, .17, .34, .13, 9)): poducha(Z, mm, f((xa + x, .235, z)), l, .30, h, Rs, 14, .04, sd)
 
 
 def lodowka(Z, x, y, h):
@@ -122,11 +172,11 @@ def materac(Z, mat, c, w, d, h, R=None, r=.055, wyp=.014, n=72):
         y, z = np.meshgrid(lin(-d / 2 + r, d / 2 - r, 6), lin(-h / 2 + r, h / 2 - r, 4)); Z.siatka(mat, np.stack([np.full_like(y, s_ * w / 2), y, z], -1) @ R.T + c, uvs=np.stack([(y if h < d else z) / T_, z / T_ if h < d else y / T_], -1), na=R @ (s_, 0, 0))
 
 
-def ubranie(Z, mat, c, h, w0, w1, gl, fald=5, seed=0, sciana=None, n=(96, 44), skos=.0, pochyl=.0):
-    """Ubranie na haku: zamknięty płat, wąski u góry, rozchodzący się w fałdy; c = punkt zawieszenia, szerokość wzdłuż y."""
+def ubranie(Z, mat, c, h, w0, w1, gl, fald=5, seed=0, sciana=None, n=(96, 44), skos=.0, pochyl=.0, kant=1.0):
+    """Ubranie na haku: zamknięty płat, wąski u góry, rozchodzący się w fałdy; c = punkt zawieszenia, szerokość wzdłuż y; kant < 1 = pełniejszy przekrój, gdy ubranie widać od brzegu."""
     q, t = np.meshgrid(lin(0, 2 * np.pi, n[0]), lin(0, 1, n[1])); ra = np.sqrt(np.clip(t / .26, 0, 1)); w = w0 + (w1 - w0) * (.70 * ra + .30 * t); g_ = gl * (.35 + .65 * ra)
     f = 1 + (.10 + .16 * t) * np.sin(fald * q + 2.2 * np.sin(2 * t + seed) + seed) + (.06 + .20 * t) * szum2(np.cos(q) * 1.6 + 5, np.sin(q) * 1.6 + t * 1.3, seed + 3, 1.4, 3) * 2; zm = .012 * szum2(q * 2.2 + t * 3, t * 5, seed + 9, 1, 4) * 2 + .010 * np.sin(9 * q + 7 * t + seed) * np.exp(-t * 4)
-    y = c[1] + .5 * w * np.cos(q) * f + skos * t + .02 * np.sin(3 * t + seed); x = c[0] + .5 * g_ * np.sin(q) * f + zm; z = c[2] - h * t * (1 + pochyl * np.cos(q) + .10 * szum2(np.cos(q) * 1.3 + 2, np.sin(q) * 1.3, seed, 1, 2) * t) - .05 * np.abs(np.cos(q)) ** 2 * ra * (1 - t)
+    y = c[1] + .5 * w * np.cos(q) * f + skos * t + .02 * np.sin(3 * t + seed); x = c[0] + .5 * g_ * np.sign(np.sin(q)) * np.abs(np.sin(q)) ** kant * f + zm; z = c[2] - h * t * (1 + pochyl * np.cos(q) + .10 * szum2(np.cos(q) * 1.3 + 2, np.sin(q) * 1.3, seed, 1, 2) * t) - .05 * np.abs(np.cos(q)) ** 2 * ra * (1 - t)
     if sciana is not None: x = np.minimum(x, sciana - .004 - .01 * (1 - np.abs(np.sin(q))))
     m = n[0] // 2; T_ = Z.kafel.get(mat, 1); U = np.stack([q / (2 * np.pi) * 2 * w1 / T_, t * h / T_], -1)
     for a, b, na in ((0, m + 1, (1, 0, 0)), (m, n[0], (-1, 0, 0))): Z.siatka(mat, np.stack([x, y, z], -1)[:, a:b], uvs=U[:, a:b], na=na)
@@ -281,16 +331,10 @@ def pokoj(Z):
     # krzesła (pościel, torba i folia z nagrań pominięte: leżały tam tylko do wyprowadzki)
     krzeslo(Z, (2.02, 5.38), 104); krzeslo(Z, (2.72, 4.86), 100)
     wlacznik(Z, (1.27, YP0, P0 + 1.42), (0, 1, 0), 2); wlacznik(Z, (X1, 1.02, P0 + 1.42), (-1, 0, 0))
-    # szafa (trzydrzwiowa, środek otwarty) ustawiona skośnie do narożnika
+    # szafa ustawiona skośnie do narożnika (kadry 155–157 s): troje drzwi w jodełkę, środkowe odchylone; lewych tapczan nie pozwala otworzyć
     A, C = np.array([3.05, 6.86]), np.array([3.82, 5.30]); d = nrm(C - A); w = np.linalg.norm(C - A); kat = np.degrees(np.arctan2(d[1], d[0])); o = np.array([*A, P0]); Rs = rot((0, 0, 1), kat); bx = lambda m, lo, hi, **k: Z.box(m, o + lo, o + hi, R=Rs, o=o, uv=k.pop('uv', 'drewno'), **k); G, H = .46, 1.84; f = lambda p: np.array(p, float) @ Rs.T + o
-    bx('orzech', (0, .02, 0), (.03, G, H)); bx('orzech', (w - .03, .02, 0), (w, G, H)); bx('orzech', (-.02, -.015, H), (w + .02, G + .02, H + .035), faza=.008); bx('orzech', (0, .0, 0), (w, G, .10), faza=.004); bx('orzech', (0, G - .012, .1), (w, G, H)); d1, d2 = (.30, .30 + .50), (w - .10 - .50, w - .10)
-    for a, b in ((0, d1[0]), (d2[1], w)): bx('orzech', (a, -.004, .10), (b, .025, H), faza=.004)
-    for a, b in ((d1[1] - .01, d1[1] + .012), (d2[0] - .012, d2[0] + .01)): bx('orzech', (a, .025, .1), (b, G - .012, H))
-    for a, b in (d1, d2):
-        bx('orzech', (a, -.004, .11), (b, .017, H - .008), faza=.004); q = [f((a + .012, -.0055, .12)), f((b - .012, -.0055, .12)), f((b - .012, -.0055, H - .018)), f((a + .012, -.0055, H - .018))]; Z.faces('jodelka', [np.array(q)], uvs=[np.array([(0, 0), (1, 0), (1, (H - .14) / (b - a)), (0, (H - .14) / (b - a))])]); Z.box('chrom', f((b - .035 if a < w / 2 else a + .03, -.018, .95)) - .004, f((b - .035 if a < w / 2 else a + .03, -.006, 1.0)) + .004)
-    bx('orzech', (d1[1], .03, 1.52), (d2[0], G - .02, 1.54)); Z.rurka('chrom', f([(d1[1], .22, 1.47), (d2[0], .22, 1.47)]), .010, 8); m = (d1[1], d2[0]); L_ = m[1] - m[0]
-    for i, (mm, h) in enumerate((('sukno_turk', .62), ('posciel_szara', 1.0), ('sukno_roz', .30), ('sukno_nieb', .55), ('sukno_ciemne', .95), ('posciel_szara', .9), ('sukno_ciemne', .8))): q = m[0] + L_ * (i + .7) / 7.6; zwis(Z, mm, f((q - .012, .06, 1.42)), f((q + .014, .38, 1.42)), h, 2, .016, .05, (24, 12), seed=i, norm=Rs @ (-1, 0, 0) if i < 3 else Rs @ (-1, 0, 0))
-    poducha(Z, 'posciel_szara', f((m[0] + L_ * .4, .2, 1.60)), .30, .28, .13, Rs, 14, .06); poducha(Z, 'sukno_ciemne', f((m[0] + L_ * .7, .2, 1.61)), .24, .28, .14, Rs, 14, .06, 5); poducha(Z, 'sukno_roz', f((m[0] + L_ * .5, .22, .18)), .34, .3, .16, Rs, 14, .06, 7)
+    bx('orzech', (0, .02, 0), (.03, G, H)); bx('orzech', (w - .03, .02, 0), (w, G, H)); bx('orzech', (-.02, -.015, H), (w + .02, G + .02, H + .035), faza=.008); bx('orzech', (0, .0, 0), (w, G, .10), faza=.004); bx('orzech', (0, G - .012, .1), (w, G, H))
+    szafa(Z, f, Rs, o, w, G, H)
     # pufa
     n = 36; q, zz = np.meshgrid(lin(0, 2 * np.pi, n + 1), lin(0, 1, 14)); rr = .235 * (1 - .10 * zz) * np.where(zz > .86, np.sqrt(np.clip(1 - ((np.maximum(zz, .86) - .86) / .14) ** 2, 0, 1)) * .25 + .75 * (zz < .995), 1) * (1 + .02 * np.sin(q * 7)); Z.siatka('panterka', np.stack([4.15 + rr * np.cos(q), 5.13 + rr * np.sin(q), P0 + .80 * zz], -1), uvs=np.stack([q * .235 / .55, zz * .8 / .55], -1)); Z.toczony('panterka', (4.15, 5.13, P0 + .795), [(.18, 0), (.12, .015), (0, .02)], 24)
     # koło rowerowe oparte o pufę (kadr 244 s)

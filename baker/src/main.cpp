@@ -45,8 +45,9 @@ static void printUsage() {
       "                     default there: two-sided alpha-tested materials\n"
       "  --vertex-materials NAMES  trace these, but store irradiance per vertex (_IRR) instead of atlas texels\n"
       "  --vertex-spp N     paths per vertex (default 128)\n"
-      "  --only PREFIX      light just the vertex-lit primitives whose name starts with PREFIX, in the whole scene, and\n"
-      "                     write them to PREFIX.gltf (to swap one object in an existing bake)\n"
+      "  --only PREFIXES    light just the vertex-lit primitives whose names start with one of PREFIXES, in the whole scene,\n"
+      "                     and write them to PREFIXES.gltf (to swap an object in an existing bake)\n"
+      "  --hide PREFIXES    leave out the primitives whose names start with one of these (doors, to light a cupboard inside)\n"
       "  --density M=F,...  lightmap texel density factor per material (default 1)\n"
       "  --probe-box X,Y,Z X,Y,Z  limit the probe grid to this box\n"
       "  --ground R,G,B     radiance from below the horizon (default 0.12,0.11,0.10)\n"
@@ -90,7 +91,7 @@ int main(int argc, char** argv) {
   BakeOptions opt;
   Lighting light;
   float sunAz = 30, sunEl = 58;
-  std::vector<std::string> dropNames, noBakeNames, probeNames, vertexNames, translucentNames, densitySpecs;
+  std::vector<std::string> dropNames, noBakeNames, probeNames, vertexNames, translucentNames, densitySpecs, hiddenNames;
   std::string only;
   bool keepBlend = false;
   float scale = 1;
@@ -141,6 +142,7 @@ int main(int argc, char** argv) {
     else if (a == "--vertex-materials") vertexNames = splitNames(next());
     else if (a == "--vertex-spp") opt.vertexSpp = std::atoi(next());
     else if (a == "--only") only = next();
+    else if (a == "--hide") hiddenNames = splitNames(next());
     else if (a == "--density") densitySpecs = splitNames(next());
     else if (a == "--probe-box") {
       opt.probeBoxSet = true;
@@ -181,9 +183,12 @@ int main(int argc, char** argv) {
   auto named = [&](const std::vector<std::string>& list, int mat) {
     return std::find(list.begin(), list.end(), scene.mats[mat].name) != list.end();
   };
+  auto startsWith = [](const std::string& name, const std::vector<std::string>& prefixes) {
+    return std::any_of(prefixes.begin(), prefixes.end(), [&](const std::string& s) { return name.rfind(s, 0) == 0; });
+  };
   size_t dropped = 0, notBaked = 0;
   for (size_t i = 0; i < scene.prims.size();) {
-    if (named(dropNames, scene.prims[i].material)) {
+    if (named(dropNames, scene.prims[i].material) || startsWith(scene.prims[i].name, hiddenNames)) {
       scene.prims.erase(scene.prims.begin() + long(i));
       ++dropped;
       continue;
@@ -248,7 +253,7 @@ int main(int argc, char** argv) {
   }
 
   if (!only.empty()) {  // no first lightmap pass here, so the paths go all the way instead of ending in `gather`
-    for (auto& p : scene.prims) p.vertexLit = p.vertexLit && p.name.rfind(only, 0) == 0;
+    for (auto& p : scene.prims) p.vertexLit = p.vertexLit && startsWith(p.name, splitNames(only.c_str()));
     bakeVertices(scene, light, opt);
     scene.prims.erase(std::remove_if(scene.prims.begin(), scene.prims.end(), [](const Primitive& p) { return !p.vertexLit; }), scene.prims.end());
     return !scene.prims.empty() && writeGltf(scene, outDir, only) ? 0 : 1;

@@ -20,11 +20,13 @@
 //   ruch=okno_W3_l,drzwi_dwor       skrzydła przestawione na starcie (nazwy z ruch.json); ruch=palenisko = ogień w piecu
 //   kolysanie=0..2                  siła kołysania kamery przy chodzeniu i oddechu w miejscu (domyślnie 1)
 //   tv=1|2                          telewizor w pokoju od razu włączony na tym programie
+//   nafta=1                         lampa naftowa na lodówce od razu zapalona
+//   start=0                         szafa na starcie zamknięta (domyślnie środkowe drzwi otwarte, jak na nagraniu)
 //   lustro=0                        lustro w pokoju bez odbicia (profilowanie)
 //   taa=0                           bez wygładzania w czasie, za to MSAA 4× (porównania, profilowanie)
 //   film=0..1                       ziarno, winieta, rozszczepienie barw i poświata obiektywu (domyślnie 1, klawisz F)
 //   kamera=2013                     obraz jak z nagrań: balans bieli, ostrzenie, przepalenia, kompresja (klawisz K)
-// Sterowanie: klik = chodzenie (pointer lock), WASD / strzałki, Shift bieg, C kucanie, Esc koniec; E drzwi, okna, włączniki, telewizor i ogień w piecu,
+// Sterowanie: klik = chodzenie (pointer lock), WASD / strzałki, Shift bieg, C kucanie, Esc koniec; E drzwi, okna, szafki, włączniki, telewizor, lampa naftowa i ogień w piecu,
 // L żarówka w izbie, T pora dnia, P pogoda, M dźwięk, F obraz filmowy/surowy, H panel, [ ] ekspozycja.
 // Pad Xbox: gałki chodzenie i rozglądanie, LT lub L3 bieg, A drzwi/okna/włączniki, B kucanie, X żarówka, Y pora dnia,
 // RB pogoda, LB dźwięk, krzyżak w górę obraz filmowy, View panel, Menu wejście i wyjście.
@@ -45,6 +47,7 @@ import { Celownik, CZAS_RUCHU, Skrzydla } from './akcje.js';
 import { Firanki } from './firanki.js';
 import { Kurz, Pylki } from './kurz.js';
 import { Ogien } from './ogien.js';
+import { LampaNaftowa, LampkaLodowki } from './lampki.js';
 import { PROGRAMY, Telewizor } from './telewizor.js';
 import { Pad } from './pad.js';
 import { odmiana, wczytajDetale } from './materialy.js';
@@ -157,8 +160,8 @@ root.traverse((o) => {
   }
   const vertexIrr = !!o.geometry.attributes._irr;
   // Skrzydła mają własne kopie materiałów (własny obrót w shaderze), program zostaje wspólny
-  const { skrzydlo, wneka } = o.userData, ruch = skrzydlo ? { probes, obrot: skrzydlo.obrot, poza: skrzydlo.poza, srodek: skrzydlo.miejsce }
-    : wneka ? { probes, obrot: new THREE.Matrix3(), poza: wneka.poza, srodek: { value: new THREE.Vector3(...wneka.przed) }, wneka: true } : null;
+  const { skrzydlo, wneka } = o.userData, ruch = skrzydlo ? { probes, obrot: skrzydlo.obrot, poza: skrzydlo.poza, srodek: skrzydlo.miejsce, udzial: skrzydlo.typ === 'szafka' ? 0.55 : undefined }
+    : wneka ? { probes, obrot: new THREE.Matrix3(), poza: wneka.poza, srodek: { value: new THREE.Vector3(...wneka.skrzydla[0].przed ?? [0, 0, 0]) }, wneka: vertexIrr ? 'wypalona' : 'sondy' } : null;
   if (ruch) o.material = Object.assign(o.material.clone(), { userData: { ruch: true } });
   const lit = o.material;
   if (isGlass(lit) && !lit.userData.glass) {
@@ -203,6 +206,10 @@ if (!OKOLICA) {
 }
 const colliders = [];
 root.traverse((o) => {
+  if (o.userData.skrzydlo?.typ.startsWith('szaf')) { // drzwiczki mebli: otwarte nie wadzą, a do środka i tak się nie wchodzi, więc zatrzymuje bryła w pozie zamkniętej
+    colliders.push(Object.assign(new THREE.Mesh(o.geometry, o.material), { userData: { skrzydlo: o.userData.skrzydlo } }));
+    return;
+  }
   if (o.isMesh && o.visible && ((o.geometry.attributes.uv1 && o.material.lightMap) || SOLID.test(o.material.name))) colliders.push(o);
 });
 if (params.has('ukryj')) { // profilowanie: ile kosztuje dany materiał
@@ -222,10 +229,11 @@ const otwarcie = (p) => {
   return Math.min(1, nazwy.reduce((s, n) => { const x = skrzydla.poz(n); return s + (x && skrzydla.otwarte(x) ? (n === 'drzwi_kuchnia' ? 0.25 : 0.6) : 0); }, 0));
 };
 const dzwiek = new Dzwiek(wewnatrz, otwarcie);
-let ekran = null;
-root.traverse((o) => { if (o.isMesh && o.material.name === 'tv_ekran') ekran = o; });
+let ekran = null, klosz = null;
+root.traverse((o) => { if (o.isMesh && o.material.name === 'tv_ekran') ekran = o; if (o.isMesh && o.material.name === 'banka_lampy') klosz = o; });
 const tv = ekran ? new Telewizor(ekran, dzwiek) : null; // brak w starszych bake'ach
-const celownik = new Celownik(camera, skrzydla, colliders, swiatlo, tv ? [tv] : []);
+const nafta = klosz ? new LampaNaftowa(scene, klosz, dzwiek) : null;
+const celownik = new Celownik(camera, skrzydla, colliders, swiatlo, [tv, nafta].filter(Boolean));
 for (const s of skrzydla.lista) for (const o of s.siatki) o.geometry.boundsTree ??= (o.geometry.computeBoundsTree(), o.geometry.boundsTree);
 
 // Wiatr szarpie najbliższym otwartym oknem; w deszczu mocniej
@@ -250,6 +258,7 @@ const otwory = ['okno_W1', 'okno_W2', 'okno_W3'].map((para) => {
   return b;
 });
 const ogien = skrzydla.poz('palenisko') ? new Ogien(scene, skrzydla.poz('palenisko')) : null; // brak w starszych bake'ach
+const lampkaLodowki = skrzydla.poz('lodowka') ? new LampkaLodowki(scene, skrzydla.poz('lodowka')) : null;
 const kurz = new Kurz(scene, [...otwory, new THREE.Box3(new THREE.Vector3(4.93, -0.2, 0), new THREE.Vector3(5.72, 1.5, 0))]);
 const pylki = new Pylki(scene, new THREE.Box3(new THREE.Vector3(-0.1, -1, -7.6), new THREE.Vector3(7.3, 4, 0.05)));
 
@@ -278,7 +287,7 @@ swiatlo.poZmianie = () => {
   droOdbarwienie.value = pal ? 0.08 : swiatlo.pogoda === 'słońce' && !noc ? 0.15 : 0.6;
   for (const { lit } of materials.values()) {
     // Żarnik jest cienki i bardzo jasny, a blask wypełnia całą bańkę
-    const [, czesc, n] = /^(zarowka|banka)_(\w+)$/.exec(lit.name) ?? [];
+    const [, czesc, n] = /^(zarowka|banka)_(kuchnia|pokoj)$/.exec(lit.name) ?? [];
     if (n) { lit.emissive.setRGB(1, 0.62, 0.28); lit.emissiveIntensity = !swiatlo.lampy.has(n) ? 0 : czesc === 'zarowka' ? 220 : 0.7; }
   }
   pipeline.zebrane = 0;
@@ -301,10 +310,10 @@ const przelaczLampe = (n) => {
 };
 const przelaczSkrzydlo = (s) => {
   skrzydla.przelacz(s);
-  dzwiek.skrzydlo(s.typ, !skrzydla.otwarte(s), CZAS_RUCHU[s.typ], kierunekPan(s.miejsce.value));
+  dzwiek.skrzydlo(s.typ, !skrzydla.otwarte(s), CZAS_RUCHU[s.typ], kierunekPan(s.miejsce.value), s.nazwa.startsWith('kredens_gora'));
   if (s.typ === 'piec') applyMode(); // przycisk w menu
 };
-const przelaczTv = (program) => { dzwiek.start(); if (program === undefined) tv.dalej(); else tv.ustaw(program); applyMode(); };
+const przelaczRzecz = (r, ...co) => { dzwiek.start(); r.przelacz(...co); applyMode(); }; // telewizor, lampa naftowa
 const nastepny = (lista, x) => lista[(lista.indexOf(x) + 1) % lista.length];
 walker.onchange = () => { if (walker.active) dzwiek.start(); applyMode(); };
 for (const n of ['pointerdown', 'keydown']) addEventListener(n, () => { if (dzwiek.ctx) dzwiek.start(); }); // wznowienie po starcie padem
@@ -329,13 +338,18 @@ if (ogien) {
   b.dataset.pole = 'ogien';
   b.onclick = () => przelaczSkrzydlo(ogien.skrzydlo);
 }
+if (nafta) {
+  const b = menu.lastElementChild.appendChild(Object.assign(document.createElement('button'), { textContent: 'lampa naftowa', type: 'button' }));
+  b.dataset.pole = 'nafta';
+  b.onclick = () => przelaczRzecz(nafta);
+}
 if (tv) {
   const rzad = menu.appendChild(document.createElement('div'));
   rzad.append(Object.assign(document.createElement('span'), { textContent: 'Telewizor' }));
   PROGRAMY.forEach((n, i) => {
     const b = rzad.appendChild(Object.assign(document.createElement('button'), { textContent: n, type: 'button' }));
     Object.assign(b.dataset, { pole: 'tv', o: i });
-    b.onclick = () => przelaczTv(tv.wl && tv.program === i ? null : i);
+    b.onclick = () => przelaczRzecz(tv, tv.wl && tv.program === i ? null : i);
   });
 }
 if (OKOLICA) {
@@ -358,11 +372,11 @@ function applyMode() {
     if (!m) return;
     o.material = mode === 'irradiance' ? m.white : mode === 'mask' ? maskMaterial : m.lit;
   });
-  const j = OKOLICA ? ' · J stacja/dom' : '', opis = walker.active ? `WASD chodzenie · Shift bieg · C kucanie · E drzwi, okna, światło · T pora · P pogoda · M dźwięk · F obraz · K kamera z 2013${j} · H panel · Esc koniec`
-    : `kliknij, aby wejść (na padzie: Menu)\nWASD i mysz, Shift bieg, C kucanie · E drzwi, okna, włączniki, telewizor · L żarówka\nT pora dnia · P pogoda · M dźwięk · F obraz filmowy · K kamera z 2013${j} · H panel · Esc koniec\n` +
-      `Pad: gałki, LT bieg, B kucanie · A drzwi, okna, włączniki · X żarówka\nY pora dnia · RB pogoda · LB dźwięk · View panel${OKOLICA ? ' · krzyżak w dół stacja/dom' : ''} · Menu koniec`;
+  const j = OKOLICA ? ' · J stacja/dom' : '', opis = walker.active ? `WASD chodzenie · Shift bieg · C kucanie · E drzwi, okna, szafki, światło · T pora · P pogoda · M dźwięk · F obraz · K kamera z 2013${j} · H panel · Esc koniec`
+    : `kliknij, aby wejść (na padzie: Menu)\nWASD i mysz, Shift bieg, C kucanie · E drzwi, okna, szafki, włączniki, telewizor, lampa · L żarówka\nT pora dnia · P pogoda · M dźwięk · F obraz filmowy · K kamera z 2013${j} · H panel · Esc koniec\n` +
+      `Pad: gałki, LT bieg, B kucanie · A drzwi, okna, szafki, włączniki · X żarówka\nY pora dnia · RB pogoda · LB dźwięk · View panel${OKOLICA ? ' · krzyżak w dół stacja/dom' : ''} · Menu koniec`;
   menu.hidden = walker.active || params.get('hud') === '0';
-  for (const b of menu.querySelectorAll('button[data-pole]')) b.setAttribute('aria-pressed', b.dataset.pole === 'ogien' ? ogien.pali : b.dataset.pole === 'tv' ? tv.wl && tv.program === Number(b.dataset.o) : b.dataset.pole === 'lampy' ? swiatlo.lampy.has(b.dataset.o) : swiatlo[b.dataset.pole] === b.dataset.o);
+  for (const b of menu.querySelectorAll('button[data-pole]')) b.setAttribute('aria-pressed', b.dataset.pole === 'ogien' ? ogien.pali : b.dataset.pole === 'nafta' ? nafta.wl : b.dataset.pole === 'tv' ? tv.wl && tv.program === Number(b.dataset.o) : b.dataset.pole === 'lampy' ? swiatlo.lampy.has(b.dataset.o) : swiatlo[b.dataset.pole] === b.dataset.o);
   hud.textContent = !panel ? opis : `${MODE_LABEL[mode]}\n` +
     `bake: ${meta.width}×${meta.height}, ${meta.spp} spp, ${meta.bounces} odbić, ${meta.seconds} s\n` +
     `ekspozycja ${pipeline.ev >= 0 ? '+' : ''}${pipeline.ev.toFixed(2)} EV · 1 pełny · 2 irradiancja · 3 maska · [ ] EV · Q skala\n${opis}`;
@@ -380,6 +394,7 @@ function ostrz(dt) {
   const ciecie = cieciePrzed || pipeline.reset;
   if (ciecie || performance.now() - pomiarAt > 120) {
     pomiarAt = performance.now();
+    camera.updateMatrixWorld(); // po skoku kamery macierz jest jeszcze z poprzedniej klatki
     promien.setFromCamera(new THREE.Vector2(), camera);
     odleglosc = promien.intersectObjects(colliders, false)[0]?.distance ?? 40;
   }
@@ -392,7 +407,7 @@ const zmien = (pole, lista) => zmienSwiatlo({ [pole]: nastepny(lista, swiatlo[po
 const akcje = {
   KeyE: () => {
     const c = celownik.sprawdz();
-    if (c?.rzecz) przelaczTv();
+    if (c?.rzecz) przelaczRzecz(c.rzecz);
     else if (c?.izba) przelaczLampe(c.izba);
     else if (c) przelaczSkrzydlo(c.skrzydlo);
   },
@@ -445,8 +460,10 @@ function idzDo(nazwa) {
 const cam = params.get('cam')?.split(',').map(Number);
 if (cam?.length === 6) setCamera(cam.slice(0, 3), cam.slice(3));
 else idzDo(OKOLICA ? params.get('miejsce') : 'dom');
+if (params.get('start') !== '0') skrzydla.naStart();
 for (const n of params.get('ruch')?.split(',') ?? []) if (skrzydla.poz(n)) skrzydla.przelacz(skrzydla.poz(n), true);
 if (tv && ['1', '2'].includes(params.get('tv'))) tv.ustaw(Number(params.get('tv')) - 1, true);
+if (nafta && params.get('nafta') === '1') nafta.przelacz(true);
 const zListy = (n, l, d) => (l.includes(params.get(n)) ? params.get(n) : d);
 await swiatlo.ustaw({ pora: zListy('pora', PORY, 'dzień'), pogoda: zListy('pogoda', POGODY, params.get('pora') === 'złota godzina' ? 'słońce' : 'pochmurno'),
   lampy: new Set((params.get('lampy') ?? '').split(',').filter((n) => LAMPY.includes(n))) });
@@ -461,7 +478,7 @@ addEventListener('resize', () => {
 const timer = new THREE.Timer();
 const gpuTimer = new GpuTimer(renderer.getContext());
 window.__view = {
-  THREE, renderer, scene, camera, walker, pipeline, colliders, gpuTimer, meta, dzwiek, swiatlo, skrzydla, celownik, pad, kurz, firanki, ogien, tv, niebo, burza, lustro, zmienSwiatlo, przelaczLampe, przelaczSkrzydlo, setCamera,
+  THREE, renderer, scene, camera, walker, pipeline, colliders, gpuTimer, meta, dzwiek, swiatlo, skrzydla, celownik, pad, kurz, firanki, ogien, tv, nafta, lampkaLodowki, niebo, burza, lustro, zmienSwiatlo, przelaczLampe, przelaczSkrzydlo, setCamera,
   resetExposure: () => { pipeline.reset = true; },
   zrzut: () => renderer.domElement.toDataURL('image/jpeg', 0.93),
 };
@@ -479,14 +496,17 @@ renderer.setAnimationLoop(() => {
   kurz.update(dt, pipeline.sceneTarget.height);
   pylki.update(dt, pipeline.sceneTarget.height);
   dzwiek.update(camera.position, walker);
+  const ciemnaKuchnia = swiatlo.pora === 'noc' && !swiatlo.lampy.has('kuchnia');
+  if (nafta) nafta.update(dt, { ciemno: ciemnaKuchnia, pan: kierunekPan(nafta.miejsce) });
+  if (lampkaLodowki?.update(ciemnaKuchnia)) dzwiek.graj('pstryk', { glosnosc: 0.12, wysokosc: 1.5, pan: kierunekPan(lampkaLodowki.skrzydlo.miejsce.value) }); // wyłącznik krańcowy
   if (ogien) {
-    ogien.update(dt, swiatlo.pora === 'noc' && !swiatlo.lampy.has('kuchnia'));
+    ogien.update(dt, ciemnaKuchnia);
     const piec = ogien.skrzydlo.miejsce.value;
     dzwiek.ogien(ogien.moc, camera.position.distanceTo(piec) * (izba(camera.position) === 'kuchnia' ? 1 : 2.5), kierunekPan(piec)); // zza ściany ciszej
   }
   if (tv) tv.update(dt, { ciemno: swiatlo.pora === 'noc' && !swiatlo.lampy.has('pokoj'), dal: camera.position.distanceTo(tv.miejsce) * (izba(camera.position) === 'pokoj' ? 1 : 2.2), pan: kierunekPan(tv.miejsce) });
   pipeline.wnetrze += ((wewnatrz(camera.position) ? 1 : 0) - pipeline.wnetrze) * (pipeline.reset ? 1 : 1 - Math.exp(-dt * 3));
-  const jasnaIzba = swiatlo.lampy.has(izba(camera.position)) || (ogien?.moc > 0.5 && izba(camera.position) === 'kuchnia') || (tv?.wl && izba(camera.position) === 'pokoj'), noc = swiatlo.pora === 'noc' && !jasnaIzba ? 1 : 0; // przy żarówce i ogniu oko widzi barwy
+  const jasnaIzba = swiatlo.lampy.has(izba(camera.position)) || ((ogien?.moc > 0.5 || nafta?.moc > 0.5) && izba(camera.position) === 'kuchnia') || (tv?.wl && izba(camera.position) === 'pokoj'), noc = swiatlo.pora === 'noc' && !jasnaIzba ? 1 : 0; // przy żarówce i ogniu oko widzi barwy
   burza.update(dt, camera, jasnaIzba);
   ostrz(dt);
   pipeline.noc += (noc - pipeline.noc) * (pipeline.reset ? 1 : 1 - Math.exp(-dt * 2));

@@ -5,8 +5,8 @@ Wymiary pieca i trzonu: SfM kuchni (kadry 58–66 s), kafel 22,5×13,1 cm; meble
 import numpy as np
 
 import bryla as B
-from lib import model, nrm, rot, szum2
-from wnetrze import P0, SU, X1, YK0, YK1, kubek, lin, naczynie, plat, poducha, zawin, zwis
+from lib import _Strefa, model, nrm, rot, szum2
+from wnetrze import P0, SU, X1, YK0, YK1, komora, kubek, lin, naczynie, plat, poducha, zawin, zwis
 from zewnatrz import DRZWI_SK
 
 FAJ, SZCZ = ((3.43, 2.44), (3.05, 2.66)), (.034, .0575, .0905, .1160)      # środki palników i promienie szczelin między kręgami
@@ -166,12 +166,24 @@ def pokrywki(Z):
 
 
 def kredens(Z):
-    """Kredens przy ścianie południowej (kadry 28–35 s): blat pod granatowoturkusowym linoleum podwiniętym w fałdki, boczne szafeczki, górne drzwi z fakturowanym szkłem w falistych ramach, drewniana niecka na wierzchu."""
-    x0, x1 = 2.62, 3.70; w = (x1 - x0) / 3; ya, yf, zb = YK0 + .015, .600, .835; g = np.random.default_rng(21)
-    Z.box('ciemne', (x0 + .02, ya, P0), (x1 - .02, yf - .05, P0 + .06)); Z.box('krem', (x0, ya, P0 + .055), (x1, yf - .010, zb), faza=.003); Z.box('krem', (x0, yf - .012, .688), (x1, yf + .004, .702), faza=.002)
+    """Kredens przy ścianie południowej (kadry 28–35 s): blat pod granatowoturkusowym linoleum podwiniętym w fałdki, boczne szafeczki, górne drzwi z fakturowanym szkłem w falistych ramach, drewniana niecka na wierzchu.
+    Osiem drzwiczek otwiera się (nazwy kredens_<dol|bok|gora><nr>); rama frontu i drzwiczki mają światło na wierzchołkach."""
+    x0, x1 = 2.62, 3.70; w = (x1 - x0) / 3; ya, yf, zb = YK0 + .015, .600, .835
+    Z.box('ciemne', (x0 + .02, ya, P0), (x1 - .02, yf - .05, P0 + .06)); Z.box('krem', (x0, ya, P0 + .055), (x1, yf - .010, zb), faza=.003, bez=('+y',)); Z.box('krem', (x0, yf - .012, .688), (x1, yf + .004, .702), faza=.002)
+
+    def skrzydlo(nazwa, a, b, y, z, lewy):      # zawias przy a (lewy) albo b, oś na licu y
+        return Z.ruchome('kredens_' + nazwa, (a if lewy else b, y, 0), 92 if lewy else -92, typ='szafka', srodek=[(a + b) / 2, z, -y])
+
+    def rama(xs, zs, y, gr=.012):      # listwy frontu między drzwiczkami, licem na y
+        with _Strefa(Z, 'kredens'):
+            for a, b in xs: Z.box('krem_w', (a, y - gr, zs[0][0]), (b, y, zs[-1][1]), krok=.07)
+            for c, d in zs: Z.box('krem_w', (x0 + .004, y - gr - .0004, c), (x1 - .004, y - .0004, d), krok=.07)
     for i in range(3):
-        a, b = x0 + w * i + (.004 if i == 0 else .016), x0 + w * (i + 1) - (.004 if i == 2 else .016); Z.box('krem', (a, yf - .010, P0 + .065), (b, yf + .012, .682), faza=.006); Z.box('krem', (a, yf - .010, .708), (b, yf + .012, zb - .012), faza=.006); galka(Z, ((a + b) / 2, yf + .012, .765), kat=(12, -10, 5)[i])
-        if i != 1: q = b - .045 if i == 0 else a + .045; Z.toczony('zelazo', (q, yf + .012, .43), [(.010, 0), (.009, .003), (.004, .004), (.004, .016), (0, .017)], 14, Rx(-90)); Z.box('zelazo', (q - .002, yf + .026, .405), (q + .002, yf + .032, .438), R=Ry(20), faza=.001)
+        a, b = x0 + w * i + (.004 if i == 0 else .016), x0 + w * (i + 1) - (.004 if i == 2 else .016); Z.box('krem', (a, yf - .010, .708), (b, yf + .012, zb - .012), faza=.006); galka(Z, ((a + b) / 2, yf + .012, .765), kat=(12, -10, 5)[i])
+        with skrzydlo(f'dol{i}', a, b, yf + .012, .44, i != 2):
+            Z.box('krem_w', (a, yf - .009, P0 + .065), (b, yf + .012, .682), faza=.006, krok=.07)
+            if i != 1: q = b - .045 if i == 0 else a + .045; Z.toczony('zelazo', (q, yf + .012, .43), [(.010, 0), (.009, .003), (.004, .004), (.004, .016), (0, .017)], 14, Rx(-90)); Z.box('zelazo', (q - .002, yf + .026, .405), (q + .002, yf + .032, .438), R=Ry(20), faza=.001)
+    rama([(x0 + .004, x0 + .022), (x0 + w - .012, x0 + w + .012), (x0 + 2 * w - .012, x0 + 2 * w + .012), (x1 - .022, x1 - .004)], [(P0 + .058, P0 + .080), (.670, zb - .002)], yf - .010)
     # blat: płyta, linoleum, zakład z fałdkami; od strony drzwi kawałek płyty goły
     xa, xb, yb = x0 - .018, x1 + .018, yf + .035; Z.box('orzech', (xa, ya, zb), (xb, yb, zb + .020), uv='drewno', faza=.004); zl = zb + .0215; n = 220; X, Y = np.meshgrid(lin(xa - .002, xb, n), lin(ya, yb - .004, 26))
     pom = .0035 * np.clip(szum2(X * 7, Y * 3, 4, 1, 3) - .05, 0, 1) * np.clip((Y - ya) / .1, 0, 1); Z.siatka('linoleum', np.stack([X, Y, zl + pom], -1), na=(0, 0, 1)); xk = xb - .115; Xs = lin(xa - .002, xk, n)
@@ -179,23 +191,56 @@ def kredens(Z):
     Z.siatka('linoleum', np.stack([np.stack([Xs, np.broadcast_to(a, (n,)), b], -1) for a, b in Q]), na=(0, 1, 0)); Yb = lin(ya, yb + .003, 60); Z.siatka('linoleum', np.stack([np.stack([np.full(60, xa - .003 - .004 * s), Yb, zl - .001 - .034 * s + .004 * np.sin(Yb * 160) * s], -1) for s in lin(0, 1, 5)]), na=(-1, 0, 0))
     # szafeczki na blacie i plecy
     z0, z1, zn, yd, yg = zl, 1.235, 2.02, .455, .490; Z.box('krem', (x0, ya, z0), (x1, ya + .012, zn))
-    for a, b, s in ((x0, x0 + .335, 1), (x1 - .335, x1, -1)): Z.box('krem', (a, ya, z0 + .004), (b, yd - .016, z1), faza=.003); Z.box('krem', (a + .004, yd - .016, z0 + .010), (b - .004, yd, z1 - .004), faza=.006); galka(Z, (b - .040 if s > 0 else a + .040, yd, 1.07), kat=-9 * s)
+    for i, (a, b) in enumerate(((x0, x0 + .335), (x1 - .335, x1))):
+        s, zd = 1 - 2 * i, z0 + .028; Z.box('krem', (a, ya, z0 + .004), (b, yd - .016, z1), faza=.003, bez=('+y',))
+        with _Strefa(Z, 'kredens'): [Z.box('krem_w', p, q, krok=.07) for p, q in (((a + .003, yd - .028, z0 + .007), (a + .018, yd - .0164, z1 - .003)), ((b - .018, yd - .028, z0 + .007), (b - .003, yd - .0164, z1 - .003)), ((a + .003, yd - .028, z0 + .007), (b - .003, yd - .0160, zd + .008)), ((a + .003, yd - .028, z1 - .020), (b - .003, yd - .0160, z1 - .003)))]
+        with skrzydlo(f'bok{i}', a + .004, b - .004, yd, 1.05, s > 0): Z.box('krem_w', (a + .004, yd - .0155, zd), (b - .004, yd, z1 - .004), faza=.006, krok=.07); galka(Z, (b - .040 if s > 0 else a + .040, yd, 1.07), kat=-9 * s, mat='krem_w')
     # nadstawka
-    Z.box('krem', (x0, ya, z1), (x1, yg - .016, z1 + .018), faza=.003); [Z.box('krem', (a, ya, z1), (a + .018, yg - .016, zn)) for a in (x0, x1 - .018)]; Z.box('krem', (x0 - .010, ya, zn), (x1 + .010, yg + .014, zn + .022), faza=.005); Z.box('ciemne', (x0 + .018, ya + .012, z1 + .018), (x1 - .018, yg - .020, zn))
+    Z.box('krem', (x0, ya, z1), (x1, yg - .016, z1 + .018), faza=.003); [Z.box('krem', (a, ya, z1), (a + .018, yg - .016, zn)) for a in (x0, x1 - .018)]; Z.box('krem', (x0 - .010, ya, zn), (x1 + .010, yg + .014, zn + .022), faza=.005)
+    rama([(x0 + w - .012, x0 + w + .012), (x0 + 2 * w - .012, x0 + 2 * w + .012)], [(z1 + .0185, z1 + .024), (zn - .014, zn - .0005)], yg - .0185)
     for i in range(3):
         a, b = x0 + w * i + (.003 if i == 0 else .010), x0 + w * (i + 1) - (.003 if i == 2 else .010); p, r = z1 + .006, zn - .004; o0, o1 = p + .078, r - .062; t = np.r_[p, lin(o0, o1, 22), r]; f = np.clip((t - o0) / (o1 - o0), 0, 1); k = .050 + .017 * np.sin(np.pi * f) ** 1.3
-        for s, e in ((1, a), (-1, b)):
-            kr = np.stack([np.full_like(t, e), e + s * k]); Z.siatka('krem', np.stack([np.stack([c, np.full_like(t, yg), t], -1) for c in kr]), na=(0, 1, 0)); Z.siatka('krem', np.stack([np.stack([kr[1], np.full_like(t, y), t], -1) for y in (yg, yg - .018)]), na=(s, 0, 0)); Z.siatka('krem', np.stack([np.stack([np.full_like(t, e), np.full_like(t, y), t], -1) for y in (yg, yg - .018)]), na=(-s, 0, 0))
-        [Z.box('krem', (a + .050, yg - .018, c), (b - .050, yg, d)) for c, d in ((p, o0), (o1, r))]; plat(Z, 'szklo_fakt', (b - .03, yg - .014, o0 - .01), (-1, 0, 0), (0, 0, 1), b - a - .06, o1 - o0 + .02, (0, 1, 0)); galka(Z, (b - .026 if i == 0 else a + .026, yg, 1.60), kat=(10, -14, 7)[i])
+        with skrzydlo(f'gora{i}', a, b, yg, 1.62, i == 0):
+            for s, e in ((1, a), (-1, b)):
+                kr = np.stack([np.full_like(t, e), e + s * k]); [Z.siatka('krem_w', np.stack([np.stack([c, np.full_like(t, y), t], -1) for c in kr]), na=(0, n, 0)) for y, n in ((yg, 1), (yg - .018, -1))]; Z.siatka('krem_w', np.stack([np.stack([kr[1], np.full_like(t, y), t], -1) for y in (yg, yg - .018)]), na=(s, 0, 0)); Z.siatka('krem_w', np.stack([np.stack([np.full_like(t, e), np.full_like(t, y), t], -1) for y in (yg, yg - .018)]), na=(-s, 0, 0))
+            [Z.box('krem_w', (a + .050, yg - .018, c), (b - .050, yg, d), krok=.07) for c, d in ((p, o0), (o1, r))]; [plat(Z, 'szklo_fakt_w', (b - .03, yg - y, o0 - .01), (-1, 0, 0), (0, 0, 1), b - a - .06, o1 - o0 + .02, (0, n, 0), n=(5, 9)) for y, n in ((.008, 1), (.012, -1))]; galka(Z, (b - .026 if i == 0 else a + .026, yg, 1.60), kat=(10, -14, 7)[i], mat='krem_w')
+    zawartosc_kredensu(Z, x0, w, ya, yf, yd, yg, z0, z1, zn)
     # niecka: wydłużona, z prostymi uchwytami
     for s, k in ((1, 1.), (-1, .90)):
         u, v = np.meshgrid(lin(-1, 1, 30), lin(0, np.pi, 18)); kz = (1 - np.abs(u) ** 5) ** .5; Zz = zn + .145 - .120 * np.sin(v) ** .8 * kz * k; Z.siatka('deski', np.stack([3.14 + .40 * u * k, .31 + .125 * np.cos(v) * (1 - .10 * u * u) * k, Zz], -1), uvs=np.stack([u * .4 / 1.7, v * .1], -1), na=(0, -s, -s * .3) if 0 else None, odwroc=s < 0)
     Z.box('deski', (2.70, .20, zn + .022), (3.58, .42, zn + .030), uv='drewno')
-    # na blacie: papier toaletowy, karafka, talerz, słój dnem do góry, patera z papierami, zielona teczka z czerwoną gumką
-    q = x0 + .10; Z.toczony('papier', (q - .03, .545, zl + .058), [(.021, 0), (.056, 0), (.056, .10), (.021, .10), (.021, 0)], 26, Rz(35) @ Rx(-90)); q = x0 + .27; Z.toczony('szyba', (q, .52, zl), [(0, .002), (.026, 0), (.030, .008), (.016, .022), (.040, .052), (.052, .085), (.040, .115), (.015, .135), (.012, .185), (.018, .20)], 28)
+    # na blacie: talerz, słój dnem do góry, patera z papierami, zielona teczka z czerwoną gumką; papier, karafka i szklanka odsunięte sprzed szafeczek, żeby drzwiczki miały miejsce
+    with _Strefa(Z, 'kredens'):
+        Z.toczony('papier', (x0 + .62, .235, zl + .058), [(.021, 0), (.056, 0), (.056, .10), (.021, .10), (.021, 0)], 26, Rz(35) @ Rx(-90)); Z.toczony('szyba_w', (x0 + .555, .245, zl), [(0, .002), (.026, 0), (.030, .008), (.016, .022), (.040, .052), (.052, .085), (.040, .115), (.015, .135), (.012, .185), (.018, .20)], 28); naczynie(Z, 'szyba_w', (x0 + .568, .602, zl), .022, .027, .085, boki=18)
     Z.toczony('emalia', (x0 + .45, .49, zl), [(0, .003), (.06, .001), (.075, .010), (.118, .022), (.120, .025), (.074, .015), (0, .008)], 36); Z.toczony('szyba', (x0 + .44, .33, zl), [(.040, 0), (.042, .02), (.052, .03), (.052, .125), (.044, .138), (0, .140)], 26)
     c = np.array([x0 + .665, .46, zl]); Z.toczony('szyba', c, [(0, .004), (.045, .001), (.047, .006), (.012, .018), (.012, .075), (.05, .088), (.115, .110), (.118, .114), (.05, .096), (0, .090)], 30); [Z.box('papier', c + (-.10, -.07, .112 + .007 * i), c + (.10, .07, .117 + .007 * i), R=Rz((12, -18, 30)[i]), faza=.002) for i in range(3)]
-    Z.box('teczka', (x1 - .37, .34, zl + .002), (x1 - .17, .625, zl + .022), R=Rz(9), faza=.004); u = lin(-1, 1, 17); Z.siatka('plast_czerw', np.stack([np.stack([x1 - .295 + (.050 - e * .9) * u, .638 + .010 * np.cos(u * 3) + 0 * u, zl + .012 - (.078 - e) * (1 - np.abs(u) ** 3)], -1) for e in (0, .026)]), na=(0, 1, 0)); naczynie(Z, 'szyba', (x1 - .10, .52, zl), .024, .030, .09, boki=18)
+    Z.box('teczka', (x1 - .37, .34, zl + .002), (x1 - .17, .625, zl + .022), R=Rz(9), faza=.004); u = lin(-1, 1, 17); Z.siatka('plast_czerw', np.stack([np.stack([x1 - .295 + (.050 - e * .9) * u, .638 + .010 * np.cos(u * 3) + 0 * u, zl + .012 - (.078 - e) * (1 - np.abs(u) ** 3)], -1) for e in (0, .026)]), na=(0, 1, 0))
+
+
+def zawartosc_kredensu(Z, x0, w, ya, yf, yd, yg, z0, z1, zn):
+    """Komory za drzwiczkami i zwykłe kuchenne naczynia w środku (na nagraniu szafki są zamknięte, więc układ jest zmyślony)."""
+    talerz = lambda m, x, y, z, r=.115, n=1: [Z.toczony(m, (x, y, z + .007 * i), [(0, .003), (r * .55, .001), (r * .66, .008), (r, .020), (r + .002, .023), (r * .64, .013), (0, .007)], 30) for i in range(n)]
+    sloj = lambda x, y, z, h=.15, r=.045, zakr='aluminium': (Z.toczony('szyba_w', (x, y, z), [(0, .003), (r - .004, 0), (r, .006), (r, h * .78), (r * .78, h * .88), (r * .78, h)], 24), Z.toczony(zakr, (x, y, z + h - .012), [(r * .82, 0), (r * .84, .014), (r * .80, .017), (0, .017)], 24))
+    y0 = ya + .016; g = .010; kom = lambda n, a, b, c, d, y, polki, lico, e: komora(Z, 'kredens_' + n, 'krem_w', (a, y0, c), (b, y, d), '+y', polki, opaska=(lico, e))
+    cx = [(x0 + w * i + g, x0 + w * (i + 1) - g) for i in range(3)]; zd, zg = P0 + .070, .676
+    with kom('dol0', *cx[0], zd, zg, yf - .022, (.44,), yf - .0097, .010):
+        x = sum(cx[0]) / 2; naczynie(Z, 'emalia_nieb', (x - .05, .36, zd), .095, .105, .13); Z.toczony('emalia_nieb', (x - .05, .36, zd + .131), [(.108, 0), (.10, .010), (.03, .022), (.012, .024), (.014, .040), (0, .043)], 28); naczynie(Z, 'emalia_czerw', (x + .09, .47, zd), .050, .056, .085); naczynie(Z, 'aluminium', (x - .06, .34, .44), .085, .090, .10); naczynie(Z, 'aluminium', (x + .09, .42, .44), .055, .060, .075); talerz('emalia', x - .06, .34, .541, .10, 1)
+    with kom('dol1', *cx[1], zd, zg, yf - .022, (.44,), yf - .0097, .010):
+        x = sum(cx[1]) / 2; [sloj(x - .10 + .10 * i, .44 - .05 * (i % 2), zd, .19 - .02 * i, .046) for i in range(3)]; [sloj(x - .06 + .11 * i, .28, zd, .16, .046) for i in range(2)]; naczynie(Z, 'plast_czerw', (x - .02, .38, .44), .09, .13, .085, boki=32); naczynie(Z, 'wzor_nieb', (x - .02, .38, .455), .06, .10, .085, boki=32)
+    with kom('dol2', *cx[2], zd, zg, yf - .022, (.44,), yf - .0097, .010):
+        x = sum(cx[2]) / 2; naczynie(Z, 'zeliwo', (x - .01, .38, zd), .10, .125, .075, boki=32); Z.rurka('zeliwo', [(x + .105, .40, zd + .066), (x + .125, .50, zd + .075)], .009, 8, True); poducha(Z, 'recznik', (x - .03, .36, .475), .24, .28, .06, None, 14, .02, 4); poducha(Z, 'sukno_nieb', (x - .02, .37, .535), .22, .26, .05, None, 14, .02, 6)
+    for i, (a, b) in enumerate(((x0 + .008, x0 + .327), (x0 + 3 * w - .327, x0 + 3 * w - .008))):
+        with kom(f'bok{i}', a, b, z0 + .030, z1 - .012, yd - .028, (1.055,), yd - .0158, .008):
+            x = (a + b) / 2; zp = z0 + .030
+            if i == 0: [(Z.box(m, (x + d - .032, .27 + e, zp), (x + d + .032, .27 + e + .045, zp + h), R=Rz(r), faza=.002)) for m, d, e, h, r in (('pudelko_ziel', -.09, .07, .13, 6), ('pudelko_nieb', -.01, .09, .11, -4), ('papier', .075, .06, .14, 9))]; sloj(x - .08, .34, 1.055, .11, .034); sloj(x + .0, .32, 1.055, .11, .034, 'plast_czerw'); sloj(x + .08, .35, 1.055, .11, .034)
+            else: naczynie(Z, 'aluminium', (x - .06, .32, zp), .052, .052, .12); Z.toczony('aluminium', (x - .06, .32, zp + .12), [(.055, 0), (.054, .012), (.012, .020), (.014, .032), (0, .034)], 24); naczynie(Z, 'emalia', (x + .07, .33, zp), .040, .044, .075); [naczynie(Z, 'szyba_w', (x - .09 + .062 * q, .31 + .04 * (q % 2), 1.055), .020, .026, .09, boki=16) for q in range(4)]
+    p1, p2, zq = 1.50, 1.765, z1 + .024; cx[0], cx[2] = (x0 + .022, cx[0][1]), (cx[2][0], x0 + 3 * w - .022)      # skrajne ścianki nadstawki mają 18 mm
+    for i in range(3):
+        with kom(f'gora{i}', *cx[i], zq, zn - .003, yg - .032, (p1, p2), yg - .0183 - .0004 * i, .020):
+            x = sum(cx[i]) / 2
+            if i == 0: talerz('emalia', x - .02, .30, zq, .122, 7); talerz('wzor_nieb', x - .01, .30, p1, .098, 5); [naczynie(Z, 'szyba_w', (x - .10 + .068 * q, .28 + .05 * (q % 2), p2), .024, .031, .115, boki=18) for q in range(4)]
+            elif i == 1: naczynie(Z, 'emalia', (x - .02, .30, zq), .075, .125, .10, boki=34); [naczynie(Z, 'wzor_nieb', (x - .09 + .09 * q, .33 - .04 * (q % 2), p1), .028, .040, .070, boki=24) for q in range(3)]; [talerz('emalia', x - .09 + .09 * q, .33 - .04 * (q % 2), p1 - .001, .062) for q in range(3)]; Z.toczony('wzor_nieb', (x - .01, .30, p2), [(0, .002), (.050, 0), (.082, .035), (.088, .070), (.066, .110), (.050, .122), (.046, .128), (.014, .140), (.014, .152), (0, .156)], 30)
+            else: [Z.toczony('szyba_w', (x - .08 + .08 * q, .30 + .04 * (q % 2), zq), [(.030, .002), (.030, .004), (.004, .008), (.004, .060), (.022, .075), (.028, .11), (.024, .14)], 18) for q in range(3)]; talerz('wzor_nieb', x, .30, p1, .115, 4); naczynie(Z, 'emalia_jasnonieb', (x - .05, .30, p2), .060, .068, .11, boki=28); sloj(x + .08, .32, p2, .15, .042)
 
 
 def szafka_narozna(Z):

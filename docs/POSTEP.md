@@ -21,6 +21,7 @@ Plik do wznowienia pracy po utracie kontekstu. Potok: docs/POTOK.md, założenia
 - [x] „Kamera z 2013” (klawisz K), głębia ostrości w trailerze.
 - [x] Stacja kolejowa: budynek, perony, tory, trakcja, wagony; klawisz J, trzy ujęcia w trailerze. Jej położenie względem domu jest zmyślone, żeby nie zdradzać, gdzie stał.
 - [x] Telewizor jako Lazuryt 102: nowa obudowa, front i napis, włączanie z dwoma programami na czarno-białym kineskopie, podmiana modelu bez pełnego bake'u.
+- [x] Lampa naftowa z migotliwym płomieniem, otwierany kredens i trzydrzwiowa szafa z wnętrzami, lampka w lodówce, dźwięki; bez pełnego bake'u.
 - [ ] Dalej: punkt 7 w docs/RAPORT.md (zdjęcia z bliska), kałuże i krople na szybach.
 
 ## Zasady
@@ -42,10 +43,11 @@ Plik do wznowienia pracy po utracie kontekstu. Potok: docs/POTOK.md, założenia
 - Materiał z lightmapą jest w spacerze przeszkodą, materiał z `WIERZCH` nie.
 - Z TAA MSAA jest zbędne: bez niego na dworze migocze nawet mniej, a klatka jest o 1,7–3,6 ms krótsza. Pełnoekranowe odczyty historii kosztują przepustowość, nie obliczenia. Krople i kurz muszą się oznaczać w alfie, inaczej przycinanie historii je gasi.
 - Mgła zakrywa kopułę nieba w całości, więc o złotej godzinie musi być bardzo rzadka (0,0012), inaczej niebo jest jednolicie rude.
-- Komora za ruchomym skrzydłem (lodówka) jest w bake'u czarna; po otwarciu światło trzeba brać z sondy przed nią.
+- Komora za ruchomym skrzydłem (lodówka) jest w bake'u czarna; po otwarciu światło trzeba brać z sondy przed nią albo policzyć osobno bez drzwiczek (`--hide`).
 - Jasne kropki w szczelinach desek to nie dziury w geometrii: przy MSAA UV lightmapy wychodzi poza płat. `centroid` na `vLightMapUv` (`web/probes.js`) usuwa je bez nowego bake'u.
 - Zasłonięte teksele baker wypełnia tylko z własnego płata (`fillBuried`); zwykła dylatacja brała kolor sąsiada z atlasu i rysowała jasne łaty.
 - Jednostronna blacha blisko ściany (łopata) daje na ścianie czarne i jasne łaty, bo ściana widzi jej tył. Cienkie przedmioty przy ścianach muszą mieć obie strony.
+- Raycast z kamery zaraz po jej skoku bierze macierz z poprzedniej klatki: najpierw `camera.updateMatrixWorld()`. Tryb kamery z 2013 łapał przez to ostrość na poprzednim kadrze.
 - `PointerLockControls` wysyła `lock` i `unlock` przed zmianą `isLocked`: stan czytać dopiero po zdarzeniu (`walk.js: onchange`).
 - Czas GPU mierzyć tylko na paczce: ten sam widok z surowego bake'u ma ok. 4 ms więcej.
 - Łuszcząca się farba z samego szumu wygląda jak kamuflaż; maska ze zdjęcia (`wood_peeling_paint_weathered`) od razu jest wiarygodna.

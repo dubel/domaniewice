@@ -82,13 +82,13 @@ Wszystkie nagrania: Joseph Sardin (grzmoty 3179, 3180 i 3182 razem z Axeline T.)
 | Pies, koty | 2954; 0494, 1472, 1898 |
 | Pociąg w oddali | 3341 |
 | Drzwi | 3205, 3206, 3207, 3208, 3209, 3210 |
-| Zawiasy okien | 1159, 1160, 0305 |
+| Zawiasy okien, szafek i szafy | 1159, 1160, 0305 |
 | Lodówka | 1158 |
 | Palenisko: ciąg, trzaski | 1127, 0031 |
-| Włącznik światła | 0052 |
+| Włącznik światła, zatrzaski szafek | 0052 |
 | Grzmoty | 2718, 3179, 3180, 3182 |
 
-Wiatr jest syntezowany w `web/dzwiek.js`.
+Wiatr jest syntezowany w `web/dzwiek.js`, a zapałka, dmuchnięcie w lampę, stuk klosza i brzęk naczyń w `narzedzia/dzwieki.py`.
 
 Wzory tapet, kilimu, obrazów, chodnika oraz ortofoto elewacji pochodzą z prywatnych nagrań rodziny. Są publikowane wyłącznie jako część spaceru na https://dubel.dev/domaniewice/ i nie są objęte żadną licencją do dalszego użytku. W kodzie (gałąź `master`) ich nie ma.
 

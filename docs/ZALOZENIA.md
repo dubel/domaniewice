@@ -27,7 +27,9 @@ Kształt pochodzi z rekonstrukcji SfM klatek nagrań (model frontu 108 klatek, t
 ## Czego nagranie nie pokazuje (dorobione)
 - Północny szczyt domu: deski jak na froncie, bez okien.
 - Płd.-zach. narożnik kuchni i lewa część kredensu: widać fragmentarycznie, meble są, szczegóły zgadnięte.
-- Wnętrze szafek i szuflad, tył telewizora, spód mebli: nie zrobione albo uproszczone.
+- Szuflady, tył telewizora, spód mebli: nie zrobione albo uproszczone.
+- Wnętrze kredensu: półki i naczynia zmyślone, bo na nagraniu szafki są zamknięte (N). Papier, karafka i szklanka na blacie przesunięte o 10–30 cm, żeby drzwiczki miały miejsce.
+- Szafa: troje drzwi, fornir w jodełkę, otwarte środkowe skrzydło, półka i kolory ubrań z kadrów 155–157 s (Ś); reszta ubrań i wnętrze za prawymi drzwiami dorobione (N).
 - Podłoga sieni przy ścianie wschodniej, róg za łopatą i wschodnia część ścianki do komórki.
 - Wersalka w pokoju: zamek i spód oparcia; wysokość oparcia (ok. 0,85 m) oceniona z kadrów t0227–t0229.
 - Budynek z wrotami przy podjeździe, beczka i szopka: położenie z promieni kamery, wymiary przybliżone (N).
@@ -41,7 +43,7 @@ Kształt pochodzi z rekonstrukcji SfM klatek nagrań (model frontu 108 klatek, t
 - Okrągły stół w pokoju: na kadrach zakrywa go pierzyna, więc kształt nóg pochodzi z modelu (N).
 - Tylna połać nad pokojem: podniesiona o 10–21 cm w środku, żeby leżała na końcach prostych belek stropu. Tak musiało być, bo na nagraniu belki są proste; krzywizna między okapem a kalenicą jest domysłem (Ś).
 - Chlebak na lodówce (nie radio): kształt, białe blachy i drewniane listwy z kadrów t0026.40–t0026.84, wymiary oceniane względem lodówki (Ś). Kolor drewna trochę jaśniejszy niż na kadrach, zgodnie z pamięcią zleceniodawcy.
-- Lampa naftowa na chlebaku: model z sieci dobrany do sylwetki z kadru, bez okrągłego reflektora za kloszem (Ś).
+- Lampa naftowa na chlebaku: model z sieci dobrany do sylwetki z kadru, bez okrągłego reflektora za kloszem (Ś). Na nagraniu się nie pali.
 - Telewizor to Lazuryt 102 z Warszawskich Zakładów Telewizyjnych (WZT), rozpoznany przez rodzinę. Bryła, front, napis i znak WZT według zdjęć z aukcji (W), wymiary z proporcji zdjęć i przekątnej kineskopu 17 cali (Ś). Znany egzemplarz jest z 1969 r.; dokładnych lat produkcji nie udało się potwierdzić.
 - Programy: dwa, bo w Polsce drugi program TVP ruszył 2.10.1970, a więcej w latach 70. nie było. Dziennika Telewizyjnego, polskich bajek ani Polskiej Kroniki Filmowej nie ma na wolnej licencji; zamiast nich transmisja z lądowania na Księżycu, którą pokazywała też TVP, i Kot Feliks z 1928 r.
 - Celowo pominięte: osoby, samochód, zdjęcia rodzinne, dokumenty, WC.
