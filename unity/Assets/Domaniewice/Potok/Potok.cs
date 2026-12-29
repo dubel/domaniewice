@@ -17,11 +17,13 @@ namespace Domaniewice
                 tempo = N("_Tempo"), limit = N("_Limit"), kompensacja = N("_Kompensacja"), adapt0 = N("_Adapt0"), adaptJasne = N("_AdaptJasne"), odniesienie = N("_Odniesienie"),
                 wnetrze = N("_Wnetrze"), noc = N("_Noc"), blysk = N("_BlyskE"), kierunek = N("_Kierunek"), srodek = N("_Srodek"), par = N("_Par"), pary = N("_Pary"),
                 poswiata = N("_Poswiata"), stopnie = N("_Stopnie"), film = N("_Film"), klatka = N("_Klatka"), mipBias = N("_MipBias"), kierunekNieba = N("_KierunekNieba"), kamera = N("_WorldSpaceCameraPos"),
-                aparat = N("_Aparat"), ruch = N("_Ruch");
+                aparat = N("_Aparat"), ruch = N("_Ruch"), poprzedniVP = N("_PoprzedniVP"), ruchRoslin = N("_RuchRoslin"), ruchBliski = N("_RuchBliski");
             public static readonly int[] p = { N("_P0"), N("_P1"), N("_P2"), N("_P3"), N("_P4") };
         }
         enum P { Mgla, Sasiedztwo, TAA, Pomiar, Adaptacja, DoPoswiaty, Rozmycie, Wynik, Skladanie, Naswietlenie, Optyka, Kodek }
 
+        /// <summary>Tyle do kolejki materiału dodaje roślina na wietrze (Import): bryły 2010, karty z alfą 2460</summary>
+        public const int WIATR = 10;
         const int STOPNI = 5, POMIAR = 256;
         static readonly int[] JADRA = { 6, 10, 14, 18, 22 };
         // Zieleń i błękit kolejnych, coraz szerszych stopni poświaty: im dalej od okna, tym cieplej (halacja)
@@ -39,7 +41,7 @@ namespace Domaniewice
         class Stan
         {
             public int w, h, kw, kh, klatka;
-            public RenderTexture kolor, glebia, mgla, pomiar, srednia, sigma, kadr;
+            public RenderTexture kolor, glebia, mgla, pomiar, srednia, sigma, kadr, ruch, ruchBliski;
             public readonly RenderTexture[] historia = new RenderTexture[2], wagi = new RenderTexture[2], adaptacja = new RenderTexture[2], a = new RenderTexture[STOPNI], b = new RenderTexture[STOPNI];
             public Matrix4x4 poprzedni;
             public bool nowy = true;
@@ -64,6 +66,8 @@ namespace Domaniewice
                 mgla = T(kw, kh, F, FilterMode.Point);
                 srednia = T(kw, kh, F, FilterMode.Point);
                 sigma = T(kw, kh, M, FilterMode.Point);
+                ruch = T(kw, kh, GraphicsFormat.R16G16_SFloat, FilterMode.Point);
+                ruchBliski = T(kw, kh, GraphicsFormat.R16G16_SFloat, FilterMode.Point);
                 glebia = new RenderTexture(new RenderTextureDescriptor(kw, kh, GraphicsFormat.None, GraphicsFormat.D32_SFloat)) { hideFlags = HideFlags.HideAndDontSave };
                 glebia.Create();
                 for (int i = 0, x = Mathf.RoundToInt(kw / 2f), y = Mathf.RoundToInt(kh / 2f); i < STOPNI; i++, x = Mathf.RoundToInt(x / 2f), y = Mathf.RoundToInt(y / 2f)) { a[i] = T(x, y, M); b[i] = T(x, y, M); }
@@ -85,7 +89,7 @@ namespace Domaniewice
 
             void ZwolnijScene()
             {
-                foreach (var t in new[] { kolor, glebia, mgla, srednia, sigma, kadr }) Usun(t);
+                foreach (var t in new[] { kolor, glebia, mgla, srednia, sigma, kadr, ruch, ruchBliski }) Usun(t);
                 foreach (var l in new[] { a, b }) foreach (var t in l) Usun(t);
             }
             static void Usun(RenderTexture t) { if (t) { t.Release(); CoreDestroy(t); } }
@@ -186,10 +190,21 @@ namespace Domaniewice
             cmd.SetRenderTarget(s.kolor, RenderBufferLoadAction.DontCare, RenderBufferStoreAction.Store, s.glebia, RenderBufferLoadAction.DontCare, RenderBufferStoreAction.Store);
             cmd.SetViewProjectionMatrices(widok, drgajacy);
             cmd.ClearRenderTarget(RTClearFlags.All, Color.clear, 1, 0);
-            // Pełne bryły, głębia kart z alfą (mają to przejście tylko one), kolor kart: każdy piksel liścia cieniowany raz
-            cmd.DrawRendererList(Lista(KOLOR, new RenderQueueRange(0, 2449), SortingCriteria.CommonOpaque));
-            cmd.DrawRendererList(Lista(GLEBIA, new RenderQueueRange(2450, 2500), SortingCriteria.CommonOpaque));
-            cmd.DrawRendererList(Lista(KOLOR, new RenderQueueRange(2450, 2500), SortingCriteria.CommonOpaque));
+            // Pełne bryły, głębia kart z alfą (mają to przejście tylko one), kolor kart: każdy piksel liścia cieniowany raz.
+            // Rośliny na wietrze osobno, bo piszą też wektory ruchu; reszta stoi, więc ma tam zero
+            const int BRYLY = 2000, KARTY = 2450, KONIEC = 2500;
+            cmd.DrawRendererList(Lista(KOLOR, new RenderQueueRange(0, BRYLY + WIATR - 1), SortingCriteria.CommonOpaque));
+            cmd.DrawRendererList(Lista(GLEBIA, new RenderQueueRange(KARTY, KARTY + WIATR - 1), SortingCriteria.CommonOpaque));
+            cmd.DrawRendererList(Lista(KOLOR, new RenderQueueRange(KARTY, KARTY + WIATR - 1), SortingCriteria.CommonOpaque));
+            cmd.SetRenderTarget(s.ruch, RenderBufferLoadAction.DontCare, RenderBufferStoreAction.Store);
+            cmd.ClearRenderTarget(false, true, Color.clear);
+            cmd.SetGlobalMatrix(Id.poprzedniVP, s.poprzedni);
+            (dwa[0], dwa[1]) = (s.kolor, s.ruch);
+            cmd.SetRenderTarget(dwa, s.glebia);
+            cmd.DrawRendererList(Lista(KOLOR, new RenderQueueRange(BRYLY + WIATR, KARTY - 1), SortingCriteria.CommonOpaque));
+            cmd.DrawRendererList(Lista(GLEBIA, new RenderQueueRange(KARTY + WIATR, KONIEC), SortingCriteria.CommonOpaque));
+            cmd.DrawRendererList(Lista(KOLOR, new RenderQueueRange(KARTY + WIATR, KONIEC), SortingCriteria.CommonOpaque));
+            cmd.SetRenderTarget(s.kolor, s.glebia);
             cmd.SetGlobalMatrix(Id.kierunekNieba, (GL.GetGPUProjectionMatrix(rzut, false) * BezPrzesuniecia(widok)).inverse);
             cmd.DrawProcedural(Matrix4x4.identity, niebo, 0, MeshTopology.Triangles, 3);
             cmd.DrawRendererList(Lista(KOLOR, RenderQueueRange.transparent, SortingCriteria.CommonTransparent));
@@ -213,7 +228,9 @@ namespace Domaniewice
             cmd.SetGlobalVector(Id.drganie, drganie);
             cmd.SetGlobalFloat(Id.odNowa, odNowa ? 1 : 0);
             cmd.SetGlobalFloat(Id.klatka, s.klatka % 61);
-            Przejscie(cmd, P.Sasiedztwo, klatka, s.srednia, s.sigma);
+            cmd.SetGlobalTexture(Id.ruchRoslin, s.ruch);
+            Przejscie(cmd, P.Sasiedztwo, klatka, s.srednia, s.sigma, s.ruchBliski);
+            cmd.SetGlobalTexture(Id.ruchBliski, s.ruchBliski);
             cmd.SetGlobalTexture(Id.srednia, s.srednia);
             cmd.SetGlobalTexture(Id.sigma, s.sigma);
             cmd.SetGlobalTexture(Id.wagi, s.wagi[0]);
@@ -293,12 +310,17 @@ namespace Domaniewice
 
         static Matrix4x4 BezPrzesuniecia(Matrix4x4 v) { v.m03 = v.m13 = v.m23 = 0; return v; }
 
-        readonly RenderTargetIdentifier[] dwa = new RenderTargetIdentifier[2];
+        readonly RenderTargetIdentifier[] dwa = new RenderTargetIdentifier[2], trzy = new RenderTargetIdentifier[3];
 
-        void Przejscie(CommandBuffer cmd, P p, RenderTexture z, RenderTexture cel, RenderTexture drugi = null)
+        void Przejscie(CommandBuffer cmd, P p, RenderTexture z, RenderTexture cel, RenderTexture drugi = null, RenderTexture trzeci = null)
         {
             cmd.SetGlobalTexture(Id.zrodlo, z);
-            if (drugi)
+            if (trzeci)
+            {
+                (trzy[0], trzy[1], trzy[2]) = (cel, drugi, trzeci);
+                cmd.SetRenderTarget(trzy, trzy[0]);
+            }
+            else if (drugi)
             {
                 (dwa[0], dwa[1]) = (cel, drugi);
                 cmd.SetRenderTarget(dwa, dwa[0]);

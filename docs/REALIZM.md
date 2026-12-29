@@ -38,3 +38,23 @@ Zdjęć z bliska nic z tego nie zastąpi (docs/RAPORT.md, punkt 7).
 - **Wyostrzanie tekstur AI:** [Real-ESRGAN](https://github.com/xinntao/real-esrgan) działa lokalnie, ale dorysowuje szczegóły. Dopuszczalne na korze, nie na pamiątkowych przedmiotach.
 
 Za punktami 3–4 przemawia też [raport TU Wien](https://www.cg.tuwien.ac.at/research/publications/2007/TR-186-2-07-09/TR-186-2-07-09-TR.pdf): modele komputerowe są zwykle zbyt idealne, by uchodzić za prawdziwe.
+
+## Wersja Unity (29.12.2026)
+
+Gotowce Unity (HDRP, Surface Cache GI, STP, ray tracing) nic tu nie dają: światło jest wypalone dokładniej, a ray tracingu Unity na Linuksie nie wystawia, choć karta go ma. Zysk dają ruch i mikrogeometria, we własnym potoku.
+
+| # | Co | Stan |
+| --- | --- | --- |
+| 1 | Wiatr w drzewach, pnączach i trawie | zrobiony |
+| 2 | Relief (teselacja albo parallax) na korze, deskach, cegle i ziemi; trzeba dorobić mapy wysokości | do decyzji |
+| 3 | Gęstsza trawa i zboże, źdźbła instancjonowane na GPU | do decyzji |
+| 4 | GTAO i cienie kontaktowe | do decyzji |
+
+### Wiatr
+
+- **Wychylenie zależy tylko od miejsca** (`Wiatr.hlsl`), więc liść i gałązka, które się stykają, ruszają się razem. Wagi liczy import (`WagiWiatru.cs`): w drzewie z odległości od pnia i od grubych konarów, w pnączach od ściany i dachu, w trawie z wysokości nad podstawą źdźbła. Bake zostaje bez zmian.
+- **Siła zależy od pogody:** mgła 0,3, zwykły dzień 1, deszcz 1,5, burza 2,4. Podmuchy idą przez podwórko falą co ok. 25 m, a szum wiatru głośnieje razem z nimi (`Wiatr.cs`).
+- **TAA dostaje wektory ruchu roślin.** Bez nich ruchome pędy się rozpadały. Skrócenie pamięci TAA dla roślin prawie nic nie dało, więc go nie ma.
+- **Koszt w 2880×1920:** 0,1–1,3 ms, najwięcej w koronach (7,75 do ok. 9 ms). Na laptopie dobierana skala przy 60 kl./s spada z 0,875 do 0,75.
+- **Ograniczenia:** wypalone cienie gałęzi stoją w miejscu. W burzy gęste listowie jest trochę mniej ostre niż w bezruchu. Pole za pasem zboża i daleki las się nie ruszają.
+- `-wiatr 0` wyłącza ruch, a zrzuty mają go wyłączonego, żeby dały się porównywać ze stroną.

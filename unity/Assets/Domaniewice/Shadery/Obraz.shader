@@ -60,8 +60,8 @@ Shader "Domaniewice/Obraz"
             Name "Sasiedztwo"
             HLSLPROGRAM
             #pragma vertex w
-            Texture2D<float> _Glebia;
-            struct Wy { float4 srednia : SV_Target0; float4 sigma : SV_Target1; };
+            Texture2D<float> _Glebia; Texture2D<float2> _RuchRoslin;
+            struct Wy { float4 srednia : SV_Target0; float4 sigma : SV_Target1; float4 ruch : SV_Target2; };
             Wy f(P i)
             {
                 ustawSkale();
@@ -70,9 +70,9 @@ Shader "Domaniewice/Obraz"
                 for (int y = -1; y <= 1; ++y) for (int x = -1; x <= 1; ++x) { float3 s = doYC(_Zrodlo.Load(int3(clamp(px + int2(x, y), 0, kres), 0)).rgb); m1 += s; m2 += s * s; }
                 m1 /= 9.0;
                 // Ruch z najbliższego sąsiada, żeby krawędź gałązki szła razem z gałązką; głębia odwrócona, bliżej = więcej
-                float d = _Glebia.Load(int3(px, 0));
-                for (int j = 0; j < 4; ++j) d = max(d, _Glebia.Load(int3(clamp(px + int2((j & 1) * 2 - 1, (j & 2) - 1), 0, kres), 0)));
-                Wy o; o.srednia = float4(m1, d); o.sigma = float4(sqrt(max(m2 / 9.0 - m1 * m1, 0.0)), 1.0);
+                float d = _Glebia.Load(int3(px, 0)); int2 najblizszy = px;
+                for (int j = 0; j < 4; ++j) { int2 q = clamp(px + int2((j & 1) * 2 - 1, (j & 2) - 1), 0, kres); float dq = _Glebia.Load(int3(q, 0)); if (dq > d) { d = dq; najblizszy = q; } }
+                Wy o; o.ruch = float4(_RuchRoslin.Load(int3(najblizszy, 0)), 0.0, 1.0); o.srednia = float4(m1, d); o.sigma = float4(sqrt(max(m2 / 9.0 - m1 * m1, 0.0)), 1.0);
                 return o;
             }
             ENDHLSL
@@ -82,7 +82,7 @@ Shader "Domaniewice/Obraz"
             Name "TAA"
             HLSLPROGRAM
             #pragma vertex w
-            Texture2D _Historia, _Srednia, _Sigma; Texture2D<float> _Wagi; float4x4 _Powrot; float2 _Drganie; float _OdNowa, _Klatka;
+            Texture2D _Historia, _Srednia, _Sigma; Texture2D<float> _Wagi; Texture2D<float2> _RuchBliski; float4x4 _Powrot; float2 _Drganie; float _OdNowa, _Klatka;
             static const float WAGA_MAX = 14.0, OSTROSC = 3.0;
             float3 ostro(float2 uv) // Catmull-Rom w 5 odczytach
             {
@@ -102,7 +102,7 @@ Shader "Domaniewice/Obraz"
                 int2 kres = int2(_RozmiarK) - 1, px = clamp(int2(floor(p)), 0, kres);
                 float2 odl = px + 0.5 - p;
                 float4 srednia = _Srednia.Load(int3(px, 0)), q = mul(_Powrot, float4(i.uv * 2.0 - 1.0, srednia.a, 1.0));
-                float2 uv = q.xy / q.w * 0.5 + 0.5;
+                float2 uv = q.xy / q.w * 0.5 + 0.5 + _RuchBliski.Load(int3(px, 0));
                 bool nowe = _OdNowa > 0.5 || q.w <= 0.0 || any(uv < 0.0) || any(uv > 1.0);
                 float stare = nowe ? 0.0 : _Wagi.SampleLevel(s_linear_clamp_sampler, uv, 0) * WAGA_MAX;
                 float gesto = _Rozmiar.x / _RozmiarK.x, waska = OSTROSC * gesto * gesto;

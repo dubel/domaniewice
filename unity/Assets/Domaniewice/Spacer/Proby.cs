@@ -414,6 +414,24 @@ namespace Domaniewice
                 Obraz.skala = 0;
                 float zwykla = Roznica(0, 1), zmiana = Mathf.Max(Roznica(1, 2), Roznica(1, 3)), ciecie = Roznica(1, 4);
                 Proba("skala: zmiany w trakcie nie widać", zmiana < 1.5f * zwykla && zmiana < ciecie / 2, $"klatka do klatki {zwykla:F2}, zmiana skali {zmiana:F2}, historia od nowa {ciecie:F2}");
+                // Wiatr w roślinach: ten sam kadr po pół sekundy, w bezruchu, w zwykły dzień i w burzy
+                IEnumerator PoPolSekundy(string pogoda, float mnoznik, Action<float, float> wy)
+                {
+                    e.wiatr.mnoznik = mnoznik;
+                    for (int i = 0; i < 300; i++) e.wiatr.Krok(1 / 60f, pogoda);
+                    for (int i = 0; i < 40; i++) { e.wiatr.Krok(1 / 60f, pogoda); yield return null; }
+                    int n = kadry.Count;
+                    yield return Klatka();
+                    for (int i = 0; i < 30; i++) { e.wiatr.Krok(1 / 60f, pogoda); yield return null; }
+                    yield return Klatka();
+                    wy(Roznica(n, n + 1), e.wiatr.sila);
+                }
+                float bezruch = 0, dzien = 0, burza = 0, silaDnia = 0, silaBurzy = 0;
+                yield return PoPolSekundy("pochmurno", 0, (r, _) => bezruch = r);
+                yield return PoPolSekundy("pochmurno", 1, (r, x) => (dzien, silaDnia) = (r, x));
+                yield return PoPolSekundy("burza", 1, (r, x) => (burza, silaBurzy) = (r, x));
+                Proba("wiatr: rusza drzewami i trawą", dzien > 1.5f * bezruch, $"bezruch {bezruch:F2}, zwykły dzień {dzien:F2}");
+                Proba("wiatr: w burzy mocniejszy", burza > 1.15f * dzien && silaBurzy > 1.5f * silaDnia, $"obraz {dzien:F2} i {burza:F2}, siła {silaDnia:F2} i {silaBurzy:F2}");
             }
             Vector3 przyPiecu = T(3.45f, 1.55f, -1.2f), drzwiczki = T(3.45f, 0.6f, -2.1f);
             {

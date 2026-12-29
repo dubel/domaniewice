@@ -14,7 +14,7 @@ namespace Domaniewice
     ///   -kamery plik.json -zrzuty katalog     PNG z każdej kamery (format jak w narzedzia/shot.mjs)
     ///   -kamery plik.json -pomiar wynik.json  czas GPU i CPU każdej kamery: mediana i p95
     ///   -proby katalog [-cicho]               próby zachowania (Proby.cs), kod wyjścia 1, gdy któraś zawiedzie
-    /// -ruch okno_W1_l,lodowka przestawia skrzydła (bez tego kadry narzędzi mają pozę z bake'u). Światło: -pora, -pogoda, -lampy kuchnia,pokoj. Ogień: -ruch palenisko, -nafta, -tv 1 albo 2. Obraz: -film 0, -kamera 2013. Przełączniki: -zaslanianie 0, -lustro 0, -skala 0.7 (stała, bez dobierania), -fps 120 (tempo spaceru zamiast 60), -plynnosc (pomiar tempa w dzienniku), -efekty 0, -skala 0.62, -ukryj regexp, -full, -fps 60 (limit klatek w pomiarze).
+    /// -ruch okno_W1_l,lodowka przestawia skrzydła (bez tego kadry narzędzi mają pozę z bake'u). Światło: -pora, -pogoda, -lampy kuchnia,pokoj. Ogień: -ruch palenisko, -nafta, -tv 1 albo 2. Obraz: -film 0, -kamera 2013. Wiatr w roślinach: -wiatr 2 (mnożnik; zrzuty mają 0, żeby kadry były powtarzalne). Przełączniki: -zaslanianie 0, -lustro 0, -skala 0.7 (stała, bez dobierania), -fps 120 (tempo spaceru zamiast 60), -plynnosc (pomiar tempa w dzienniku), -efekty 0, -skala 0.62, -ukryj regexp, -full, -fps 60 (limit klatek w pomiarze).
     /// </summary>
     public class Wejscie : MonoBehaviour
     {
@@ -87,6 +87,7 @@ namespace Domaniewice
             foreach (var n in Flagi.Tekst("ruch", "").Split(',')) if (n != "") dom.skrzydla.Przelacz(dom.skrzydla.Wez(n), true);
             dom.Stan();
             var e = dom.efekty;
+            e.wiatr.mnoznik = Flagi.Liczba("wiatr", Flagi.Jest("zrzuty") ? 0 : 1);
             if (Flagi.Jest("nafta")) e.nafta.Przelacz(true);
             if (Flagi.Jest("tv")) e.tv.Ustaw((int)Flagi.Liczba("tv", 1) - 1, true);
             if (Flagi.Tekst("kamera") == "2013") e.aparat.Przelacz(true);

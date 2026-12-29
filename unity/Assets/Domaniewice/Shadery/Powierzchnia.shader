@@ -31,10 +31,15 @@ Shader "Domaniewice/Powierzchnia"
     #include "Swiatlo.hlsl"
     #include "Odmiany.hlsl"
     #include "Kineskop.hlsl"
+    #include "Wiatr.hlsl"
     #pragma shader_feature_local_fragment _KINESKOP
     #pragma shader_feature_local _WIERZCHOLKI _SONDY _
     #pragma shader_feature_local _MAPA
     #pragma shader_feature_local_vertex _FIRANKA
+    #pragma shader_feature_local _WIATR _WIATR_TRAWA _
+    #if defined(_WIATR) || defined(_WIATR_TRAWA)
+        #define ROSLINA
+    #endif
     #pragma shader_feature_local_fragment _TNIJ
     #pragma shader_feature_local_fragment _PO_GLEBI
     #pragma shader_feature_local_fragment _ODM_KURZ _ODM_BIALE _ODM_PODL_KUCHNIA _ODM_PODL_POKOJ _ODM_SUFIT _ODM_TAP_KUCHNIA _ODM_TRZON _ODM_TAP_POKOJ _ODM_LISCIE _ODM_ZBOZE _ODM_LAS _ODM_ST_LISCIE _ODM_PNACZA _ODM_KORA _ODM_LAKA _ODM_ST_KEPY _ODM_TUJA _ODM_POLE _ODM_ST_CEGLA _
@@ -58,6 +63,9 @@ Shader "Domaniewice/Powierzchnia"
     #else
         float2 uv1 : TEXCOORD1;
     #endif
+    #if defined(ROSLINA)
+        float2 wiatr : TEXCOORD3;
+    #endif
     };
     struct Piksel
     {
@@ -70,13 +78,22 @@ Shader "Domaniewice/Powierzchnia"
     #else
         float2 swiatlo : TEXCOORD3;
     #endif
+    #if defined(ROSLINA)
+        float2 ruch : TEXCOORD4; // o ile dalej niż nieruchomy punkt leży ten sam punkt w poprzednim obrazie, w uv
+    #endif
     };
     #if defined(_WIERZCHOLKI)
     StructuredBuffer<uint> _Irradiancja; // RGB9E5
     #endif
     float _FirankiCzas; float3 _FirankiWiatr; // siła przy oknie W1, W2, W3
-    float3 polozenie(float3 poz)
+    float4x4 _PoprzedniVP;
+    float3 polozenie(Wierzcholek w)
     {
+        precise float3 poz = w.poz;
+    #if defined(ROSLINA)
+        precise float3 o = wychylenie(naThree(poz), w.wiatr, _WiatrSila.x, _WiatrFaza);
+        poz += naThree(o);
+    #endif
     #if defined(_FIRANKA)
         // Port web/firanki.js: z wybiera okno, y mówi, jak daleko od karnisza
         float3 p = naThree(poz), d = 0.0;
@@ -96,7 +113,7 @@ Shader "Domaniewice/Powierzchnia"
     Piksel wierzcholki(Wierzcholek w)
     {
         Piksel o;
-        float3 swiat = polozenie(w.poz);
+        float3 swiat = polozenie(w);
         o.sv = rzut(swiat);
         o.p = naThree(swiat);
         o.n = naThree(mul((float3x3)unity_ObjectToWorld, zOktaedru(w.normalna)));
@@ -105,6 +122,11 @@ Shader "Domaniewice/Powierzchnia"
         o.swiatlo = zRGB9E5(_Irradiancja[w.irr]);
     #else
         o.swiatlo = w.uv1;
+    #endif
+    #if defined(ROSLINA)
+        float3 byl = w.poz + naThree(wychylenie(naThree(w.poz), w.wiatr, _WiatrSila.y, _WiatrFazaByla));
+        float4 a = mul(_PoprzedniVP, float4(byl, 1.0)), b = mul(_PoprzedniVP, float4(swiat, 1.0));
+        o.ruch = min(a.w, b.w) > 0.05 ? 0.5 * (a.xy / a.w - b.xy / b.w) : 0.0;
     #endif
         return o;
     }
@@ -158,8 +180,14 @@ Shader "Domaniewice/Powierzchnia"
             float3 punktPozy(float3 p) { return p; }
         #endif
 
+        #if defined(ROSLINA)
+            float4 piksel(Piksel i, bool przod : SV_IsFrontFace, out float4 ruch : SV_Target1) : SV_Target0
+            {
+                ruch = float4(i.ruch, 0.0, 1.0);
+        #else
             float4 piksel(Piksel i, bool przod : SV_IsFrontFace) : SV_Target
             {
+        #endif
                 float3 p = i.p, kamera = naThree(_WorldSpaceCameraPos), v = normalize(kamera - p), nG = normalize(i.n);
             #if defined(_DWUSTRONNY)
                 if (!przod) nG = -nG;
@@ -272,7 +300,7 @@ Shader "Domaniewice/Powierzchnia"
             #pragma vertex glebiaW
             #pragma fragment glebiaP
             struct PikselG { precise float4 sv : SV_Position; float2 uv : TEXCOORD0; };
-            PikselG glebiaW(Wierzcholek w) { PikselG o; o.sv = rzut(polozenie(w.poz)); o.uv = w.uv; return o; }
+            PikselG glebiaW(Wierzcholek w) { PikselG o; o.sv = rzut(polozenie(w)); o.uv = w.uv; return o; }
             void glebiaP(PikselG i)
             {
                 float a = _Kolor.a * _Mapa.SampleBias(sampler_Mapa, UV(i.uv), _MipBias).a;

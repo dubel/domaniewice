@@ -6,7 +6,7 @@ using UnityEngine.Video;
 namespace Domaniewice
 {
     /// <summary>
-    /// Wszystko, co się w domu i nad nim rusza samo: ogień, lampa naftowa, telewizor, burza, deszcz, pyłki i kurz. Spis siatek i danych robi Import.
+    /// Wszystko, co się w domu i nad nim rusza samo: ogień, lampa naftowa, telewizor, burza, deszcz, wiatr w roślinach, pyłki i kurz. Spis siatek i danych robi Import.
     /// Krok woła Dom, a w trybach narzędzi Wejscie.
     /// </summary>
     [DefaultExecutionOrder(-50)] // Dom w Awake już z tego korzysta
@@ -29,6 +29,7 @@ namespace Domaniewice
         public Burza burza { get; private set; }
         public Drobiny drobiny { get; private set; }
         public readonly Kamera2013 aparat = new();
+        public readonly Wiatr wiatr = new();
 
         public static readonly Bounds WSZEDZIE = new(Vector3.zero, Vector3.one * 2000);
 
@@ -97,6 +98,7 @@ namespace Domaniewice
             string izba = Wejscie.Izba(p);
             bool Ciemno(string n) => swiatlo.pora == "noc" && !swiatlo.lampy.Contains(n);
             float Pan(Vector3 c) => dzwiek.dom.Pan(c);
+            wiatr.Krok(dt, swiatlo.pogoda);
             drobiny.Krok(dt);
             nafta.Krok(dt, Ciemno("kuchnia"));
             ogien.Krok(dt, Ciemno("kuchnia"));
