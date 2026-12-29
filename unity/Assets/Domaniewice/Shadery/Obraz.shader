@@ -331,5 +331,28 @@ Shader "Domaniewice/Obraz"
             }
             ENDHLSL
         }
+        Pass // snop latarki w kurzu, mgle i deszczu: światło rozproszone po drodze do oka, dodane do klatki
+        {
+            Name "Snop"
+            Blend One One, Zero One
+            HLSLPROGRAM
+            #pragma vertex w
+            #include "Latarka.hlsl"
+            Texture2D<float> _Glebia; float4x4 _Odwrotna; float3 _Oko; float _Klatka, _SnopGestosc;
+            float4 f(P i) : SV_Target
+            {
+                const int KROKI = 12; const float ZASIEG = 14.0;
+                float4 s = mul(_Odwrotna, float4(i.uv * 2.0 - 1.0, _Glebia.Load(int3(i.sv.xy, 0)), 1.0));
+                float3 d = s.xyz / s.w - _Oko; float dl = length(d), do_ = min(dl, ZASIEG), ziarno = ziarnoPiksela(i.sv.xy, _Klatka), suma = 0.0; d /= dl;
+                for (int k = 0; k < KROKI; ++k)
+                {
+                    float x = (k + ziarno) / KROKI, t = do_ * x * x; // gęściej przy oku, gdzie snop jest jasny i wąski
+                    float3 u = _Oko + d * t, o = _LatarkaMiejsce - u;
+                    suma += snop(u, ziarno, 1) / (dot(o, o) + 0.10) * 2.0 * x * do_ / KROKI;
+                }
+                return float4(_LatarkaKolor * (suma * _SnopGestosc / (4.0 * 3.14159265)), 0.0);
+            }
+            ENDHLSL
+        }
     }
 }

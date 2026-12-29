@@ -249,12 +249,12 @@ namespace Domaniewice
         void Skala_()
         {
             const float CEL = 1000 / 60f;
-            (int stopien, int zmian, float spoznione) Graj(int start, float s, Func<float, float> scena, float stale = 3, float cpu = 5, bool wolnyZegar = false)
+            (int stopien, int zmian, float spoznione) Graj(int start, float s, Func<float, float> scena, float stale = 3, float cpu = 5, bool wolnyZegar = false, bool plynnie = false)
             {
                 var d = new Plynnosc.Dobor { stopien = start }; int zmian = 0, zle = 0, n = 0;
                 for (float t = 0; t < s; )
                 {
-                    float k = d.stopien / 16f, praca = stale + scena(t) * k * k, trwala = Mathf.Ceil(Mathf.Max(praca, cpu) / CEL) * CEL;
+                    float k = d.stopien / 16f, praca = stale + scena(t) * k * k, trwala = plynnie ? Mathf.Max(praca, cpu, CEL) : Mathf.Ceil(Mathf.Max(praca, cpu) / CEL) * CEL;
                     if (wolnyZegar) praca = Mathf.Max(praca, 0.9f * CEL); // sterownik zwalnia zegar, dopóki klatka się mieści
                     t += trwala / 1000;
                     if (d.Klatka(trwala, praca, CEL)) zmian++;
@@ -268,6 +268,8 @@ namespace Domaniewice
             Proba("skala: słaba karta schodzi i nie gubi klatek", slaba.stopien is >= 8 and < 12 && slaba.spoznione < 0.02f && slaba.zmian <= 4, slaba);
             Proba("skala: cięższy widok zmniejsza, lżejszy przywraca", skok.stopien < 12 && skok.spoznione < 0.02f && wraca.stopien == 16, $"{skok} {wraca}");
             Proba("skala: wolny zegar karty nie zmniejsza obrazu", zegar == (10, 0, 0), zegar);
+            var troche = Graj(10, 60, _ => 38, plynnie: true); // karta liczy o kilkanaście procent za długo, a ekran czeka na nią zamiast gubić klatkę
+            Proba("skala: równe, ale za długie klatki też zmniejszają obraz", troche.stopien == 8 && troche.zmian == 1, troche);
             Proba("skala: wolny procesor nie zmniejsza obrazu", procesor.zmian == 0, procesor);
         }
 
@@ -353,6 +355,8 @@ namespace Domaniewice
             }
             yield return Klawisz(Key.F); bool surowy = Obraz.film == 0 && menu.Napis == "obraz surowy"; yield return Klawisz(Key.F);
             yield return Klawisz(Key.K); bool aparat = Obraz.aparat && menu.Napis == "kamera z 2013"; yield return Klawisz(Key.K);
+            yield return Klawisz(Key.G); bool latarka = dom.efekty.latarka.swieci; yield return Klawisz(Key.G); yield return new WaitForSeconds(0.1f);
+            Proba("G: latarka", latarka && !dom.efekty.latarka.swieci);
             Proba("F obraz surowy, K kamera z 2013, i z powrotem", surowy && aparat && Obraz.film == 1 && !Obraz.aparat);
             bool gral = dzwiek.Wlaczony; yield return Klawisz(Key.M); bool po = dzwiek.Wlaczony; yield return Klawisz(Key.M);
             Proba("M wycisza i włącza", po != gral && dzwiek.Wlaczony == gral);
@@ -380,6 +384,8 @@ namespace Domaniewice
             Proba("pad: B kuca", nisko < 1.0f, nisko);
             yield return Przycisk(GamepadButton.DpadUp); surowy = Obraz.film == 0; yield return Przycisk(GamepadButton.DpadUp);
             Proba("pad: krzyżak w górę przełącza obraz", surowy && Obraz.film == 1);
+            yield return Przycisk(GamepadButton.DpadDown); bool swiecila = dom.efekty.latarka.swieci; yield return Przycisk(GamepadButton.DpadDown); yield return new WaitForSeconds(0.1f);
+            Proba("pad: krzyżak w dół zapala latarkę", swiecila && !dom.efekty.latarka.swieci);
             string pora = swiatlo.pora, pogoda = swiatlo.pogoda;
             yield return Przycisk(GamepadButton.West); yield return Przycisk(GamepadButton.North); yield return Przycisk(GamepadButton.RightShoulder); yield return Swiatlo_();
             Proba("pad: X żarówka, Y pora, RB pogoda", swiatlo.lampy.Contains("pokoj") && swiatlo.pora != pora && swiatlo.pogoda != pogoda, $"{swiatlo.pora}, {swiatlo.pogoda}");
@@ -415,7 +421,7 @@ namespace Domaniewice
                 float zwykla = Roznica(0, 1), zmiana = Mathf.Max(Roznica(1, 2), Roznica(1, 3)), ciecie = Roznica(1, 4);
                 Proba("skala: zmiany w trakcie nie widać", zmiana < 1.5f * zwykla && zmiana < ciecie / 2, $"klatka do klatki {zwykla:F2}, zmiana skali {zmiana:F2}, historia od nowa {ciecie:F2}");
                 // Wiatr w roślinach: ten sam kadr po pół sekundy, w bezruchu, w zwykły dzień i w burzy
-                IEnumerator PoPolSekundy(string pogoda, float mnoznik, Action<float, float> wy)
+                IEnumerator PoPolSekundy(string pogoda, float mnoznik, Action<float> wy)
                 {
                     e.wiatr.mnoznik = mnoznik;
                     for (int i = 0; i < 300; i++) e.wiatr.Krok(1 / 60f, pogoda);
@@ -424,14 +430,16 @@ namespace Domaniewice
                     yield return Klatka();
                     for (int i = 0; i < 30; i++) { e.wiatr.Krok(1 / 60f, pogoda); yield return null; }
                     yield return Klatka();
-                    wy(Roznica(n, n + 1), e.wiatr.sila);
+                    wy(Roznica(n, n + 1));
                 }
-                float bezruch = 0, dzien = 0, burza = 0, silaDnia = 0, silaBurzy = 0;
-                yield return PoPolSekundy("pochmurno", 0, (r, _) => bezruch = r);
-                yield return PoPolSekundy("pochmurno", 1, (r, x) => (dzien, silaDnia) = (r, x));
-                yield return PoPolSekundy("burza", 1, (r, x) => (burza, silaBurzy) = (r, x));
+                float bezruch = 0, dzien = 0;
+                yield return PoPolSekundy("pochmurno", 0, r => bezruch = r);
+                yield return PoPolSekundy("pochmurno", 1, r => dzien = r);
+                // Podmuchy są losowe, więc siłę wiatru widać dopiero w średniej z kilkunastu sekund, nie w dwóch kadrach
+                float Ugiecie(string pogoda) { float s = 0; for (int i = 0; i < 1200; i++) { e.wiatr.Krok(1 / 60f, pogoda); if (i >= 300) s += e.wiatr.Ugiecie() / 900; } return s; }
+                float ugiecieDnia = Ugiecie("pochmurno"), ugiecieBurzy = Ugiecie("burza"), ugiecieMgly = Ugiecie("mgła");
                 Proba("wiatr: rusza drzewami i trawą", dzien > 1.5f * bezruch, $"bezruch {bezruch:F2}, zwykły dzień {dzien:F2}");
-                Proba("wiatr: w burzy mocniejszy", burza > 1.15f * dzien && silaBurzy > 1.5f * silaDnia, $"obraz {dzien:F2} i {burza:F2}, siła {silaDnia:F2} i {silaBurzy:F2}");
+                Proba("wiatr: w burzy mocniejszy", ugiecieBurzy > 1.5f * ugiecieDnia && ugiecieMgly < 0.7f * ugiecieDnia, $"średnie ugięcie we mgle {ugiecieMgly * 100:F1}, w dzień {ugiecieDnia * 100:F1}, w burzy {ugiecieBurzy * 100:F1} cm");
             }
             Vector3 przyPiecu = T(3.45f, 1.55f, -1.2f), drzwiczki = T(3.45f, 0.6f, -2.1f);
             {
@@ -531,6 +539,22 @@ namespace Domaniewice
                 dom.PrzelaczFilm(); bool bez = !e.drobiny.Kurz && Obraz.film == 0; dom.PrzelaczFilm();
                 Proba("obraz surowy: bez kurzu", bez && e.drobiny.Kurz && Obraz.film == 1);
             }
+            { // latarka nocą w kuchni: plama na ścianie, cień krzesła, światło odbite od ściany na suficie
+                dom.Pora("noc"); dom.Pogoda("pochmurno"); while (!swiatlo.gotowe) yield return null;
+                Vector3 skad = T(2.6f, 1.6f, -2.4f), dokad = T(0.6f, 1, -1.4f);
+                var l = e.latarka; bool ciemno = !l.swieci && Blask("_LatarkaKolor") == 0 && Blask("_OdbicieKolor") == 0;
+                yield return Kadr("latarka_zgaszona", skad, dokad); float bez = Potok.Jasnosc(oko.GetComponent<Camera>());
+                e.PrzelaczLatarke(); l.skok = true;
+                yield return Kadr("latarka", skad, dokad); float z = Potok.Jasnosc(oko.GetComponent<Camera>());
+                Proba("latarka: oświetla izbę i odbija się od niej", ciemno && l.swieci && z > 2 * bez && l.odbity.x > l.odbity.z && Shader.GetGlobalInteger("_OdbicieIzba") == 0, $"jasność {bez:F4} i {z:F4}, odbite {l.odbity}");
+                var reka = GameObject.Find("Latarka").transform;
+                oko.Rotate(0, 40, 0, Space.World); e.Krok(1 / 60f); float zaraz = Quaternion.Angle(reka.rotation, oko.rotation); Kroki(60);
+                Proba("latarka: ręka nadąża z opóźnieniem", zaraz > 20 && Quaternion.Angle(reka.rotation, oko.rotation) < 2, $"{zaraz:F0}°, po sekundzie {Quaternion.Angle(reka.rotation, oko.rotation):F1}°");
+                oko.position = T(0.35f, 1.6f, -1.4f); oko.LookAt(T(-1, 1.4f, -1.4f)); Kroki(30);
+                Proba("latarka: przy ścianie nie wchodzi w deski", reka.position.x > 0.1f, reka.position.x);
+                e.PrzelaczLatarke(); Kroki(10);
+                Proba("latarka: gaśnie", !l.swieci && Blask("_LatarkaKolor") == 0 && Blask("_OdbicieKolor") == 0);
+            }
         }
         readonly struct VideoPlayer_ { readonly UnityEngine.Video.VideoPlayer v; public VideoPlayer_(UnityEngine.Video.VideoPlayer v) => this.v = v; public long klatka => v.isPrepared ? v.frame : -1; public bool gra => v.isPlaying; }
 
@@ -626,9 +650,9 @@ namespace Domaniewice
             Stan_(T(0.9f, 1.4f, -5.75f), e.tv.miejsce); e.tv.Ustaw(0); yield return new WaitForSeconds(3); float pierwszy = 0; yield return Tv(x => pierwszy = x); bool drugi = gl.clip == e.glosy[0];
             e.tv.Ustaw(null); yield return new WaitForSeconds(4); yield return Tv(x => cicho = x);
             Proba("telewizor: każdy program ma swój dźwięk, wyłączony milczy", drugi && pierwszy > -60 && !gl.isPlaying && cicho < -80, $"{pierwszy:F1} dB, potem {cicho:F0} dB");
-            Stan_(T(-1.9f, 1.55f, 4.5f), T(3, 1.35f, 0)); dom.Pogoda("burza"); yield return Swiatlo_(); e.burza.doNastepnej = 99; yield return Mierz(5, 3, p => a = p);
-            e.burza.doNastepnej = 99; e.burza.Uderz(2.6f, 0.4f); yield return Mierz(1.2f, 1.5f, p => b = p);
-            Proba("grzmot: bliski przebija ulewę", b.dB > a.dB + 3, $"{a.dB:F1} → {b.dB:F1} dB");
+            Stan_(T(-1.9f, 1.55f, 4.5f), T(3, 1.35f, 0)); int odBurzy = dzwiek.dziennik.Count; dom.Pogoda("burza"); yield return Swiatlo_(); e.wiatr.mnoznik = 0; e.burza.doNastepnej = 99; yield return Mierz(5, 10, p => a = p); // bez podmuchów i ze średnią z 10 s, bo pętla ulewy zaczyna się w losowym miejscu
+            e.burza.doNastepnej = 99; e.burza.Uderz(2.6f, 0.4f); string wTle = string.Join(",", dzwiek.dziennik.Skip(odBurzy)); yield return Mierz(1.2f, 1.5f, p => b = p);
+            Proba("grzmot: bliski przebija ulewę", b.dB > a.dB + 3, $"{a.dB:F1} → {b.dB:F1} dB, w tle: {wTle}");
             Proba("bez przesterowania", szczyt < 1, $"szczyt {szczyt:F2}");
             PlayerPrefs.DeleteKey("dzwiek");
         }

@@ -20,7 +20,7 @@ namespace Domaniewice
                 aparat = N("_Aparat"), ruch = N("_Ruch"), poprzedniVP = N("_PoprzedniVP"), ruchRoslin = N("_RuchRoslin"), ruchBliski = N("_RuchBliski");
             public static readonly int[] p = { N("_P0"), N("_P1"), N("_P2"), N("_P3"), N("_P4") };
         }
-        enum P { Mgla, Sasiedztwo, TAA, Pomiar, Adaptacja, DoPoswiaty, Rozmycie, Wynik, Skladanie, Naswietlenie, Optyka, Kodek }
+        enum P { Mgla, Sasiedztwo, TAA, Pomiar, Adaptacja, DoPoswiaty, Rozmycie, Wynik, Skladanie, Naswietlenie, Optyka, Kodek, Snop }
 
         /// <summary>Tyle do kolejki materiału dodaje roślina na wietrze (Import): bryły 2010, karty z alfą 2460</summary>
         public const int WIATR = 10;
@@ -172,6 +172,7 @@ namespace Domaniewice
             s.nowy = false;
             cmd.SetGlobalVector(Id.rozmiar, new Vector2(w, h));
             cmd.SetGlobalVector(Id.rozmiarK, new Vector2(s.kw, s.kh));
+            Latarka.w?.Oswietl(ctx, cmd);
             if (Lustro.w) Lustro.w.Odbij(ctx, cmd, kam, s.kh, KOLOR);
             cmd.SetGlobalFloat(Id.mipBias, Mathf.Log((float)s.kw / w, 2));
             cmd.SetGlobalVector(Id.kamera, kam.transform.position);
@@ -213,12 +214,17 @@ namespace Domaniewice
             cmd.BeginSample("Obraz");
             cmd.SetGlobalTexture(Id.glebia, s.glebia);
             cmd.SetGlobalFloat(Id.klucz, Obraz.klucz);
+            cmd.SetGlobalMatrix(Id.odwrotna, odwrotna);
+            cmd.SetGlobalVector(Id.oko, kam.transform.position);
+            if (Latarka.w is { swieci: true })
+            {
+                cmd.SetRenderTarget(s.kolor);
+                cmd.DrawProcedural(Matrix4x4.identity, obraz, (int)P.Snop, MeshTopology.Triangles, 3);
+            }
             var klatka = s.kolor;
             if (Obraz.mgla.w > 0)
             {
-                cmd.SetGlobalMatrix(Id.odwrotna, odwrotna);
                 cmd.SetGlobalVector(Id.mgla, Obraz.mgla);
-                cmd.SetGlobalVector(Id.oko, kam.transform.position);
                 Przejscie(cmd, P.Mgla, s.kolor, s.mgla);
                 klatka = s.mgla;
             }

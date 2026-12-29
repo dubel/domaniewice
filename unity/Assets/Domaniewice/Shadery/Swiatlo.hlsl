@@ -2,6 +2,7 @@
 #ifndef DOMANIEWICE_SWIATLO
 #define DOMANIEWICE_SWIATLO
 #include "Wspolne.hlsl"
+#include "Latarka.hlsl"
 
 SamplerState s_linear_clamp_sampler;
 Texture2D _Lightmapa, _LightmapaKierunek, _Dfg;
@@ -113,6 +114,8 @@ float3 swiatloTelewizora(float3 p, float3 n)
 struct Material_
 {
     float3 barwa; float metal; float szorstkosc;
+    float ziarno;  // szum piksela, do miękkiego cienia latarki
+    float cienLatarki; // cień, który rzuca na siebie relief
 };
 
 float3 ggx(float3 l, float3 v, float3 n, float3 f0, float szorstkosc)
@@ -126,10 +129,26 @@ float3 ggx(float3 l, float3 v, float3 n, float3 f0, float szorstkosc)
     return f * (g * a2 / (PI * d * d));
 }
 
+// Światło odbite od plamy latarki: plama świeci jak mała matowa płytka, a w izbie dochodzi do niego to, co krąży między ścianami
+float3 odbicieLatarki(float3 p, float3 n, uint izba)
+{
+    if (_OdbicieKolor.r <= 0.0 || (int)izba != _OdbicieIzba) return 0.0;
+    float3 d = naThree(_OdbicieMiejsce) - p; float r2 = dot(d, d); float3 l = d / sqrt(r2 + 1e-6);
+    return _OdbicieKolor * (max(dot(-l, naThree(_OdbicieNormalna)), 0.0) * max(dot(n, l) * 0.9 + 0.1, 0.0) / (r2 + _OdbiciePromien2) + (izba < 3 ? 0.03 : 0.0));
+}
+
 // p, n, v w układzie three; irr: irradiancja wypalona. rozproszone i polysk osobno, bo szyba tłumi tylko pierwsze
 void oswietl(Material_ m, float3 p, float3 n, float3 v, float3 irr, out float3 rozproszone, out float3 polysk)
 {
-    float3 po = dro(irr) + swiatloLodowki(p, n) + swiatloOgnia(p, n) + swiatloNafty(p, n) + swiatloTelewizora(p, n);
+    uint nr = ktoraIzba(p, v);
+    float3 po = dro(irr) + swiatloLodowki(p, n) + swiatloOgnia(p, n) + swiatloNafty(p, n) + swiatloTelewizora(p, n) + odbicieLatarki(p, n, nr), latarka = 0.0, dl = 0.0;
+    [branch] if (_LatarkaKolor.r > 0.0)
+    {
+        dl = naThree(_LatarkaMiejsce) - p; float r2 = dot(dl, dl); dl /= sqrt(r2 + 1e-6);
+        float nl = dot(n, dl);
+        if (nl > 0.0) latarka = _LatarkaKolor * (nl / (r2 + 0.01) * m.cienLatarki * snop(naThree(p + n * (0.004 + 0.003 * sqrt(r2))), m.ziarno, 4));
+        po += latarka;
+    }
     float2 dfg = _Dfg.SampleLevel(s_linear_clamp_sampler, float2(m.szorstkosc, saturate(dot(n, v))), 0).rg;
     float ess = dfg.x + dfg.y;
     const float3 F0 = 0.04;
@@ -137,7 +156,6 @@ void oswietl(Material_ m, float3 p, float3 n, float3 v, float3 irr, out float3 r
     rozproszone = po * m.barwa * ((1.0 - m.metal) / PI) * (1.0 - fss - wiel);
 
     float3 r = normalize(lerp(reflect(-v, n), n, pow(m.szorstkosc, 4.0)));
-    uint nr = ktoraIzba(p, v);
     float3 lo = nr == 3 ? _PudloLo : IZBA_LO[nr % 3], hi = nr == 3 ? _PudloHi : IZBA_HI[nr % 3], q = nr == 3 ? p : clamp(p, lo + 0.01, hi - 0.01);
     float3 dal = max((hi - q) / r, (lo - q) / r);
     float3 d = q + r * min(min(dal.x, dal.y), dal.z) - (nr == 3 ? _PudloSrodek : _IzbaSrodek[nr % 3].xyz);
@@ -146,6 +164,7 @@ void oswietl(Material_ m, float3 p, float3 n, float3 v, float3 irr, out float3 r
     blask *= saturate(luminancja(irr) / max(otoczenie, 1e-4)); // okluzja: mapa zdjęta jest w otwartym miejscu
     polysk = blask * lerp(fss, m.barwa * dfg.x + dfg.y, m.metal);
 
+    if (latarka.r > 0.0) polysk += latarka * ggx(dl, v, n, lerp(F0, m.barwa, m.metal), m.szorstkosc);
     if (nr < 2 && _ZarowkaMoc[nr].r > 0.0) // odblask żarówki; w cieniu lightmapa jest ciemniejsza, niż dałaby sama żarówka
     {
         float3 z = ZAROWKA[nr] - p; float d2 = dot(z, z); float3 l = z / sqrt(d2);

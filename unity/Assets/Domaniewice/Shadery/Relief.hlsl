@@ -19,3 +19,16 @@ float zaglebienie(Texture2D mapa, SamplerState s, float2 u, float2 du, float lod
     wneka = 1.0 - 1.3 * max(0.0, mapa.SampleLevel(s, dno, lod + 4.0).r - mapa.SampleLevel(s, dno, lod).r);
     return t;
 }
+
+// Cień, który relief rzuca sam na siebie. du: przesunięcie w stronę światła na pełną głębokość, t: zagłębienie miejsca
+float cienReliefu(Texture2D mapa, SamplerState s, float2 dno, float2 du, float lod, float t, float ziarno)
+{
+    const int KROKI = 6;
+    float zaslania = 0.0;
+    [loop] for (int i = 0; i < KROKI; ++i)
+    {
+        float k = t * (i + ziarno) / KROKI; // promień wychodzi z dna ku wierzchowi
+        zaslania = max(zaslania, mapa.SampleLevel(s, dno + du * k, lod).r - (1.0 - t + k));
+    }
+    return saturate(1.0 - 8.0 * zaslania);
+}

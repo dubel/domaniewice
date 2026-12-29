@@ -22,6 +22,7 @@ Shader "Domaniewice/Drobiny"
             #pragma fragment f
             #pragma multi_compile_local _KURZ _PYLKI _DESZCZ _PIORUN
             #include "Wspolne.hlsl"
+            #include "Latarka.hlsl"
             float4x4 glstate_matrix_projection;
             float2 _RozmiarK; // rysowana klatka [px]
             float _Czas, _Wiatr;
@@ -88,6 +89,7 @@ Shader "Domaniewice/Drobiny"
                 o.a.x = a * min(1.0, 2.0 * pol / miekka);
                 p += normalize(cross(p - kamera, float3(0, 1, 0))) * v.rog.x * miekka + float3(0.015, 0.26, 0.01) * (v.rog.y * 0.5 + 0.5);
                 if (a > 0.0) o.sv = rzut(p);
+                [branch] if (_LatarkaKolor.r > 0.0 && a > 0.0) { float3 u = naThree(p), l = _LatarkaMiejsce - u; o.a.y = snop(u, 0.0, 1) / (dot(l, l) + 0.05); }
             #else // piorun: kierunek od kamery, za wszystkim; rog.x w poprzek wstęgi, los.x jasność
                 o.a.x = los.x;
                 o.sv = rzut(kamera + v.poz * 200.0);
@@ -105,7 +107,7 @@ Shader "Domaniewice/Drobiny"
                 float a = i.a.x * smoothstep(0.5, 0.2, length(i.rog) * 0.5);
                 return float4(_Barwa * lerp(1.0, 0.03, i.a.y) * a, a);
             #elif defined(_DESZCZ)
-                return float4(_Horyzont * 1.25, i.a.x * (1.0 - abs(i.rog.x)));
+                return float4(_Horyzont * 1.25 + _LatarkaKolor * (0.12 * i.a.y), i.a.x * (1.0 - abs(i.rog.x)));
             #else
                 float x = abs(i.rog.x), rdzen = smoothstep(0.17, 0.09, x), luna = 0.05 * pow(1.0 - x, 3.0);
                 return float4(_Barwa * i.a.x * (rdzen + luna), 0.9);

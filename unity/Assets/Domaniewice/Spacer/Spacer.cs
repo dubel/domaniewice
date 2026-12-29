@@ -6,8 +6,8 @@ namespace Domaniewice
 {
     /// <summary>
     /// Chodzenie z pierwszej osoby i sterowanie (parametry z web/walk.js, klawisze jak na stronie).
-    /// WASD i mysz, Shift bieg, C kucanie, E użyj, L żarówka w izbie, T pora dnia, P pogoda, M dźwięk, Esc menu.
-    /// Pad: gałki, LT albo L3 bieg, B kucanie, A użyj, X żarówka, Y pora, RB pogoda, LB dźwięk, Menu.
+    /// WASD i mysz, Shift bieg, C kucanie, E użyj, L żarówka w izbie, G latarka, T pora dnia, P pogoda, M dźwięk, Esc menu.
+    /// Pad: gałki, LT albo L3 bieg, B kucanie, A użyj, X żarówka, Y pora, RB pogoda, LB dźwięk, krzyżak w dół latarka, Menu.
     /// </summary>
     [RequireComponent(typeof(CharacterController))]
     public class Spacer : MonoBehaviour
@@ -93,6 +93,7 @@ namespace Domaniewice
                     if (k.mKey.wasPressedThisFrame) dom.PrzelaczDzwiek();
                     if (k.fKey.wasPressedThisFrame) dom.PrzelaczFilm();
                     if (k.kKey.wasPressedThisFrame) dom.PrzelaczAparat();
+                    if (k.gKey.wasPressedThisFrame) dom.efekty.PrzelaczLatarke();
                 }
             }
             if (m != null && chodzi)
@@ -120,6 +121,7 @@ namespace Domaniewice
                     if (p.rightShoulder.wasPressedThisFrame) dom.NastepnaPogoda();
                     if (p.leftShoulder.wasPressedThisFrame) dom.PrzelaczDzwiek();
                     if (p.dpad.up.wasPressedThisFrame) dom.PrzelaczFilm();
+                    if (p.dpad.down.wasPressedThisFrame) dom.efekty.PrzelaczLatarke();
                 }
             }
             if (przelaczMenu) menu.Otwarte = !menu.Otwarte;

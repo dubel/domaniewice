@@ -122,6 +122,9 @@ namespace Domaniewice
             Wystaw(fazaByla, podmuchByl);
         }
 
+        /// <summary>O ile średnio odgięte są końce pni, gałęzi i pnączy [m], do prób</summary>
+        public float Ugiecie() { float s = 0; foreach (var x in stan) s += ((Vector3)x.koniec).magnitude; return s / stan.Length; }
+
         void Wystaw(Vector4 fazaByla, Vector4 podmuchByl)
         {
             Shader.SetGlobalBuffer(SPREZYNY, teraz); Shader.SetGlobalBuffer(BYLY, byly);

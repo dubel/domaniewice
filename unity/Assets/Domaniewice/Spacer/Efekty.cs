@@ -31,6 +31,7 @@ namespace Domaniewice
         public Drobiny drobiny { get; private set; }
         public readonly Kamera2013 aparat = new();
         public Wiatr wiatr { get; private set; }
+        public Latarka latarka { get; private set; }
 
         public static readonly Bounds WSZEDZIE = new(Vector3.zero, Vector3.one * 2000);
 
@@ -71,6 +72,7 @@ namespace Domaniewice
         {
             var t = transform;
             wiatr = new Wiatr(sprezyny);
+            latarka = new Latarka(t);
             ogien = new Ogien(t, shaderOgnia, skrzydla.Wez("palenisko"), palenisko);
             nafta = new LampaNaftowa(t, shaderOgnia, klosz);
             tv = new Telewizor(t, ekran, kierunekEkranu, programy, glosy, dzwiek);
@@ -80,7 +82,7 @@ namespace Domaniewice
             PoZmianie();
         }
 
-        void OnDestroy() { swiatlo.poZmianie -= PoZmianie; wiatr.Dispose(); }
+        void OnDestroy() { swiatlo.poZmianie -= PoZmianie; wiatr.Dispose(); latarka.Dispose(); }
 
         void PoZmianie()
         {
@@ -101,6 +103,7 @@ namespace Domaniewice
             bool Ciemno(string n) => swiatlo.pora == "noc" && !swiatlo.lampy.Contains(n);
             float Pan(Vector3 c) => dzwiek.dom.Pan(c);
             wiatr.Krok(dt, swiatlo.pogoda);
+            latarka.Krok(dt, kamera.transform, swiatlo.pogoda);
             drobiny.Krok(dt);
             nafta.Krok(dt, Ciemno("kuchnia"));
             ogien.Krok(dt, Ciemno("kuchnia"));
@@ -108,6 +111,12 @@ namespace Domaniewice
             tv.Krok(dt, Ciemno("pokoj"), Vector3.Distance(p, tv.miejsce) * (izba == "pokoj" ? 1 : 2.2f), Pan(tv.miejsce));
             burza.Krok(dt, Jasna(izba));
             aparat.Krok(dt, kamera, Obraz.wnetrze, izba != null && swiatlo.lampy.Contains(izba));
+        }
+
+        public void PrzelaczLatarke()
+        {
+            latarka.wl = !latarka.wl;
+            dzwiek.Graj("pstryk", 0.3f, latarka.wl ? 1.5f : 1.38f, pan: 0.25f); // mały przycisk w prawej ręce
         }
 
         /// <summary>Lampa naftowa z zapałką i dźwiękiem</summary>

@@ -46,9 +46,10 @@ Gotowce Unity (HDRP, Surface Cache GI, STP, ray tracing) nic tu nie dają: świa
 | # | Co | Stan |
 | --- | --- | --- |
 | 1 | Wiatr w drzewach, pnączach i trawie | zrobiony |
-| 2 | Relief (teselacja albo parallax) na korze, deskach, cegle i ziemi; trzeba dorobić mapy wysokości | do decyzji |
+| 2 | Relief na korze, deskach, cegle i ziemi | zrobiony |
 | 3 | Gęstsza trawa i zboże, źdźbła instancjonowane na GPU | do decyzji |
 | 4 | GTAO i cienie kontaktowe | do decyzji |
+| 5 | Latarka z cieniami i odbitym światłem | zrobiona |
 
 ### Wiatr
 
@@ -60,3 +61,21 @@ Gotowce Unity (HDRP, Surface Cache GI, STP, ray tracing) nic tu nie dają: świa
 - **Koszt w 2880×1920:** karta 0,4–0,9 ms, procesor 0,3–0,8 ms.
 - **Ograniczenia:** wypalone cienie gałęzi stoją w miejscu. Liście na jednej karcie ruszają się razem. Pole za pasem zboża i daleki las stoją.
 - `-wiatr 0` wyłącza ruch, a zrzuty mają go wyłączonego, żeby dały się porównywać ze stroną. `-zrzuty katalog -klatki 240` zapisuje film klatka po klatce, bo ruchu nie da się ocenić z jednego kadru.
+
+### Relief
+
+- **Parallax occlusion mapping** (`Relief.hlsl`): promień wzroku schodzi po mapie wysokości, więc bruzdy kory i szpary między deskami mają głębokość i zasłaniają się nawzajem. Obrys bryły zostaje gładki.
+- **Mapy wysokości** robi `narzedzia/wysokosci.py`: całkuje mapy normalnych. Elewacja z nagrań dostaje tylko poziome szpary między balami, bo sfotografowane pnącza wychodziły jako guzy na ścianie.
+- **Głębokości:** kora 28 mm, bale 14 mm, deski 12 mm, cegła 8–10 mm, ziemia 12–15 mm, farba w sieni 3 mm (`Import.cs: RELIEF`).
+- **Koszt w 2880×1920:** 0,1–0,8 ms karty, najwięcej tuż przy ziemi. `-relief 0` wyłącza.
+
+### Latarka
+
+- **G albo krzyżak w dół na padzie**, także w menu. F zostaje obrazem filmowym, jak na stronie.
+- **Snop idzie za wzrokiem z opóźnieniem**, z prawej ręki, która przy ścianie się cofa. Plama ma jasny środek, pierścień i poświatę odbłyśnika.
+- **Cienie** z mapy 1024², także od gałęzi i firanek. Relief rzuca w tym świetle cień sam na siebie, więc na korze i balach widać fakturę.
+- **Światło odbite na żywo:** pięć promieni znajduje plamę, a ona świeci dalej średnią barwą materiału, w który trafiła. Tylko w tej samej izbie i tylko jedno odbicie.
+- **Snop widać w powietrzu:** ledwo w izbie, wyraźnie w deszczu, najmocniej we mgle.
+- **Koszt w 2880×1920:** ok. 2 ms karty i 1,5 ms procesora, gdy świeci. Zgaszona nie rysuje ani cieni, ani snopa.
+- **Ograniczenia:** lustro nie odbija samej latarki jako źródła. Szyby nie osłabiają snopa.
+- `-latarka` zapala ją od startu, a w pliku kamer `"latarka": true`.

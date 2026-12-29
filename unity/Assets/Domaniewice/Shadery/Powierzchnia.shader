@@ -31,6 +31,7 @@ Shader "Domaniewice/Powierzchnia"
     HLSLINCLUDE
     #pragma target 4.5
     #include "Swiatlo.hlsl"
+    float _Klatka;
     #include "Odmiany.hlsl"
     #include "Kineskop.hlsl"
     #include "Wiatr.hlsl"
@@ -209,6 +210,7 @@ Shader "Domaniewice/Powierzchnia"
                 float2 s0 = ddx(i.uv), s1 = ddy(i.uv);
                 float3 q0 = ddx(p), q1 = ddy(p), r = cross(q1, nG), s = cross(nG, q0);
             #endif
+                float ziarno = ziarnoPiksela(i.sv.xy, _Klatka), cienLatarki = 1.0;
             #if defined(_RELIEF)
                 float ostrosc = exp2(_MipBias), wneka = 1.0;
                 float2 mx = ostrosc * s0 * float2(1.0, -1.0), my = ostrosc * s1 * float2(1.0, -1.0);
@@ -231,6 +233,16 @@ Shader "Domaniewice/Powierzchnia"
                     _MapaWysokosci.GetDimensions(rozmiar.x, rozmiar.y);
                     float lod = max(0.0, 0.5 * log2(max(dot(gx * rozmiar, gx * rozmiar), dot(gy * rozmiar, gy * rozmiar))));
                     float t = zaglebienie(_MapaWysokosci, sampler_Mapa, u, du, lod, (int)lerp(20.0, 8.0, saturate(nv)), wneka);
+                    [branch] if (_LatarkaKolor.r > 0.0)
+                    {
+                        float3 l = normalize(naThree(_LatarkaMiejsce) - p); float nl = dot(l, nG);
+                        w = (l - nG * nl) * (_Relief.x * widac / max(nl, 0.15));
+                        float2 dl = (s0 * dot(w, r) + s1 * dot(w, s)) / dot(q0, r) * float2(1.0, -1.0);
+                      #if defined(OS_U)
+                        if (_Relief.y > 0.0) dl = UV_D(doPozy(w)) / _Detal.xy;
+                      #endif
+                        cienLatarki = lerp(1.0, cienReliefu(_MapaWysokosci, sampler_Mapa, u + du * t, dl, lod, t, ziarno), widac);
+                    }
                     i.uv += duv * t; p0 += wPozy * t; wneka = lerp(1.0, wneka, widac);
                 }
             #endif
@@ -285,7 +297,7 @@ Shader "Domaniewice/Powierzchnia"
             #endif
                 float3 dn = max(abs(ddx(nG)), abs(ddy(nG)));
                 Material_ mat;
-                mat.barwa = k.rgb; mat.metal = metal;
+                mat.barwa = k.rgb; mat.metal = metal; mat.ziarno = ziarno; mat.cienLatarki = cienLatarki;
                 mat.szorstkosc = min(max(szorstkosc, 0.045) + max(max(dn.x, dn.y), dn.z), 1.0);
 
             #if defined(_WIERZCHOLKI)
@@ -347,6 +359,25 @@ Shader "Domaniewice/Powierzchnia"
             {
                 float a = _Kolor.a * _Mapa.SampleBias(sampler_Mapa, UV(i.uv), _MipBias).a;
                 clip(a * krycie(i.uv, _Mapa_TexelSize.zw) - _Prog);
+            }
+            ENDHLSL
+        }
+        Pass // mapa cieni latarki
+        {
+            Name "Cien"
+            Tags { "LightMode" = "Cien" }
+            Cull [_Cull]
+            ColorMask 0
+            HLSLPROGRAM
+            #pragma vertex cienW
+            #pragma fragment cienP
+            struct PikselC { float4 sv : SV_Position; float2 uv : TEXCOORD0; };
+            PikselC cienW(Wierzcholek w) { PikselC o; o.sv = rzut(polozenie(w)); o.uv = w.uv; return o; }
+            void cienP(PikselC i)
+            {
+            #if defined(_TNIJ)
+                clip(_Kolor.a * _Mapa.Sample(sampler_Mapa, UV(i.uv)).a - _Prog);
+            #endif
             }
             ENDHLSL
         }
