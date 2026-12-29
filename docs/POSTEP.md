@@ -25,8 +25,7 @@ Plik do wznowienia pracy po utracie kontekstu. Potok: docs/POTOK.md, założenia
 - [x] Unity, etap 0 i 1: własny potok, obraz zgodny ze stroną, klatka krótsza o 35–59%, spacer z kolizjami (`make unity`, `narzedzia/unity.sh`). Wyniki w docs/MIGRACJA.md.
 - [x] Unity, etap 2: drzwi, okna, meble, lodówka, włączniki, dźwięk, menu; 116 prób na playerze (`narzedzia/unity.sh proby`).
 - [x] Unity, etap 3: telewizor, lampa naftowa, ogień, burza, deszcz, pyłki, lustro, kamera z 2013; razem 147 prób, efekty mieszczą się w 4,7 ms (1600×900).
-- [x] Unity, etap 4: skala dobierana do równych 60 kl./s (2880×1920 na laptopie: 0,875), build na Windows sprawdzony przez Protona, 153 próby na obu; LOD odrzucony po pomiarach.
-- [ ] Unity: `pomiar.bat` na komputerze z RTX 4060.
+- [x] Unity, etap 4: skala dobierana do równych 60 kl./s (2880×1920 na laptopie: 0,875), build na Windows sprawdzony przez Protona, 153 próby na obu; LOD odrzucony po pomiarach, pomiar na RTX 4060 pominięty. Migracja skończona.
 - [ ] Mgła na stronie zasłania sąsiednią izbę widzianą przez drzwi; w Unity poprawione (`Obraz.shader`, przejście Mgla), w `web/post.js` jeszcze nie.
 - [ ] Dalej: punkt 7 w docs/RAPORT.md (zdjęcia z bliska), kałuże i krople na szybach.
 

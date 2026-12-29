@@ -114,7 +114,7 @@ Trójkąty nie ograniczają tej sceny. Listowie kosztuje do 3 ms, ale zmniejszy�
 
 `narzedzia/unity.sh build-win` tworzy `unity/Build-win`. Build został uruchomiony na tym laptopie przez Protona (D3D12): przechodzi 153 z 153 prób, tak samo jak wersja na Linuksa, a osiem kadrów różni się od niej o 0,01–0,7. Klatka w 2560×1440 trwa tyle samo co w Vulkanie na Linuksie (korony 10,3 i 10,2 ms). Każdą próbę i zrzut można puścić na tym buildzie, dodając `WIN=1`.
 
-**RTX 4060: niezmierzony,** bo wymaga drugiego komputera. Trzeba skopiować na niego `unity/Build-win` i uruchomić `pomiar.bat` (ok. 3 minuty, wyniki w `pomiar\*.json`). Liczyć się tam ma `klatka`: D3D12 podaje `gpu` = 0, gdy obraz nie trafia na ekran. Skrypt był sprawdzony pod Protonem.
+**RTX 4060: pomiar pominięty** (decyzja z 29.12.2026). Gdyby był potrzebny, trzeba skopiować na tamten komputer `unity/Build-win` i uruchomić `pomiar.bat` (ok. 3 minuty, wyniki w `pomiar\*.json`). Liczyć się tam ma `klatka`: D3D12 podaje `gpu` = 0, gdy obraz nie trafia na ekran. Skrypt był sprawdzony pod Protonem.
 
 ### Poprawione narzędzie
 
@@ -215,7 +215,7 @@ Chodzenie, kucanie, pad, drzwi, okna, lodówka, włączniki, dźwięk, menu. Got
 
 Telewizor, lampa naftowa, ogień, burza, deszcz, mgła, pyłki, lustro, kamera z 2013, obraz filmowy.
 
-### Etap 4. Wydajność i wydanie (zrobione poza pomiarem na RTX 4060)
+### Etap 4. Wydajność i wydanie (zrobione, bez pomiaru na RTX 4060)
 
 Occlusion culling, skala dobierana do 60 kl./s, build na Linuksa i Windows. LOD drzew sprawdzony i odrzucony.
 
@@ -238,4 +238,4 @@ W przeglądarce zostaje wersja three.js.
 3. Etap 0 w Unity: zrobiony, próg przekroczony.
 4. Etap 2 w Unity: zrobiony, 116 prób przechodzi.
 5. Etap 3 w Unity: zrobiony, 147 prób przechodzi.
-6. Etap 4 w Unity: zrobiony, 153 próby przechodzą na Linuksie i na buildzie dla Windows. Został pomiar na RTX 4060.
+6. Etap 4 w Unity: zrobiony, 153 próby przechodzą na Linuksie i na buildzie dla Windows. Pomiar na RTX 4060 pominięty, migracja skończona.
