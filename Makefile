@@ -1,5 +1,5 @@
 # Lokalny podgląd spaceru: make run (PORT=5191 domyślnie), koniec Ctrl+C
-# Wersja natywna: make unity (dane, import i build tylko za pierwszym razem; wymaga pełnego bake'u, a po jego zmianie: rm -rf unity/Build)
+# Wersja natywna: make run-unity (albo make unity). Wymaga Unity 6.6 i pełnego bake'u; importuje i buduje tylko wtedy, gdy zmienił się bake albo kod
 PORT ?= 5191
 ADRES = http://127.0.0.1:$(PORT)/web/
 
@@ -8,14 +8,26 @@ run: node_modules build/bake/paczka/scene.glb
 	@echo "$(ADRES)"
 	@(sleep 1; xdg-open "$(ADRES)" >/dev/null 2>&1) & exec python3 -m http.server $(PORT) --bind 127.0.0.1
 
-.PHONY: unity
-unity: unity/Build/domaniewice.x86_64
+DANE_UNITY = unity/Assets/Domaniewice/Dane/Dom.unity
+KOD_UNITY := $(shell find unity/Assets/Domaniewice unity/Packages unity/ProjectSettings -name Dane -prune -o -type f -print)
+
+.PHONY: run-unity unity
+run-unity unity: unity/Build/domaniewice.x86_64
 	narzedzia/unity.sh run
 
-unity/Build/domaniewice.x86_64:
+# touch, bo Unity zostawia playerowi i scenie stare daty
+unity/Build/domaniewice.x86_64: $(DANE_UNITY) $(KOD_UNITY)
+	narzedzia/unity.sh build
+	@touch $@
+
+$(DANE_UNITY): build/bake/dom/scene.gltf unity/Assets/Domaniewice/Edytor/Import.cs
 	narzedzia/unity.sh dane
 	narzedzia/unity.sh import
-	narzedzia/unity.sh build
+	@touch $@
+
+# Surowego bake'u nie ma na gałęzi strony, więc świeży klon musi go policzyć
+build/bake/dom/scene.gltf:
+	@echo "Brak $@: wersja Unity wymaga pełnego bake'u (docs/POTOK.md)"; exit 1
 
 node_modules: package-lock.json
 	npm ci
