@@ -1,6 +1,6 @@
 # Raport: spacer po domu w Domaniewicach
 
-Stan na 29.12.2026: telewizor w pokoju to teraz Lazuryt 102 i da się go włączyć. Zmiana jest tylko lokalnie, repo i strona mają wersję ze stacją z 28.12.
+Stan na 29.12.2026: telewizor w pokoju to teraz Lazuryt 102 i da się go włączyć. Repo i strona mają już tę wersję.
 
 ## 0. Co nowego
 
