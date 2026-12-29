@@ -117,6 +117,7 @@ namespace Domaniewice
             foreach (var d in DZWIEKI) Kopiuj(Path.Combine(REPO, $"build/dzwieki/{d}.ogg"), $"{DANE}/Dzwieki/{d}.ogg");
             foreach (var m in j.materialy) { K("kolor", m.mapa); if (Rosliny.IsMatch(m.nazwa)) continue; K("mr", m.mr); K("normalna", m.normalna); }
             foreach (var d in DETAL.Values.Select(d => d.kafel).Distinct()) K("detal", $"detal_{d}.png");
+            foreach (var (plik, _, _) in RELIEF.Values) K("wysokosc", plik + "_wysokosc.png");
             foreach (var n in PROGRAMY)
             {
                 Kopiuj(Path.Combine(REPO, $"build/wideo/unity/{n}.webm"), $"{DANE}/Wideo/{n}.webm");
@@ -155,6 +156,13 @@ namespace Domaniewice
             ["orto_tyl"] = ("drewno", "_DETAL_ZACHOD", new(1.1f, 0.28f, 0.8f, 0.6f), default),
             ["orto_dach_tyl"] = ("ziemia", "_DETAL_POZIOM", new(0.9f, 0.9f, 0.8f, 0.6f), default),
             ["grunt"] = ("ziemia", "_DETAL_POZIOM", new(1.1f, 1.1f, 0.45f, 0.35f), default),
+        };
+        /// <summary>Mapa wysokości z narzedzia/wysokosci.py, głębokość w metrach i czy leży na kaflu detalu zamiast na teksturze. Tylko to, do czego można podejść z bliska</summary>
+        static readonly Dictionary<string, (string plik, float glebokosc, bool detal)> RELIEF = new()
+        {
+            ["kora"] = ("kora", 0.028f, false), ["deski"] = ("deski", 0.012f, false), ["stodola"] = ("stodola", 0.04f, false), ["cegla"] = ("cegla_pojed", 0.01f, false), ["cegla_komin"] = ("cegla_komin", 0.008f, false),
+            ["ziemia"] = ("ziemia", 0.015f, false), ["grunt"] = ("detal_ziemia", 0.012f, true), ["sien_deski"] = ("sien", 0.003f, false), ["klepisko"] = ("klepisko", 0.008f, false), ["kamien_brama"] = ("kamien_brama", 0.04f, false),
+            ["orto_front"] = ("orto_front", 0.014f, false), ["orto_wejscie"] = ("orto_wejscie", 0.012f, false),
         };
         static readonly Dictionary<string, string> ODMIANY = new()
         {
@@ -198,6 +206,12 @@ namespace Domaniewice
                 m.SetVector("_Orto", d.orto);
                 Slowo(d.plaszczyzna);
                 Slowo("_BOKI", d.orto.x > 0);
+            }
+            if (RELIEF.TryGetValue(n, out var relief))
+            {
+                m.SetTexture("_MapaWysokosci", Wez("wysokosc", relief.plik + "_wysokosc.png"));
+                m.SetVector("_Relief", new(relief.glebokosc, relief.detal ? 1 : 0));
+                Slowo("_RELIEF");
             }
             if (ODMIANY.TryGetValue(Regex.Replace(n, "_w$", ""), out var odmiana)) Slowo("_ODM_" + odmiana);
             if (Firanki.IsMatch(n)) { Slowo("_FIRANKA"); m.SetFloat("_Krotka", n == "zaslona" ? 3 : 1); }

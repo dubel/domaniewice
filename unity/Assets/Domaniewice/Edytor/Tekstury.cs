@@ -28,7 +28,7 @@ namespace Domaniewice
             var p = t.GetPlatformTextureSettings("Standalone");
             p.overridden = true;
             p.maxTextureSize = 8192;
-            p.format = rola == "normalna" ? TextureImporterFormat.BC5 : TextureImporterFormat.BC7;
+            p.format = rola == "normalna" ? TextureImporterFormat.BC5 : rola == "wysokosc" ? TextureImporterFormat.BC4 : TextureImporterFormat.BC7;
             p.compressionQuality = 50;
             t.SetPlatformTextureSettings(p);
         }

@@ -8,6 +8,8 @@ Shader "Domaniewice/Powierzchnia"
         [NoScaleOffset] _MapaNormalna ("Normalne", 2D) = "bump" {}
         [NoScaleOffset] _MapaMR ("G szorstkość, B metal", 2D) = "white" {}
         [NoScaleOffset] _MapaDetalu ("Detal", 2D) = "gray" {}
+        [NoScaleOffset] _MapaWysokosci ("Wysokość", 2D) = "white" {}
+        _Relief ("Relief: głębokość w m, 1 = na kaflu detalu", Vector) = (0,0,0,0)
         _Metal ("Metal", Float) = 0
         _Szorstkosc ("Szorstkość", Float) = 1
         _SilaNormalnej ("Siła normalnej", Float) = 1
@@ -43,11 +45,11 @@ Shader "Domaniewice/Powierzchnia"
     #pragma shader_feature_local_fragment _TNIJ
     #pragma shader_feature_local_fragment _PO_GLEBI
     #pragma shader_feature_local_fragment _ODM_KURZ _ODM_BIALE _ODM_PODL_KUCHNIA _ODM_PODL_POKOJ _ODM_SUFIT _ODM_TAP_KUCHNIA _ODM_TRZON _ODM_TAP_POKOJ _ODM_LISCIE _ODM_ZBOZE _ODM_LAS _ODM_ST_LISCIE _ODM_PNACZA _ODM_KORA _ODM_LAKA _ODM_ST_KEPY _ODM_TUJA _ODM_POLE _ODM_ST_CEGLA _
-    Texture2D _Mapa, _MapaNormalna, _MapaMR, _MapaDetalu;
+    Texture2D _Mapa, _MapaNormalna, _MapaMR, _MapaDetalu, _MapaWysokosci;
     SamplerState sampler_Mapa, sampler_MapaDetalu;
     cbuffer UnityPerMaterial
     {
-        float4 _Kolor, _Detal, _Orto, _Swiecenie, _Mapa_TexelSize, _Srodek;
+        float4 _Kolor, _Detal, _Orto, _Swiecenie, _Mapa_TexelSize, _Srodek, _Relief;
         float _Metal, _Szorstkosc, _SilaNormalnej, _Prog, _Mokre, _Krotka, _Udzial, _Poza;
     };
     // glTF liczy v od góry obrazu, Unity od dołu
@@ -152,6 +154,7 @@ Shader "Domaniewice/Powierzchnia"
             #pragma shader_feature_local_fragment _DWUSTRONNY
             #pragma shader_feature_local_fragment _DETAL_ZACHOD _DETAL_POLUDNIE _DETAL_POZIOM _
             #pragma shader_feature_local_fragment _BOKI
+            #pragma shader_feature_local_fragment _RELIEF
             #pragma shader_feature_local_fragment _PRZEZROCZYSTY _SZKLO _
             // Skrzydło drzwi albo okna; wnętrze mebla wypalone przy otwartych drzwiczkach; komora lodówki, której bake nie zna
             #pragma shader_feature_local_fragment _RUCH _WNEKA _KOMORA _
@@ -181,6 +184,13 @@ Shader "Domaniewice/Powierzchnia"
             float3 punktPozy(float3 p) { return p; }
         #endif
 
+        #if defined(_RELIEF) // pochodne sprzed przesunięcia: na krawędziach reliefu współrzędne skaczą i karta wzięłaby zły poziom mipmapy
+            #include "Relief.hlsl"
+            #define PROBKA(mapa, s, u, dx, dy) mapa.SampleGrad(s, u, dx, dy)
+        #else
+            #define PROBKA(mapa, s, u, dx, dy) mapa.SampleBias(s, u, _MipBias)
+        #endif
+
         #if defined(ROSLINA)
             float4 piksel(Piksel i, bool przod : SV_IsFrontFace, out float4 ruch : SV_Target1) : SV_Target0
             {
@@ -194,6 +204,36 @@ Shader "Domaniewice/Powierzchnia"
                 if (!przod) nG = -nG;
             #endif
                 float4 k = _Kolor; float3 p0 = punktPozy(p);
+            #if defined(_NORMALNA) || defined(_RELIEF)
+                // Styczne z pochodnych, jak w three.js (siatki nie mają własnych): r i s to układ dwoisty do przesunięcia o piksel w prawo i w dół
+                float2 s0 = ddx(i.uv), s1 = ddy(i.uv);
+                float3 q0 = ddx(p), q1 = ddy(p), r = cross(q1, nG), s = cross(nG, q0);
+            #endif
+            #if defined(_RELIEF)
+                float ostrosc = exp2(_MipBias), wneka = 1.0;
+                float2 mx = ostrosc * s0 * float2(1.0, -1.0), my = ostrosc * s1 * float2(1.0, -1.0);
+              #if defined(OS_U)
+                float2 dx = ostrosc * UV_D(ddx(p0)) / _Detal.xy, dy = ostrosc * UV_D(ddy(p0)) / _Detal.xy;
+              #endif
+                // Widać go, dopóki głębokość zajmuje więcej niż piksel. Ścianki, na które zdjęcie pada bokiem, zostają gładkie
+                float widac = _ReliefWl * smoothstep(1.5, 5.0, _Relief.x / max(length(q0), length(q1)));
+              #if defined(_BOKI)
+                widac *= step(0.5, abs(dot(doPozy(nG), cross(OS_U, OS_V))));
+              #endif
+                [branch] if (widac > 0.0)
+                {
+                    float nv = dot(v, nG);
+                    float3 w = (nG * nv - v) * (_Relief.x * widac / max(nv, 0.25)), wPozy = doPozy(w); // przesunięcie po powierzchni przy pełnej głębokości
+                    float2 duv = (s0 * dot(w, r) + s1 * dot(w, s)) / dot(q0, r), u = UV(i.uv), du = duv * float2(1.0, -1.0), gx = mx, gy = my, rozmiar;
+                  #if defined(OS_U)
+                    if (_Relief.y > 0.0) { u = UV_D(p0) / _Detal.xy; du = UV_D(wPozy) / _Detal.xy; gx = dx; gy = dy; }
+                  #endif
+                    _MapaWysokosci.GetDimensions(rozmiar.x, rozmiar.y);
+                    float lod = max(0.0, 0.5 * log2(max(dot(gx * rozmiar, gx * rozmiar), dot(gy * rozmiar, gy * rozmiar))));
+                    float t = zaglebienie(_MapaWysokosci, sampler_Mapa, u, du, lod, (int)lerp(20.0, 8.0, saturate(nv)), wneka);
+                    i.uv += duv * t; p0 += wPozy * t; wneka = lerp(1.0, wneka, widac);
+                }
+            #endif
             #if defined(_MAPA)
               #if defined(_BOKI)
                 // Ortofoto na ściankach bocznych głębokości dałoby smugi: współrzędna głębokości przesuwa odczyt po zdjęciu
@@ -202,11 +242,11 @@ Shader "Domaniewice/Powierzchnia"
                 float2 kier = bok * float2((1.0 - pozioma) / _Orto.x, pozioma / _Orto.y), uvB = UV(i.uv + kier * gl);
                 k *= _Mapa.SampleBias(sampler_Mapa, uvB, _MipBias);
               #else
-                k *= _Mapa.SampleBias(sampler_Mapa, UV(i.uv), _MipBias);
+                k *= PROBKA(_Mapa, sampler_Mapa, UV(i.uv), mx, my);
               #endif
             #endif
             #if defined(OS_U)
-                float3 det = _MapaDetalu.SampleBias(sampler_MapaDetalu, UV_D(p0) / _Detal.xy, _MipBias).rgb * 2.0 - 1.0;
+                float3 det = PROBKA(_MapaDetalu, sampler_MapaDetalu, UV_D(p0) / _Detal.xy, dx, dy).rgb * 2.0 - 1.0;
                 k.rgb *= max(0.15, 1.0 + det.r * _Detal.z);
             #endif
                 float kurz = 0.0;
@@ -216,7 +256,7 @@ Shader "Domaniewice/Powierzchnia"
             #endif
                 float szorstkosc = _Szorstkosc, metal = _Metal;
             #if defined(_MR)
-                float2 mr = _MapaMR.Sample(sampler_Mapa, UV(i.uv)).gb;
+                float2 mr = PROBKA(_MapaMR, sampler_Mapa, UV(i.uv), mx, my).gb;
                 szorstkosc *= mr.x; metal *= mr.y;
             #endif
                 szorstkosc = lerp(szorstkosc, 0.95, 0.8 * kurz);
@@ -229,14 +269,12 @@ Shader "Domaniewice/Powierzchnia"
                 float3 n = nG;
             #if defined(_NORMALNA)
                 {
-                    // Styczne z pochodnych, jak w three.js (siatki nie mają własnych)
-                    float2 uvN = float2(i.uv.x, -i.uv.y), s0 = ddx(uvN), s1 = ddy(uvN);
-                    float3 q0 = ddx(p), q1 = ddy(p), a = cross(q1, nG), b = cross(nG, q0), t = a * s0.x + b * s1.x, bt = a * s0.y + b * s1.y;
+                    float3 t = r * s0.x + s * s1.x, bt = -r * s0.y - s * s1.y;
                     float det_ = max(dot(t, t), dot(bt, bt)), skala = det_ == 0.0 ? 0.0 : rsqrt(det_) * (dot(cross(q0, q1), nG) < 0.0 ? -1.0 : 1.0);
                   #if defined(_DWUSTRONNY)
                     if (!przod) skala = -skala; // three.js odwraca styczne na tylnej stronie
                   #endif
-                    float2 m = (_MapaNormalna.SampleBias(sampler_Mapa, UV(i.uv), _MipBias).rg * 2.0 - 1.0);
+                    float2 m = (PROBKA(_MapaNormalna, sampler_Mapa, UV(i.uv), mx, my).rg * 2.0 - 1.0);
                     float mz = sqrt(saturate(1.0 - dot(m, m)));
                     m *= _SilaNormalnej;
                     n = normalize(t * (skala * m.x) + bt * (skala * m.y) + nG * mz);
@@ -275,6 +313,9 @@ Shader "Domaniewice/Powierzchnia"
                 }
             #endif
                 irr *= przyciemnienieSieni(p);
+            #if defined(_RELIEF)
+                irr *= wneka;
+            #endif
                 float3 rozproszone, polysk;
                 oswietl(mat, p, n, v, irr, rozproszone, polysk);
                 if (_Swiecenie.w < 0.0 || _Swiecenie.w > 0.0 && _ZarowkaMoc[(int)_Swiecenie.w - 1].r > 0.0) polysk += _Swiecenie.rgb;
