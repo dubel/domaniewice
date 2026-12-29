@@ -27,6 +27,6 @@ case "$co" in
   metoda) wsad -executeMethod "$1" ;;
   zrzuty) k=$(realpath "$1") d=$(realpath -m "$2"); shift 2; gra -kamery "$k" -zrzuty "$d" "$@" ;;
   pomiar) k=$(realpath "$1") w=$(realpath -m "$2"); shift 2; gra -kamery "$k" -pomiar "$w" "$@"; cat "$w" ;;
-  run) CZAS=36000 narzedzia/lim.sh "$PLAYER" -logFile "$PROJ/Logs/player.log" "$@" ;;
+  run) CZAS=${CZAS:-36000} narzedzia/lim.sh "$PLAYER" -logFile "$PROJ/Logs/player.log" "$@" >/dev/null ;;
   *) sed -n '2,10p' "$0"; exit 1 ;;
 esac

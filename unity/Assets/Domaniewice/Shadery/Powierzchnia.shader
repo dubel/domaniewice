@@ -15,7 +15,7 @@ Shader "Domaniewice/Powierzchnia"
         _Detal ("Detal: rozmiar u, v, jasność, normalna", Vector) = (1,1,0,0)
         _Orto ("Ortofoto: szerokość, wysokość w m", Vector) = (1,1,0,0)
         _Mokre ("Moknie", Float) = 0
-        _Swiecenie ("Świecenie", Vector) = (0,0,0,0)
+        _Swiecenie ("Świecenie; w = numer lampy, z którą się zapala", Vector) = (0,0,0,0)
         _Krotka ("Zasłona krótka", Float) = 1
         [HideInInspector] _Cull ("", Float) = 2
         [HideInInspector] _Zapis ("", Float) = 1
@@ -211,12 +211,13 @@ Shader "Domaniewice/Powierzchnia"
             #endif
                 float3 rozproszone, polysk;
                 oswietl(mat, p, n, v, irr, rozproszone, polysk);
+                if (_Swiecenie.w > 0.0 && _ZarowkaMoc[(int)_Swiecenie.w - 1].r > 0.0) polysk += _Swiecenie.rgb;
             #if defined(_SZKLO)
-                return float4(rozproszone * k.a + polysk + _Swiecenie.rgb, k.a); // odblask dodaje się w całości, krycie dotyczy tła
+                return float4(rozproszone * k.a + polysk, k.a); // odblask dodaje się w całości, krycie dotyczy tła
             #elif defined(_PRZEZROCZYSTY)
-                return float4(rozproszone + polysk + _Swiecenie.rgb, k.a);
+                return float4(rozproszone + polysk, k.a);
             #else
-                return float4(rozproszone + polysk + _Swiecenie.rgb, 1.0);
+                return float4(rozproszone + polysk, 1.0);
             #endif
             }
             ENDHLSL

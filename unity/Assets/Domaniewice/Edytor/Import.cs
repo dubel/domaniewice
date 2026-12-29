@@ -120,6 +120,8 @@ namespace Domaniewice
         // Pędy, gałązki i źdźbła mają po kilka pikseli: mapy normalnych nie widać
         static readonly Regex Rosliny = new("^(pnacza|galezie|liscie|zdzbla|zboze|kielki|st_liscie|st_kepy)$"), Siatki = new("^(siatka|firanka)"), Szyby = new("szyba|glass", RegexOptions.IgnoreCase), Firanki = new("^(firanka|zaslona$)"),
             Mokre = new("^(grunt|ziemia|papa|orto_dach_tyl|beton|slup_beton|schodek|gruz_beton|orto_szczyt|orto_wejscie|orto_front|orto_tyl|cegla|cegla_komin|pustak|blacha|sciolka|kora|stodola|kamien_brama|brama|laka|st_(cegla|cegla_j|beton|papa|asfalt|trelinka|tluczen|podklad|trawa|plyta|tynk|drewno))$");
+        // Sprzęty bez lightmapy, które mają zatrzymywać (jak SOLID w web/main.js)
+        static readonly Regex Bryly = new("^(emalia|skaj|tv_(politura|ramka|panel|maska)|panterka|pole|laka|st_(cegla|cegla_j|beton|asfalt|trelinka|tluczen|podklad|trawa|tynk|plyta|okno|wagon|czarny))$");
         // Nakładające się karty z alfą: najpierw sama głębia, potem kolor tylko tam, gdzie głębia jest równa
         static readonly Regex Karty = new("^(liscie|st_liscie|las|zboze|kielki|zdzbla)$");
         // materiał → kafel detalu, płaszczyzna, rozmiar u i v w m, siła jasności i normalnej; orto: rozmiar ortofoto w m
@@ -156,6 +158,8 @@ namespace Domaniewice
             m.SetFloat("_Metal", szyba ? 1 : rosliny ? 0 : o.metal);
             m.SetFloat("_Szorstkosc", szyba ? 0.05f : rosliny ? 0.9f : o.szorstkosc);
             m.SetFloat("_Prog", o.prog);
+            int lampa = Array.FindIndex(Domaniewice.Swiatlo.LAMPY, l => n == "zarowka_" + l || n == "banka_" + l) + 1;
+            if (lampa > 0) m.SetVector("_Swiecenie", (Vector4)(new Vector3(1, 0.62f, 0.28f) * (banka ? 0.7f : 220)) + new Vector4(0, 0, 0, lampa)); // żarnik jest cienki i bardzo jasny, a blask wypełnia bańkę
             m.SetFloat("_SilaNormalnej", o.sila);
             m.SetFloat("_Mokre", Mokre.IsMatch(n) && r != Rodzaj.Sondy ? 1 : 0);
             Slowo("_WIERZCHOLKI", r == Rodzaj.Wierzcholki);
@@ -293,6 +297,8 @@ namespace Domaniewice
                 if (!gotowe.TryGetValue((s.material, r), out var m)) { gotowe[(s.material, r)] = m = Material_(o, r); AssetDatabase.AddObjectToAsset(m, materialy); }
                 // Zasłaniają tylko pełne, nieruchome bryły; skrzydła drzwi i okien będą się otwierać
                 bool ruchome = s.nazwa.StartsWith("ruch_"), zaslania = !ruchome && m.renderQueue == 2000 && !dwustronny && !Rosliny.IsMatch(o.nazwa);
+                // Drzwi stoją w bake'u otwarte, więc na razie zatrzymują tak, jak stoją; otwartych drzwiczek mebli nie ma
+                bool zatrzymuje = r == Rodzaj.Lightmapa || Bryly.IsMatch(o.nazwa);
                 foreach (var siatka in Zbuduj(s, bin))
                 {
                     AssetDatabase.AddObjectToAsset(siatka, siatki);
@@ -300,6 +306,7 @@ namespace Domaniewice
                     GameObjectUtility.SetStaticEditorFlags(g, ruchome ? 0 : StaticEditorFlags.OccludeeStatic | (zaslania ? StaticEditorFlags.OccluderStatic : 0));
                     g.transform.SetParent(dom.transform, false);
                     g.AddComponent<MeshFilter>().sharedMesh = siatka;
+                    if (zatrzymuje) g.AddComponent<MeshCollider>().sharedMesh = siatka;
                     var mr = g.AddComponent<MeshRenderer>();
                     mr.sharedMaterial = m;
                     mr.shadowCastingMode = ShadowCastingMode.Off;
@@ -317,7 +324,13 @@ namespace Domaniewice
             sw.sumowanie = AssetDatabase.LoadAssetAtPath<ComputeShader>("Assets/Domaniewice/Shadery/Mieszanie.compute");
             sw.dfg = AssetDatabase.LoadAssetAtPath<Texture2D>(DANE + "/Dfg.asset");
             var we = new GameObject("Wejscie").AddComponent<Wejscie>();
-            we.swiatlo = sw; we.kamera = kam;
+            var sp = new GameObject("Spacer").AddComponent<Spacer>();
+            var cc = sp.GetComponent<CharacterController>();
+            cc.radius = 0.28f; cc.height = 1.53f; cc.center = Vector3.up * 0.765f; cc.stepOffset = 0.25f; cc.skinWidth = 0.02f; cc.slopeLimit = 50; cc.minMoveDistance = 0;
+            sp.transform.SetPositionAndRotation(new Vector3(-9, 0.6f, -4), Quaternion.Euler(0, 60, 0));
+            sp.kamera = kam; sp.swiatlo = sw;
+            sp.gameObject.SetActive(false); // włącza go Wejscie, gdy to nie tryb narzędzi
+            we.swiatlo = sw; we.kamera = kam; we.spacer = sp;
             EditorSceneManager.SaveScene(scena, SCENA);
             var start = DateTime.Now;
             StaticOcclusionCulling.smallestOccluder = 1f;

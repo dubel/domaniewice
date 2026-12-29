@@ -28,9 +28,11 @@ Shader "Domaniewice/Mieszanie"
                 float3 s = _E0.Load(q).rgb * _G[0].rgb;
                 if (_G[1].a > 0.0) s += _E1.Load(q).rgb * _G[1].rgb;
                 if (_G[2].a > 0.0) s += _E2.Load(q).rgb * _G[2].rgb;
-                // Szum o wielkości kroku formatu 11-11-10: bez niego gładkie ściany dostają barwne pasy
-                float3 r = frac(sin(float3(dot(i.sv.xy, float2(12.9898, 78.233)), dot(i.sv.xy, float2(39.346, 11.135)), dot(i.sv.xy, float2(73.156, 52.235)))) * 43758.5453) - 0.5;
-                return float4(s * (1.0 + r * float3(1.0, 1.0, 2.0) / 90.0), 1.0);
+                // Losowe zaokrąglenie do kroku formatu 11-11-10: bez niego gładkie ściany dostają barwne pasy, a sprzętowe obcina w dół
+                float3 r = frac(sin(float3(dot(i.sv.xy, float2(12.9898, 78.233)), dot(i.sv.xy, float2(39.346, 11.135)), dot(i.sv.xy, float2(73.156, 52.235)))) * 43758.5453);
+                s = max(s, 1e-4);
+                float3 krok = exp2(floor(log2(s)) - float3(6.0, 6.0, 5.0));
+                return float4(floor(s / krok + r) * krok, 1.0);
             }
             ENDHLSL
         }

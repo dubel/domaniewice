@@ -21,6 +21,7 @@ namespace Domaniewice
             PlayerSettings.runInBackground = true;
             PlayerSettings.resizableWindow = true;
             PlayerSettings.enableFrameTimingStats = true;
+            PlayerSettings.bakeCollisionMeshes = true;
             PlayerSettings.SplashScreen.show = false;
             PlayerSettings.SetUseDefaultGraphicsAPIs(BuildTarget.StandaloneLinux64, false);
             PlayerSettings.SetGraphicsAPIs(BuildTarget.StandaloneLinux64, new[] { GraphicsDeviceType.Vulkan });

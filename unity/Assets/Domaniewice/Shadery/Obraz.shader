@@ -30,10 +30,19 @@ Shader "Domaniewice/Obraz"
             HLSLPROGRAM
             #pragma vertex w
             Texture2D<float> _Glebia; float4x4 _Odwrotna; float4 _Mgla; float3 _Oko;
+            float odcinek(float3 o, float3 d, float3 lo, float3 hi) // jaka część odcinka o..o+d leży w pudle (układ Unity)
+            {
+                d = abs(d) < 1e-5 ? 1e-5 : d;
+                float3 a = (lo - o) / d, b = (hi - o) / d, m = min(a, b), n = max(a, b);
+                return max(min(min(n.x, n.y), min(n.z, 1.0)) - max(max(m.x, m.y), max(m.z, 0.0)), 0.0);
+            }
             float4 f(P i) : SV_Target
             {
                 int3 q = int3(i.sv.xy, 0); float4 c = _Zrodlo.Load(q), s = mul(_Odwrotna, float4(i.uv * 2.0 - 1.0, _Glebia.Load(q), 1.0));
-                c.rgb = lerp(_Mgla.rgb * 0.9, c.rgb, exp(-_Mgla.a * max(length(s.xyz / s.w - _Oko) - 4.0, 0.0))); // od 4 m, żeby nie wchodziła do izb
+                float3 d = s.xyz / s.w - _Oko; float dl = length(d);
+                // W domu i przybudówce mgły nie ma: odcinek promienia pod dachem się nie liczy
+                float pod = odcinek(_Oko, d, float3(0.0, -0.4, 0.0), float3(4.6, 2.3, 7.45)) + odcinek(_Oko, d, float3(4.6, -0.4, 0.0), float3(7.3, 2.3, 2.75));
+                c.rgb = lerp(_Mgla.rgb * 0.9, c.rgb, exp(-_Mgla.a * max(dl * (1.0 - pod) - 4.0, 0.0)));
                 return c;
             }
             ENDHLSL

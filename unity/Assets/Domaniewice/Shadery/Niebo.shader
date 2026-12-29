@@ -14,7 +14,7 @@ Shader "Domaniewice/Niebo"
             #include "Wspolne.hlsl"
             float4x4 _KierunekNieba; // z NDC do kierunku w układzie Unity
             float3 _Zenit, _Horyzont, _SlonceKierunek, _Slonce, _Blysk, _BlyskKierunek;
-            float _Chmury, _Gwiazdy, _Noc, _Burza;
+            float _Chmury, _Gwiazdy, _NiebNoc, _Burza;
             struct P { float4 sv : SV_Position; float3 kier : TEXCOORD0; };
             P w(uint id : SV_VertexID)
             {
@@ -33,7 +33,7 @@ Shader "Domaniewice/Niebo"
                 float3 k = float3(d.x, y, d.z); k /= abs(k.x) + k.y + abs(k.z); // półkula na kwadrat (oktaedr obrócony o 45°)
                 float a = _SzumChmur.SampleLevel(s_linear_clamp_sampler, float2(k.x + k.z, k.x - k.z) * 0.5 + 0.5, 0).r, g = smoothstep(0.52, 0.82, a) * smoothstep(0.02, 0.25, y), cosS = max(dot(d, _SlonceKierunek), 0.0);
                 float3 oblok = jasnosc * 1.35 + _Slonce * 0.10 * (0.6 + pow(cosS, 4.0));
-                c = lerp(lerp(c, oblok, g * 0.75 * (1.0 - 0.8 * _Noc)), c * lerp(0.86 + 0.28 * a, 0.35 + 1.25 * smoothstep(0.25, 0.8, a), _Burza), _Chmury);
+                c = lerp(lerp(c, oblok, g * 0.75 * (1.0 - 0.8 * _NiebNoc)), c * lerp(0.86 + 0.28 * a, 0.35 + 1.25 * smoothstep(0.25, 0.8, a), _Burza), _Chmury);
                 if (_Blysk.g > 0.0) // chmury podświetlone od środka wokół wyładowania
                 {
                     float b = max(dot(d, _BlyskKierunek), 0.0);

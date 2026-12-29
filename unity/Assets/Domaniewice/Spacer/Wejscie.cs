@@ -10,7 +10,7 @@ using UnityEngine.Experimental.Rendering;
 namespace Domaniewice
 {
     /// <summary>
-    /// Wejście do sceny. Bez opcji: spacer. Tryby narzędzi (narzedzia/unity.sh), poza ekranem w stałym rozmiarze -rozmiar WxH:
+    /// Wejście do sceny. Bez opcji: spacer (-start x,y,z stóp w układzie Blendera). Tryby narzędzi (narzedzia/unity.sh), poza ekranem w stałym rozmiarze -rozmiar WxH:
     ///   -kamery plik.json -zrzuty katalog     PNG z każdej kamery (format jak w narzedzia/shot.mjs)
     ///   -kamery plik.json -pomiar wynik.json  czas GPU i CPU każdej kamery: mediana i p95
     /// Światło: -pora, -pogoda, -lampy kuchnia,pokoj. Przełączniki: -zaslanianie 0, -skala 0.62, -ukryj regexp, -full, -fps 60 (limit klatek w pomiarze).
@@ -21,9 +21,14 @@ namespace Domaniewice
         [Serializable] class Kamery { public string osie; public Kamera[] kamery; }
         public Swiatlo swiatlo;
         public Camera kamera;
+        public Spacer spacer;
 
         // Dom i przybudówka w układzie three
-        static bool Wewnatrz(Vector3 u) { float z = -u.z; return z < 0 && z > -7.45f && u.x > 0 && u.x < (z > -2.75f ? 7.3f : 4.6f); }
+        public static bool Wewnatrz(Vector3 u) { float z = -u.z; return z < 0 && z > -7.45f && u.x > 0 && u.x < (z > -2.75f ? 7.3f : 4.6f); }
+
+        /// <summary>Ile izby i ile nocnego widzenia (prawie bez barw) ma obraz w tym miejscu; przy żarówce oko widzi barwy</summary>
+        public static (float wnetrze, float noc) Miejsce(Vector3 u, Swiatlo s) => (Wewnatrz(u) ? 1 : 0, s.pora == "noc" && !s.lampy.Contains(Izba(u)) ? 1 : 0);
+        public static string Izba(Vector3 u) => !Wewnatrz(u) || u.x > 4.6f ? null : u.z < 3 ? "kuchnia" : "pokoj";
 
         void Awake()
         {
@@ -35,16 +40,26 @@ namespace Domaniewice
             Obraz.film = Flagi.Liczba("film", 1);
             var ukryj = Flagi.Jest("ukryj") ? new System.Text.RegularExpressions.Regex(Flagi.Tekst("ukryj")) : null;
             foreach (var r in FindObjectsByType<MeshRenderer>(FindObjectsInactive.Include))
-                if (!Flagi.Jest("full") && System.Text.RegularExpressions.Regex.IsMatch(r.name, "^stacja_(?!grunt|las)") || ukryj != null && ukryj.IsMatch(r.sharedMaterial.name)) r.enabled = false;
+                if (!Flagi.Jest("full") && System.Text.RegularExpressions.Regex.IsMatch(r.name, "^stacja_(?!grunt|las)") || ukryj != null && ukryj.IsMatch(r.sharedMaterial.name))
+                {
+                    r.enabled = false;
+                    if (r.TryGetComponent<Collider>(out var c)) c.enabled = false;
+                }
         }
 
         IEnumerator Start()
         {
             bool narzedzie = Flagi.Jest("kamery");
-            if (!narzedzie) yield break;
+            Shader.SetGlobalVector("_FirankiWiatr", new Vector3(0.008f, 0.008f, 0.008f));
+            if (!narzedzie)
+            {
+                if (Flagi.Jest("start")) { var f = Flagi.Liczby(Flagi.Tekst("start")); spacer.transform.position = new Vector3(f[0], f[2], f[1]); } // jak w Blenderze: x, y, z
+                Physics.SyncTransforms();
+                spacer.gameObject.SetActive(true);
+                yield break;
+            }
             QualitySettings.vSyncCount = 0;
             Application.targetFrameRate = (int)Flagi.Liczba("fps", -1);
-            Shader.SetGlobalVector("_FirankiWiatr", new Vector3(0.008f, 0.008f, 0.008f));
             while (!swiatlo.gotowe) yield return null;
             var r = Flagi.Tekst("rozmiar", "1600x900").Split('x').Select(int.Parse).ToArray();
             kamera.targetTexture = new RenderTexture(r[0], r[1], GraphicsFormat.R8G8B8A8_SRGB, GraphicsFormat.None);
@@ -57,7 +72,7 @@ namespace Domaniewice
                 kamera.transform.position = U(x.pos);
                 kamera.transform.LookAt(U(x.target));
                 kamera.fieldOfView = x.fov > 0 ? x.fov : 65;
-                Obraz.wnetrze = Wewnatrz(kamera.transform.position) ? 1 : 0;
+                (Obraz.wnetrze, Obraz.noc) = Miejsce(kamera.transform.position, swiatlo);
                 Obraz.ciecie = true;
                 if (zrzuty != null)
                 {
