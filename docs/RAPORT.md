@@ -1,6 +1,6 @@
 # Raport: spacer po domu w Domaniewicach
 
-Stan na 29.12.2026: w kuchni zapala się lampa naftowa, a kredens, szafa i lodówka mają wnętrza do obejrzenia. To wersja lokalna; repo i strona kończą się na telewizorze.
+Stan na 29.12.2026: w kuchni zapala się lampa naftowa, a kredens, szafa i lodówka mają wnętrza do obejrzenia. Repo i strona mają już tę wersję.
 
 ## 0. Co nowego
 
