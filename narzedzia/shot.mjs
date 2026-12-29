@@ -19,7 +19,7 @@ import puppeteer from 'puppeteer-core';
 const root = path.resolve(import.meta.dirname, '..');
 const types = { '.html': 'text/html', '.js': 'text/javascript', '.mjs': 'text/javascript', '.json': 'application/json',
   '.gltf': 'model/gltf+json', '.bin': 'application/octet-stream', '.hdr': 'application/octet-stream', '.jpg': 'image/jpeg',
-  '.png': 'image/png', '.webp': 'image/webp' };
+  '.png': 'image/png', '.webp': 'image/webp', '.webm': 'video/webm', '.ogg': 'audio/ogg' };
 const W = Number(process.env.W ?? 1600), H = Number(process.env.H ?? 900);
 const sleep = (ms) => new Promise((r) => setTimeout(r, ms));
 

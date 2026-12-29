@@ -20,6 +20,7 @@ Plik do wznowienia pracy po utracie kontekstu. Potok: docs/POTOK.md, założenia
 - [x] Izby: podarta tapeta, pajęczyny, kurz, wytarte przejścia, okleina zamiast desek, ryngraf.
 - [x] „Kamera z 2013” (klawisz K), głębia ostrości w trailerze.
 - [x] Stacja kolejowa: budynek, perony, tory, trakcja, wagony; klawisz J, trzy ujęcia w trailerze. Jej położenie względem domu jest zmyślone, żeby nie zdradzać, gdzie stał.
+- [x] Telewizor jako Lazuryt 102: nowa obudowa, front i napis, włączanie z dwoma programami na czarno-białym kineskopie, podmiana modelu bez pełnego bake'u.
 - [ ] Dalej: punkt 7 w docs/RAPORT.md (zdjęcia z bliska), kałuże i krople na szybach.
 
 ## Zasady

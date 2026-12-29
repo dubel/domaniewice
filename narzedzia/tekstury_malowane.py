@@ -154,7 +154,40 @@ def skala():
     cv2.line(im, (642, 40), (642, H - 40), (190, 40, 24), 7, cv2.LINE_AA); save('skala', s2l(im.astype(np.float32) / 255) * (.8 + .4 * f)[..., None], None, np.full((H, W), .15) + .2 * f)
 
 
-FN = (drzwi_biale, drzwi_biale_kr, krem, krem_kr, plast_krem, emalia, plotno, koc, mata_nieb, klepisko, schodek, sien, sien_ciemne, sien_tynk, plaszcz_ciemny, kurtka_ziel, plaszcz_braz, dzins, glosnik, skala)
+def telewizor():
+    """Lazuryt 102, narysowany od zera według zdjęć egzemplarzy: listwa z logo WZT i napisem, prążkowany plastik, ramka, politura."""
+    # Listwa 26,5 × 328 mm przy 6 px/mm (lewy pas atlasu), obok trzy czoła gałek po 160 px. Wymiary napisu w mm od góry listwy
+    W, H, mm, S = 512, 2048, 6, 4; ry = np.zeros((H * S, W * S), np.uint8)
+    def kreska(P, gr, zamk=False): cv2.polylines(ry, [np.round(np.array(P, float) * mm * S).astype(np.int32)], zamk, 255, max(1, round(gr * mm * S)), cv2.LINE_AA)
+    cx = 14.2; wzt = lambda *P: [(cx + (x - 742) * .0645, 21.6 + (y - 228) * .0645) for x, y in P]
+    t = np.linspace(0, 2 * np.pi, 160, endpoint=False); c, s = np.cos(t), np.sin(t); kreska(np.stack([cx + 10.2 * np.sign(c) * np.abs(c) ** .30, 21.6 + 6.3 * np.sign(s) * np.abs(s) ** .36], 1), .75, True)
+    for P in (((655, 218), (655, 292), (738, 292), (738, 185), (776, 185), (776, 295), (812, 295), (812, 160)), ((695, 215), (695, 292)), ((790, 188), (832, 188)), ((654, 184), (662, 184))): kreska(wzt(*P), .78)
+    lit = {'L': [[(0, 0), (0, 1), (1, 1)]], 'A': [[(0, 1), (.5, 0), (1, 1)], [(.17, .67), (.83, .67)]], 'Z': [[(0, 0), (1, 0), (0, 1), (1, 1)]], 'R': [[(0, 1), (0, 0), (.62, 0), (.88, .07), (1, .25), (.88, .43), (.62, .50), (0, .50)], [(.55, .50), (1, 1)]],
+           'U': [[(0, 0), (0, .72), (.12, .90), (.34, 1), (.66, 1), (.88, .90), (1, .72), (1, 0)]], 'Y': [[(0, 0), (.5, .50), (1, 0)], [(.5, .50), (.5, 1)]], 'T': [[(0, 0), (1, 0)], [(.5, 0), (.5, 1)]]}
+    for i, z in enumerate('LAZURYT'):
+        for P in lit[z]: kreska([(cx - 3.1 + 6.2 * x, 42.5 + 14.35 * i - 5.8 + 11.6 * y) for x, y in P], .95)
+    ra = cv2.resize(ry, (W, H), interpolation=cv2.INTER_AREA).astype(np.float32) / 255; ra[:, 160:] = 0; r = np.random.default_rng(61); yy, xx = np.mgrid[0:H, 0:W].astype(np.float32); f = fbm(H, W, 6, 9, 61)
+    ukos = lambda a: .5 + .5 * np.cos(2 * np.pi * (xx * np.cos(a) + yy * np.sin(a)) / 7.5); fakt = (.65 * ukos(1.05) + .35 * ukos(2.2)); fakt[:, 160:] = .5      # drobna, ukośna faktura czarnego plastiku
+    tlo = np.array([.0085, .0085, .0105], np.float32) * (.55 + .9 * fakt + .5 * (f - .5))[..., None]; im = mix(tlo, np.array([.50, .50, .48], np.float32) * (.86 + .28 * f)[..., None], ra); ro = np.where(ra > .3, .32, .36 + .12 * f); wys = .16 * fakt + .55 * cv2.GaussianBlur(ra, (0, 0), 1.0)
+    for k in range(3):      # czoła gałek: jasność, kontrast, głośność
+        q = np.zeros((160 * S, 160 * S), np.uint8); p = lambda *P: np.round(np.array(P, float) * 160 * S).astype(np.int32); l = lambda P, g=.026, z=False: cv2.polylines(q, [p(*P)], z, 255, int(g * 160 * S), cv2.LINE_AA); ko = lambda R, g: cv2.circle(q, (80 * S, 80 * S), int(R * 160 * S), 255, int(g * 160 * S) if g > 0 else -1, cv2.LINE_AA)
+        if k == 0: ko(.10, .026); [l([(.5 + .17 * np.cos(a), .5 + .17 * np.sin(a)), (.5 + .33 * np.cos(a), .5 + .33 * np.sin(a))]) for a in np.arange(8) * np.pi / 4]
+        if k == 1: ko(.27, .03); cv2.ellipse(q, (80 * S, 80 * S), (int(.27 * 160 * S),) * 2, 0, -45, 135, 255, -1, cv2.LINE_AA)
+        if k == 2: l([(.40, .60), (.40, .74), (.60, .74), (.60, .60)], z=True); l([(.40, .60), (.24, .40), (.76, .40), (.60, .60)], z=True); l([(.32, .27), (.5, .33), (.68, .27)])
+        q = cv2.resize(q, (160, 160), interpolation=cv2.INTER_AREA).astype(np.float32) / 255; rr = np.hypot(*(np.mgrid[0:160, 0:160] - 79.5)) / 80; o = slice(k * 176, k * 176 + 160), slice(300, 460)
+        g = kl((.93 - rr) * 40); im[o] = mix(np.full((160, 160, 3), .010, np.float32), mix(np.array([.46, .46, .44], np.float32) * (.86 + .28 * f[o])[..., None], np.full((160, 160, 3), .012, np.float32), q), g); ro[o] = .30; wys[o] = -.3 * q * g
+    save('tv_listwa', im, normal_from_height(wys, 1.4), ro); print('tv_listwa')
+    # Panel: poziome prążki co 1,6 mm z brudem w rowkach; kafel 64 mm
+    S = 1024; yy = np.mgrid[0:S, 0:S][0].astype(np.float32) / S; pr = np.abs(np.sin(np.pi * 40 * yy)) ** .7; f = kafluj(fbm(S, S, 5, 4, 62)); d = cv2.GaussianBlur(r.normal(0, 1, (S, S)).astype(np.float32), (0, 0), 1.2); d /= d.std()
+    im = np.array([.68, .59, .385], np.float32) * (.80 + .20 * pr + .10 * (f - .5) + .012 * d)[..., None]; save('tv_panel', kafluj(im), normal_from_height(1.5 * pr, 1.6), .42 + .10 * f - .05 * pr); print('tv_panel')
+    # Ramka kineskopu: różowawy krem, przybrudzony; kafel .5 m
+    f = fbm(S, S, 6, 5, 63); q = fbm(S, S, 5, 30, 64); im = np.array([.68, .535, .43], np.float32) * (1 + .07 * (f - .5) + .012 * d)[..., None]; im = mix(im, L(120, 100, 80), .07 * kl((q - .5) * 2)); save('tv_ramka', kafluj(im), None, kafluj(.33 + .10 * f)); print('tv_ramka')
+    # Politura: rysunek orzecha pod czerwonobrązowym lakierem na wysoki połysk
+    im = s2l(cv2.imread(os.path.join(os.path.dirname(os.path.abspath(__file__)), '..', 'build', 'tekstury', 'orzech_kolor.jpg'))[..., ::-1].astype(np.float32) / 255); H, W = im.shape[:2]; f = fbm(H, W, 6, 5, 65); q = fbm(H, W, 5, 40, 66)
+    im = (im * np.array([1.22, .76, .60], np.float32)); im = mix(im, np.full_like(im, .16), .07 * kl((q - .5) * 3)); save('tv_politura', im.astype(np.float32), None, .15 + .14 * f + .10 * kl((q - .5) * 3)); print('tv_politura')
+
+
+FN = (drzwi_biale, drzwi_biale_kr, krem, krem_kr, plast_krem, emalia, plotno, koc, mata_nieb, klepisko, schodek, sien, sien_ciemne, sien_tynk, plaszcz_ciemny, kurtka_ziel, plaszcz_braz, dzins, glosnik, skala, telewizor)
 if __name__ == '__main__':
     for f in FN:
         if not ARG or f.__name__ in ARG: f()

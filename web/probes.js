@@ -81,6 +81,8 @@ export const droOdbarwienie = { value: 0.6 }; // balans bieli cieni przy pochmur
 export const mokrosc = { value: 0 }; // 0 sucho, 1 deszcz
 // Blask paleniska (web/ogien.js): kolor × natężenie [W/sr] otworu komory lo..hi, który świeci na południe (+z)
 export const ogien = { kolor: { value: new THREE.Color(0, 0, 0) }, lo: { value: new THREE.Vector3() }, hi: { value: new THREE.Vector3() }, fajerka: { value: new THREE.Vector3() } }; // fajerka: środek kręgów nad paleniskiem
+// Poświata kineskopu (web/telewizor.js): średnia luminancja ekranu, jego środek i kierunek; świeci tylko w pokoju
+export const telewizor = { kolor: { value: new THREE.Color(0, 0, 0) }, miejsce: { value: new THREE.Vector3() }, kierunek: { value: new THREE.Vector3(0, 0, 1) } };
 export const zamknietaSien = { value: 0 }; // 1 = zamknięte drzwi na dwór, w sieni ciemno
 const SIEN = 'step(4.6, p.x) * step(p.x, 7.32) * step(-2.74, p.z) * step(p.z, -0.06) * step(p.y, 2.4)';
 export function useBakedIndirect(material, { probes = null, lightMapDir = null, mirror = null, box = null,
@@ -94,13 +96,13 @@ export function useBakedIndirect(material, { probes = null, lightMapDir = null, 
       shader.fragmentShader = shader.fragmentShader.replace('void main() {', 'centroid varying vec3 vIrr;\nvoid main() {');
     }
     if (box) {
-      Object.assign(shader.uniforms, { ogienKolor: ogien.kolor, ogienLo: ogien.lo, ogienHi: ogien.hi, ogienFajerka: ogien.fajerka, envBoxMin: { value: box.min }, envBoxMax: { value: box.max },
+      Object.assign(shader.uniforms, { ogienKolor: ogien.kolor, ogienLo: ogien.lo, ogienHi: ogien.hi, ogienFajerka: ogien.fajerka, tvKolor: telewizor.kolor, tvMiejsce: telewizor.miejsce, tvKierunek: telewizor.kierunek, envBoxMin: { value: box.min }, envBoxMax: { value: box.max },
         envCapture: { value: box.center } }, izby);
       shader.vertexShader = shader.vertexShader
         .replace('void main() {', 'varying vec3 vBoxPos;\nvoid main() {')
         .replace('#include <project_vertex>', '#include <project_vertex>\nvBoxPos = (modelMatrix * vec4(transformed, 1.0)).xyz;');
       shader.fragmentShader = shader.fragmentShader.replace('#include <envmap_physical_pars_fragment>',
-        'uniform vec3 envBoxMin, envBoxMax, envCapture, ogienKolor, ogienLo, ogienHi, ogienFajerka;\nvarying vec3 vBoxPos;\n' + izbyGlsl +
+        'uniform vec3 envBoxMin, envBoxMax, envCapture, ogienKolor, ogienLo, ogienHi, ogienFajerka, tvKolor, tvMiejsce, tvKierunek;\nvarying vec3 vBoxPos;\n' + izbyGlsl +
         THREE.ShaderChunk.envmap_physical_pars_fragment.replace('vec4 envMapColor = textureLod( envMap, envMapRotation * worldNormal, ENVMAP_MAX_LOD );', /* glsl */ `
           int nr = ktoraIzba(vBoxPos, normalize(cameraPosition - vBoxPos));
           vec4 envMapColor = nr < 0 ? textureLod(envMap, envMapRotation * worldNormal, ENVMAP_MAX_LOD) : vec4(izbaOdbicie(nr, worldNormal, 1.0), 1.0);`)
@@ -185,6 +187,11 @@ export function useBakedIndirect(material, { probes = null, lightMapDir = null, 
             blask = max(-l.z, 0.0) * max(dot(n, l), 0.0) / (r2 + 0.06) + 0.02 * max(-h.y, 0.0) * max(dot(n, h) + 0.15, 0.0) / (g2 + 0.01) + 0.03; // otwór, szczeliny fajerek i 0,03: światło odbite w izbie (strumień otworu, 45 m² ścian, albedo 0,3)
           }
           irradiance += ogienKolor * blask;
+        }
+        if (tvKolor.g > 0.0 && vBoxPos.x > 0.1 && vBoxPos.x < 4.5 && vBoxPos.y < 2.45 && vBoxPos.z < -2.95 && vBoxPos.z > -7.35) {
+          vec3 d = tvMiejsce - vBoxPos, n = inverseTransformDirection(normal, viewMatrix); // ekran 37 × 29 cm = 0,09 m², dalej światło odbite od ścian
+          float r2 = dot(d, d); vec3 l = d / sqrt(r2 + 1e-6);
+          irradiance += tvKolor * (0.09 * max(dot(-l, tvKierunek), 0.0) * max(dot(n, l), 0.0) / (r2 + 0.045) + 0.008 + 0.25 * smoothstep(0.30, 0.20, length(d)) * max(dot(n, l) + 0.3, 0.0));
         }` : ''}
         #if defined( USE_ENVMAP ) && defined( RE_IndirectSpecular )
           float envIrradiance = luminance(getIBLIrradiance(geometryNormal));

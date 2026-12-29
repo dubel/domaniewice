@@ -71,8 +71,9 @@ export class Skrzydla {
 }
 
 export class Celownik {
-  constructor(camera, skrzydla, przeszkody, swiatlo, zasieg = 2.3) {
-    Object.assign(this, { camera, skrzydla, swiatlo, zasieg, promien: new THREE.Raycaster(), cel: null });
+  // rzeczy: [{ nazwa, pudlo, opis }] stojące w miejscu (telewizor)
+  constructor(camera, skrzydla, przeszkody, swiatlo, rzeczy = [], zasieg = 2.3) {
+    Object.assign(this, { camera, skrzydla, swiatlo, rzeczy, zasieg, promien: new THREE.Raycaster(), cel: null });
     this.przeszkody = przeszkody.filter((x) => !x.userData.skrzydlo);
     this.promien.firstHitOnly = true;
     // Cel to skrzydło w bieżącej pozie i otwór, który zamyka (para okna to jeden otwór): po otwarciu drzwi patrzy się w otwór.
@@ -111,7 +112,7 @@ export class Celownik {
     return !!this.promien.intersectObjects(this.przeszkody, false)[0];
   }
 
-  // Jeden cel, najlepiej pasujący do patrzenia: { izba | skrzydlo, dl, opis } albo null. To, w co się celuje wprost, zawsze wygrywa;
+  // Jeden cel, najlepiej pasujący do patrzenia: { izba | skrzydlo | rzecz, dl, opis } albo null. To, w co się celuje wprost, zawsze wygrywa;
   // dopiero gdy niczego takiego nie ma, liczy się najmniejsze odchylenie od środka ekranu (z bliska dużo, z daleka mało).
   sprawdz() {
     const o = this.camera.getWorldPosition(new THREE.Vector3()), k = this.camera.getWorldDirection(new THREE.Vector3());
@@ -128,11 +129,15 @@ export class Celownik {
       for (const q of [this.doPudla(o, k, s.pudlo, s.grupa.matrix.clone().multiply(s.odZamk)), this.doPudla(o, k, s.otwor)])
         if (q.dl < this.zasieg) cele.push({ skrzydlo: s, dl: q.dl, punkt: q.punkt, ocena: q.kat + 0.02 * q.dl, luz: LUZ[s.typ] });
     }
+    for (const rzecz of this.rzeczy) {
+      const q = this.doPudla(o, k, rzecz.pudlo);
+      if (q.dl < this.zasieg) cele.push({ rzecz, dl: q.dl, punkt: q.punkt, ocena: q.kat ? q.kat + 0.02 * q.dl : -0.4, luz: 0.25 });
+    }
     cele.sort((a, b) => a.ocena - b.ocena);
     const naj = cele.find((c) => (c.ocena < 0 || c.ocena < c.luz) && !this.zasloniete(o, c.punkt, 0.12)); // przez ścianę się nie da
     if (!naj) return this.cel = null;
-    const { izba, skrzydlo, dl } = naj;
-    const opis = izba ? (this.swiatlo.lampy.has(izba) ? 'zgaś światło' : 'zapal światło') : NAZWA[skrzydlo.typ][this.skrzydla.otwarte(skrzydlo) ? 1 : 0];
-    return this.cel = { izba, skrzydlo, dl, opis };
+    const { izba, skrzydlo, rzecz, dl } = naj;
+    const opis = rzecz ? rzecz.opis : izba ? (this.swiatlo.lampy.has(izba) ? 'zgaś światło' : 'zapal światło') : NAZWA[skrzydlo.typ][this.skrzydla.otwarte(skrzydlo) ? 1 : 0];
+    return this.cel = { izba, skrzydlo, rzecz, dl, opis };
   }
 }

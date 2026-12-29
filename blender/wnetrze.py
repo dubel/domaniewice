@@ -4,6 +4,7 @@ import os
 import numpy as np
 
 import bryla as B
+import telewizor
 from lib import fbm1, model, nrm, rot, szum2
 from zewnatrz import DRZWI_SK, OKNA, pr
 
@@ -22,8 +23,8 @@ MATERIALY = {
     'garnek': ('garnek', 1, None, .2, 0, ''), 'garnek_pokr': ('garnek_pokr', 1, None, .3, 0, ''), 'termos': ('termos', 1, None, .35, 0, ''), 'lopata': ('lopata', 1, None, .7, 0, ''),
     'lodowka_a': ('lodowka_a', 1, None, .5, 0, ''), 'lodowka_b': ('lodowka_b', 1, None, .5, 0, ''), 'lodowka_wn_a': ('lodowka_a', 1, None, .5, 0, ''), 'lodowka_wn_b': ('lodowka_b', 1, None, .5, 0, ''), 'lodowka_polka': ('lodowka_polka', 1, None, .5, 0, 'alfa'),
     'emalia': ('emalia', .9, None, .2, 0, ''), 'emalia_nieb': (None, 1, (.035, .06, .17), .22, 0, ''), 'emalia_czerw': (None, 1, (.30, .012, .020), .16, 0, ''), 'emalia_jasnonieb': (None, 1, (.16, .34, .46), .25, 0, ''),
-    'plyta_kuchni': (None, 1, (.030, .027, .025), .55, .3, ''), 'fajerka': (None, 1, (.19, .175, .16), .40, .45, 'dwie'), 'zeliwo': (None, 1, (.028, .025, .023), .55, .4, ''), 'chrom': (None, 1, (.48, .48, .47), .25, .25, ''), 'plast_czarny': (None, 1, (.014, .014, .015), .4, 0, ''), 'kineskop': (None, 1, (.12, .20, .165), .10, 0, ''), 'lustro': (None, 1, (.30, .28, .19), .12, 0, ''),
-    'chlebak': (None, 1, (.60, .59, .55), .28, 0, ''), 'lampa': ('lampa', 1, None, .5, 0, 'dwie alfa'), 'banka_lampy': ('klosz', 1, None, .1, 0, 'dwie alfa'), 'plast_tv': (None, 1, (.62, .56, .45), .35, 0, ''), 'maska_tv': (None, 1, (.20, .225, .225), .45, 0, ''), 'tv_listwa': ('tv_listwa', 1, None, .35, 0, ''), 'tv_galka': ('tv_galka', 1, None, .35, 0, ''),
+    'plyta_kuchni': (None, 1, (.030, .027, .025), .55, .3, ''), 'fajerka': (None, 1, (.19, .175, .16), .40, .45, 'dwie'), 'zeliwo': (None, 1, (.028, .025, .023), .55, .4, ''), 'chrom': (None, 1, (.48, .48, .47), .25, .25, ''), 'plast_czarny': (None, 1, (.014, .014, .015), .4, 0, ''), 'lustro': (None, 1, (.30, .28, .19), .12, 0, ''),
+    'chlebak': (None, 1, (.60, .59, .55), .28, 0, ''), 'lampa': ('lampa', 1, None, .5, 0, 'dwie alfa'), 'banka_lampy': ('klosz', 1, None, .1, 0, 'dwie alfa'), **telewizor.MATERIALY,
     'posciel': ('plotno', .25, None, .95, 0, 'dwie'), 'posciel_szara': ('koc', .4, None, .95, 0, 'dwie'), 'sukno_ciemne': (None, 1, (.022, .025, .035), .95, 0, 'dwie'), 'sukno_nieb': (None, 1, (.40, .50, .60), .95, 0, 'dwie'), 'sukno_turk': (None, 1, (.10, .42, .42), .95, 0, 'dwie'),
     'sukno_roz': (None, 1, (.52, .27, .26), .95, 0, 'dwie'), 'zaslona_nieb': (None, 1, (.030, .055, .15), .92, 0, 'dwie'), 'recznik': (None, 1, (.58, .42, .36), .95, 0, 'dwie'), 'mata_nieb': ('mata_nieb', .5, None, .95, 0, ''),
     'sien_tynk': ('sien_tynk', 1.0, None, .9, 0, ''), 'koszula': ('koszula', .12, None, .93, 0, 'dwie'), 'koszula_jasna': ('koszula_jasna', .12, None, .93, 0, 'dwie'), 'dzins': ('dzins', .10, None, .95, 0, 'dwie'), 'zelazo': (None, 1, (.050, .034, .026), .7, .3, ''), 'plaszcz_ciemny': ('plaszcz_ciemny', .16, None, .95, 0, 'dwie'), 'kurtka_ziel': ('kurtka_ziel', .14, None, .9, 0, 'dwie'), 'plaszcz_braz': ('plaszcz_braz', .16, None, .95, 0, 'dwie'),
@@ -252,21 +253,13 @@ def pokoj(Z):
     zawin(Z, 'narzuta', (1.13, 3.05), (6.42, 7.19), P0 + .43, .24, uvs='pelne', fala=.010, seed=2); an = lin(0, np.pi * .5, 5); Z.box('orzech', (1.05, 6.40, P0 + .12), (1.09, 7.20, P0 + .50), R=rot((0, 1, 0), -9), faza=.006, uv='drewno')
     Rw = rot((1, 0, 0), 90); Z.toczony('skaj', (1.19, 7.19, P0 + .52), [(0, 0), (.055, .003), (.092, .03), (.10, .08), (.10, .70), (.092, .75), (.055, .777), (0, .78)], 26, Rw); Z.toczony('skaj', (1.19, 6.405, P0 + .52), [(0, .0), (.012, .004), (.014, .012), (0, .016)], 12, Rw)
     for k in range(10): q = k * np.pi / 5; Z.rurka('skaj', [(1.19 + .012 * np.cos(q), 6.408, P0 + .52 + .012 * np.sin(q)), (1.19 + .05 * np.cos(q), 6.402, P0 + .52 + .05 * np.sin(q)), (1.19 + .088 * np.cos(q), 6.425, P0 + .52 + .088 * np.sin(q))], .003, 5)
-    # telewizor na stoliku (kadry 153802, 103 s): kremowa ramka, szary lejek maski, czarna listwa z gałkami, cztery klawisze
+    # telewizor na stoliku (kadry 153802, 103 s): blender/telewizor.py
     tv = np.array([.60, 6.93, P0 + .90]); Rt = rot((0, 0, 1), 10); bx = lambda m, lo, hi, **k: Z.box(m, tv + lo, tv + hi, R=Rt, o=tv, **k); tr = lambda p: np.array(p, float) @ Rt.T + tv
     bx('meblowe', (-.42, -.18, -.026), (.42, .20, 0), uv='drewno', faza=.005); bx('meblowe', (-.31, -.13, -.44), (.31, .15, -.42), uv='drewno', faza=.004)
     for s in (-1, 1):
         for q in (-1, 1): Z.rurka('chrom', tr([(s * .36, q * .12, -.026), (s * .33, q * .13, -.42), (s * .37, q * .16, -.90)]), .011, 9, True)
         Z.rurka('chrom', tr([(s * .345, -.12, -.40), (s * .355, -.14, -.445), (s * .355, 0, -.455), (s * .355, .13, -.445), (s * .345, .12, -.40)]), .009, 8)
-    bx('orzech', (-.335, -.095, .015), (.335, .19, .44), uv='drewno', faza=.010); [bx('orzech', lo, hi, uv='drewno', faza=.003) for lo, hi in (((-.335, -.160, .430), (.335, -.090, .440)), ((-.335, -.160, .015), (.335, -.090, .024)), ((-.335, -.160, .020), (-.327, -.090, .435)), ((.327, -.160, .020), (.335, -.090, .435)))]
-    xa, xb, za, zb = -.305, .152, .056, .410; [bx('plast_tv', lo, hi, faza=.0035) for lo, hi in (((-.327, -.172, zb), (.176, -.094, .430)), ((-.327, -.172, .024), (.176, -.094, za)), ((-.327, -.172, za - .004), (xa, -.094, zb + .004)), ((xb, -.172, za - .004), (.176, -.094, zb + .004)))]
-    bx('plast_tv', (.180, -.172, .024), (.327, -.094, .430), faza=.0035); bx('plast_czarny', (.176, -.150, .024), (.180, -.094, .430)); bx('plast_czarny', (.3025, -.1724, .088), (.3037, -.1715, .428))
-    # lejek: od prostokąta ramki do zaokrąglonego brzegu kineskopu
-    an = lin(0, 2 * np.pi, 121); ca, sa = np.cos(an), np.sin(an); kw = np.maximum(np.abs(ca), np.abs(sa)); ow = (np.abs(ca) ** 4.5 + np.abs(sa) ** 4.5) ** (1 / 4.5); cx, cz, hx, hz = (xa + xb) / 2 - .004, (za + zb) / 2 + .004, .196, .146
-    P = np.stack([np.stack([((xa + xb) / 2 + (xb - xa) / 2 * ca / kw) * (1 - q) + (cx + hx * ca / ow) * q, np.full(121, -.170 + .050 * q ** .8), ((za + zb) / 2 + (zb - za) / 2 * sa / kw) * (1 - q) + (cz + hz * sa / ow) * q], -1) for q in lin(0, 1, 9)]); Z.siatka('maska_tv', tr(P.reshape(-1, 3)).reshape(P.shape), na=Rt @ (0, -1, 0))
-    P = np.stack([np.stack([cx + 1.012 * q * hx * ca / ow, np.full(121, -.1215 - .032 * (1 - q * q)), cz + 1.012 * q * hz * sa / ow], -1) for q in lin(.002, 1, 15)]); Z.siatka('kineskop', tr(P.reshape(-1, 3)).reshape(P.shape), na=Rt @ (0, -1, 0))
-    plat(Z, 'tv_listwa', tr((.200, -.1735, .092)), Rt @ (1, 0, 0), (0, 0, 1), .032, .338, Rt @ (0, -1, 0), uvs='pelne'); [model(Z, 'tv', 'galka', 'tv_galka', tr((.216, -.1735, zz)), Rt @ rot((0, 1, 0), kk), np.array([1.05, 1.45, 1.05])) for zz, kk in ((.245, 20), (.195, -35), (.145, 5))]
-    [bx('plast_czarny', (.196 + .0235 * k, -.1810, .052), (.2145 + .0235 * k, -.170, .064), faza=.0015) for k in range(4)]
+    s0, Z.strefa = Z.strefa, 'telewizor'; telewizor.buduj(Z, tv, Rt); Z.strefa = s0
     Z.toczony('emalia', tr((.01, .02, .44)), [(0, 0), (.022, 0), (.024, .006), (.012, .02), (.016, .05), (.011, .085), (.013, .10), (.006, .118), (0, .12)], 14)
     Z.rurka('plast_czarny', tr([(-.33, .1, .2), (-.42, .1, .05), (-.44, .06, -.3), (-.40, .1, -.86)]), .004, 5)
     # komoda między oknami, wazon, lustro

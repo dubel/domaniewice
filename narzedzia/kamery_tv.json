@@ -1,0 +1,6 @@
+{"osie": "blender", "kamery": [
+  {"nazwa": "tv_front", "pos": [0.785, 5.80, 1.30], "target": [0.60, 6.85, 1.265], "fov_pionowy_deg": 33, "w": 1600, "h": 1200},
+  {"nazwa": "tv_ukos", "pos": [1.35, 6.10, 1.62], "target": [0.62, 6.90, 1.25], "fov_pionowy_deg": 38, "w": 1600, "h": 1200},
+  {"nazwa": "tv_panel", "pos": [0.95, 6.27, 1.32], "target": [0.845, 6.78, 1.27], "fov_pionowy_deg": 44, "w": 1600, "h": 1200},
+  {"nazwa": "tv_pokoj", "pos": [2.30, 4.60, 1.62], "target": [0.60, 6.93, 1.10], "fov_pionowy_deg": 48, "w": 1600, "h": 1200}
+]}

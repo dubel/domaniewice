@@ -45,6 +45,8 @@ static void printUsage() {
       "                     default there: two-sided alpha-tested materials\n"
       "  --vertex-materials NAMES  trace these, but store irradiance per vertex (_IRR) instead of atlas texels\n"
       "  --vertex-spp N     paths per vertex (default 128)\n"
+      "  --only PREFIX      light just the vertex-lit primitives whose name starts with PREFIX, in the whole scene, and\n"
+      "                     write them to PREFIX.gltf (to swap one object in an existing bake)\n"
       "  --density M=F,...  lightmap texel density factor per material (default 1)\n"
       "  --probe-box X,Y,Z X,Y,Z  limit the probe grid to this box\n"
       "  --ground R,G,B     radiance from below the horizon (default 0.12,0.11,0.10)\n"
@@ -89,6 +91,7 @@ int main(int argc, char** argv) {
   Lighting light;
   float sunAz = 30, sunEl = 58;
   std::vector<std::string> dropNames, noBakeNames, probeNames, vertexNames, translucentNames, densitySpecs;
+  std::string only;
   bool keepBlend = false;
   float scale = 1;
   for (int i = 3; i < argc; ++i) {
@@ -137,6 +140,7 @@ int main(int argc, char** argv) {
     else if (a == "--probe-materials") probeNames = splitNames(next());
     else if (a == "--vertex-materials") vertexNames = splitNames(next());
     else if (a == "--vertex-spp") opt.vertexSpp = std::atoi(next());
+    else if (a == "--only") only = next();
     else if (a == "--density") densitySpecs = splitNames(next());
     else if (a == "--probe-box") {
       opt.probeBoxSet = true;
@@ -241,6 +245,13 @@ int main(int argc, char** argv) {
     if (opt.onlyProbes) writeProbes();
     if (opt.onlyRooms) writeRooms();
     return 0;
+  }
+
+  if (!only.empty()) {  // no first lightmap pass here, so the paths go all the way instead of ending in `gather`
+    for (auto& p : scene.prims) p.vertexLit = p.vertexLit && p.name.rfind(only, 0) == 0;
+    bakeVertices(scene, light, opt);
+    scene.prims.erase(std::remove_if(scene.prims.begin(), scene.prims.end(), [](const Primitive& p) { return !p.vertexLit; }), scene.prims.end());
+    return !scene.prims.empty() && writeGltf(scene, outDir, only) ? 0 : 1;
   }
 
   std::printf("unwrap\n");

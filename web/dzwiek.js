@@ -98,6 +98,34 @@ export class Dzwiek {
     this.palenisko.pan.pan.setTargetAtTime(pan, t, 0.1);
   }
 
+  // Telewizor: film z <video> przez mały głośnik w drewnianej skrzynce, szum między programami i cichy przydźwięk sieci; dal [m]
+  telewizor(video, glos, szum, dal, pan = 0) {
+    if (!this.wyjscie || this.ctx.state !== 'running') return;
+    const { ctx } = this, t = ctx.currentTime;
+    if (!this.tv) {
+      if (!glos && !szum) return;
+      const n = ctx.sampleRate * 2, bufor = ctx.createBuffer(1, n, ctx.sampleRate), d = bufor.getChannelData(0);
+      for (let i = 0; i < n; i++) d[i] = Math.random() * 2 - 1;
+      const tv = this.tv = { filmy: new Map(), film: new GainNode(ctx, { gain: 0 }), szum: new GainNode(ctx, { gain: 0 }), brum: new GainNode(ctx, { gain: 0 }), glosnik: new BiquadFilterNode(ctx, { type: 'highpass', frequency: 170, Q: 0.6 }), dal: new GainNode(ctx, { gain: 0 }), pan: new StereoPannerNode(ctx) };
+      const z = new AudioBufferSourceNode(ctx, { buffer: bufor, loop: true }), b = new OscillatorNode(ctx, { type: 'triangle', frequency: 100 });
+      z.connect(tv.szum).connect(tv.glosnik);
+      b.connect(tv.brum).connect(tv.dal);
+      tv.film.connect(tv.glosnik).connect(new BiquadFilterNode(ctx, { type: 'peaking', frequency: 900, Q: 0.7, gain: 5 })).connect(new BiquadFilterNode(ctx, { type: 'lowpass', frequency: 4300, Q: 0.5 })).connect(tv.dal);
+      tv.dal.connect(tv.pan).connect(this.wyjscie);
+      z.start();
+      b.start();
+    }
+    const { tv } = this;
+    if (video && !tv.filmy.has(video)) { // element można podłączyć tylko raz; do tej chwili grał bez dźwięku
+      tv.filmy.set(video, new MediaElementAudioSourceNode(ctx, { mediaElement: video }));
+      tv.filmy.get(video).connect(tv.film);
+      video.muted = false;
+    }
+    const nowe = [0.9 * glos, 0.06 * szum, 0.012 * Math.max(glos, szum), 1 / (1 + (dal / 1.6) ** 2), pan];
+    [tv.film.gain, tv.szum.gain, tv.brum.gain, tv.dal.gain, tv.pan.pan].forEach((p, i) => { if (Math.abs(nowe[i] - (tv.bylo?.[i] ?? 0)) > 0.002 || (!nowe[i] && tv.bylo?.[i])) p.setTargetAtTime(nowe[i], t, 0.05); else nowe[i] = tv.bylo?.[i] ?? 0; });
+    tv.bylo = nowe;
+  }
+
   ustaw(wlaczony) {
     this.wlaczony = wlaczony;
     localStorage.setItem('dzwiek', wlaczony ? '1' : '0');

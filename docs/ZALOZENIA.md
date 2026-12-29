@@ -42,7 +42,8 @@ Kształt pochodzi z rekonstrukcji SfM klatek nagrań (model frontu 108 klatek, t
 - Tylna połać nad pokojem: podniesiona o 10–21 cm w środku, żeby leżała na końcach prostych belek stropu. Tak musiało być, bo na nagraniu belki są proste; krzywizna między okapem a kalenicą jest domysłem (Ś).
 - Chlebak na lodówce (nie radio): kształt, białe blachy i drewniane listwy z kadrów t0026.40–t0026.84, wymiary oceniane względem lodówki (Ś). Kolor drewna trochę jaśniejszy niż na kadrach, zgodnie z pamięcią zleceniodawcy.
 - Lampa naftowa na chlebaku: model z sieci dobrany do sylwetki z kadru, bez okrągłego reflektora za kloszem (Ś).
-- Telewizor: obudowa z kadru t0103.24, układ skal na programatorze z modelu z sieci (Ś).
+- Telewizor to Lazuryt 102 z Warszawskich Zakładów Telewizyjnych (WZT), rozpoznany przez rodzinę. Bryła, front, napis i znak WZT według zdjęć z aukcji (W), wymiary z proporcji zdjęć i przekątnej kineskopu 17 cali (Ś). Znany egzemplarz jest z 1969 r.; dokładnych lat produkcji nie udało się potwierdzić.
+- Programy: dwa, bo w Polsce drugi program TVP ruszył 2.10.1970, a więcej w latach 70. nie było. Dziennika Telewizyjnego, polskich bajek ani Polskiej Kroniki Filmowej nie ma na wolnej licencji; zamiast nich transmisja z lądowania na Księżycu, którą pokazywała też TVP, i Kot Feliks z 1928 r.
 - Celowo pominięte: osoby, samochód, zdjęcia rodzinne, dokumenty, WC.
 - Usunięte na prośbę zleceniodawcy, choć są na nagraniu: pierzyny (poza tą na okrągłym stole), zielona torba i rolka papieru; to rzeczy ze sprzątania przed rozbiórką.
 - Podłoga sieni jako klepisko: informacja od zleceniodawcy (W).

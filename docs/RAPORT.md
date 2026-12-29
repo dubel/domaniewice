@@ -1,8 +1,17 @@
 # Raport: spacer po domu w Domaniewicach
 
-Stan na 28.12.2026, popołudnie: doszła stacja kolejowa w osobnym trybie, z nowym bake'iem siedmiu wariantów i nowym początkiem trailera. Repo i strona mają już stację.
+Stan na 29.12.2026: telewizor w pokoju to teraz Lazuryt 102 i da się go włączyć. Zmiana jest tylko lokalnie, repo i strona mają wersję ze stacją z 28.12.
 
 ## 0. Co nowego
+
+**Telewizor Lazuryt 102** zbudowany od nowa według zdjęć z aukcji: skrzynka w politurze, kremowa ramka ze skosem, panel z żeberkami głośnika, czarna listwa ze znakiem WZT i pionowym napisem LAZURYT, trzy gałki i cztery klawisze.
+
+1. **Włączanie:** E przy telewizorze (na padzie A) włącza kolejno program I, program II i wyłącza; to samo jest w menu. Lampy nagrzewają się ok. 4 s, przy zmianie programu obraz traci synchronizację, a po wyłączeniu zapada się do gasnącej plamki.
+2. **Program I:** transmisja z lądowania Apollo 11. **Program II:** Kot Feliks z 1928 r. Oba filmy są w domenie publicznej. Dziennika Telewizyjnego ani polskich bajek z lat 70. na wolnej licencji nie ma.
+3. **Kineskop:** linie, szum, pasmo rozmyte w poziomie, odbicie okna na szkle. Obraz oświetla pokój, najlepiej widać to nocą. Dźwięk idzie z miejsca, w którym stoi telewizor, i cichnie w innych izbach.
+4. **Bez pełnego bake'u:** `narzedzia/podmien.sh` przelicza światło samego telewizora w siedmiu wariantach w ok. 2,5 min (docs/POTOK.md).
+
+Z poprzedniego dnia:
 
 **Stacja Domaniewice** działa tylko pod adresem `http://127.0.0.1:5191/web/?mode=full`. Bez tego parametru jest sam dom, a plików stacji przeglądarka nie pobiera.
 
@@ -40,7 +49,7 @@ Otwiera http://127.0.0.1:5191/web/ (serwer tylko lokalny, inny port: `make run P
 | Chodzenie, rozglądanie | WASD, mysz | lewa, prawa gałka |
 | Bieg | Shift | LT albo wciśnięta lewa gałka |
 | Kucanie (przełącznik) | C | B |
-| Drzwi, okna, lodówka, włączniki, ogień w piecu | E | A |
+| Drzwi, okna, lodówka, włączniki, telewizor, ogień w piecu | E | A |
 | Żarówka w izbie | L | X |
 | Pora dnia, pogoda (też burza) | T, P | Y, RB |
 | Dźwięk | M | LB |
@@ -96,7 +105,9 @@ W 2880×1920 scena rysuje się teraz w 62% rozdzielczości (ok. 2,1 mln pikseli)
 
 Z `mode=full` powrót od stodoły ma 7,1 ms, a w 2880×1920 12,7 ms, bo widać stamtąd stację. Trzy widoki przy samej stacji mają 5,0–6,4 ms w 1600×900 i 9,7–11,6 ms w 2880×1920. Po przesunięciu stacji i nowym bake'u czasy domu z tabeli się nie pogorszyły (4,3–8,3 ms i 8,8–14,7 ms).
 
-**Długie obciążenie:** pomiar puszcza GPU bez limitu klatek. Przed przebudową po kilkunastu sekundach pracy na 100% w profilu „performance” te same widoki rosły o ok. 60%, a po przerwie wracały. To najpewniej limit mocy laptopa. Nie powtarzałem tego po zmianach. Przy takim zwolnieniu 2880×1920 przekroczyłoby 16,7 ms w większości widoków, więc na długi spacer bezpieczniej wybrać `Q` 50%.
+Telewizor nie kosztuje nic mierzalnego: cztery widoki przy nim mają 4,4–5,5 ms i włączony, i wyłączony (29.12, na przemian, z przerwami po 25 s). Widoki domu z tabeli bez zmian (4,4–8,5 ms).
+
+**Długie obciążenie:** pomiar puszcza GPU bez limitu klatek. Przed przebudową po kilkunastu sekundach pracy na 100% w profilu „performance” te same widoki rosły o ok. 60%, a po przerwie wracały. To najpewniej limit mocy laptopa. Po zmianach nadal tak jest: 29.12 w długiej serii bez przerw te same widoki rosły o 50–65%. Przy takim zwolnieniu 2880×1920 przekroczyłoby 16,7 ms w większości widoków, więc na długi spacer bezpieczniej wybrać `Q` 50%.
 
 Powtarza to `node narzedzia/shot.mjs --gpu-kamery narzedzia/kamery_gpu.json "bake=../build/bake/paczka"`, dla pełnego ekranu z `W=2880 H=1920` z przodu; dla stacji `narzedzia/kamery_stacja.json` z `mode=full`. Mierzyć po kilka widoków z przerwami. Pokoju, sieni, ognia i złotej godziny nie mierzyłem ponownie. RTX 4060 nie sprawdzałem.
 

@@ -19,11 +19,12 @@
 //   pora=rano|dzień|wieczór|złota godzina|noc     pogoda=pochmurno|słońce|deszcz|burza|mgła     lampy=kuchnia,pokoj
 //   ruch=okno_W3_l,drzwi_dwor       skrzydła przestawione na starcie (nazwy z ruch.json); ruch=palenisko = ogień w piecu
 //   kolysanie=0..2                  siła kołysania kamery przy chodzeniu i oddechu w miejscu (domyślnie 1)
+//   tv=1|2                          telewizor w pokoju od razu włączony na tym programie
 //   lustro=0                        lustro w pokoju bez odbicia (profilowanie)
 //   taa=0                           bez wygładzania w czasie, za to MSAA 4× (porównania, profilowanie)
 //   film=0..1                       ziarno, winieta, rozszczepienie barw i poświata obiektywu (domyślnie 1, klawisz F)
 //   kamera=2013                     obraz jak z nagrań: balans bieli, ostrzenie, przepalenia, kompresja (klawisz K)
-// Sterowanie: klik = chodzenie (pointer lock), WASD / strzałki, Shift bieg, C kucanie, Esc koniec; E drzwi, okna, włączniki i ogień w piecu,
+// Sterowanie: klik = chodzenie (pointer lock), WASD / strzałki, Shift bieg, C kucanie, Esc koniec; E drzwi, okna, włączniki, telewizor i ogień w piecu,
 // L żarówka w izbie, T pora dnia, P pogoda, M dźwięk, F obraz filmowy/surowy, H panel, [ ] ekspozycja.
 // Pad Xbox: gałki chodzenie i rozglądanie, LT lub L3 bieg, A drzwi/okna/włączniki, B kucanie, X żarówka, Y pora dnia,
 // RB pogoda, LB dźwięk, krzyżak w górę obraz filmowy, View panel, Menu wejście i wyjście.
@@ -44,6 +45,7 @@ import { Celownik, CZAS_RUCHU, Skrzydla } from './akcje.js';
 import { Firanki } from './firanki.js';
 import { Kurz, Pylki } from './kurz.js';
 import { Ogien } from './ogien.js';
+import { PROGRAMY, Telewizor } from './telewizor.js';
 import { Pad } from './pad.js';
 import { odmiana, wczytajDetale } from './materialy.js';
 import { directionalAmount, droGamma, droOdbarwienie, mipBias, mokrosc, probeIntensity, useBakedIndirect, zamknietaSien } from './probes.js';
@@ -193,7 +195,7 @@ root.traverse((o) => {
 
 // Kolizje: wszystko z lightmapą (szyby nie, ale okna i tak blokuje ściana pod parapetem) i duże sprzęty
 // z GI na wierzchołkach (lodówka, wałek tapczanu, pufa), do tego pole i stacja. Firanki, ubrania i rośliny nie zatrzymują.
-const SOLID = /^(emalia|skaj|panterka|pole|laka|st_(cegla|cegla_j|beton|asfalt|trelinka|tluczen|podklad|trawa|tynk|plyta|okno|wagon|czarny))$/;
+const SOLID = /^(emalia|skaj|tv_(politura|ramka|panel|maska)|panterka|pole|laka|st_(cegla|cegla_j|beton|asfalt|trelinka|tluczen|podklad|trawa|tynk|plyta|okno|wagon|czarny))$/;
 // Surowy bake ma wszystko w jednym pliku, więc stację trzeba w nim ukryć. Grunt pasa i las za torami zostają, bo zamykają pole.
 if (!OKOLICA) {
   root.traverse((o) => { if (o.isMesh && /^stacja_(?!grunt|las)/.test(o.geometry.userData.nazwa ?? '')) o.visible = false; });
@@ -220,7 +222,10 @@ const otwarcie = (p) => {
   return Math.min(1, nazwy.reduce((s, n) => { const x = skrzydla.poz(n); return s + (x && skrzydla.otwarte(x) ? (n === 'drzwi_kuchnia' ? 0.25 : 0.6) : 0); }, 0));
 };
 const dzwiek = new Dzwiek(wewnatrz, otwarcie);
-const celownik = new Celownik(camera, skrzydla, colliders, swiatlo);
+let ekran = null;
+root.traverse((o) => { if (o.isMesh && o.material.name === 'tv_ekran') ekran = o; });
+const tv = ekran ? new Telewizor(ekran, dzwiek) : null; // brak w starszych bake'ach
+const celownik = new Celownik(camera, skrzydla, colliders, swiatlo, tv ? [tv] : []);
 for (const s of skrzydla.lista) for (const o of s.siatki) o.geometry.boundsTree ??= (o.geometry.computeBoundsTree(), o.geometry.boundsTree);
 
 // Wiatr szarpie najbliższym otwartym oknem; w deszczu mocniej
@@ -299,6 +304,7 @@ const przelaczSkrzydlo = (s) => {
   dzwiek.skrzydlo(s.typ, !skrzydla.otwarte(s), CZAS_RUCHU[s.typ], kierunekPan(s.miejsce.value));
   if (s.typ === 'piec') applyMode(); // przycisk w menu
 };
+const przelaczTv = (program) => { dzwiek.start(); if (program === undefined) tv.dalej(); else tv.ustaw(program); applyMode(); };
 const nastepny = (lista, x) => lista[(lista.indexOf(x) + 1) % lista.length];
 walker.onchange = () => { if (walker.active) dzwiek.start(); applyMode(); };
 for (const n of ['pointerdown', 'keydown']) addEventListener(n, () => { if (dzwiek.ctx) dzwiek.start(); }); // wznowienie po starcie padem
@@ -323,6 +329,15 @@ if (ogien) {
   b.dataset.pole = 'ogien';
   b.onclick = () => przelaczSkrzydlo(ogien.skrzydlo);
 }
+if (tv) {
+  const rzad = menu.appendChild(document.createElement('div'));
+  rzad.append(Object.assign(document.createElement('span'), { textContent: 'Telewizor' }));
+  PROGRAMY.forEach((n, i) => {
+    const b = rzad.appendChild(Object.assign(document.createElement('button'), { textContent: n, type: 'button' }));
+    Object.assign(b.dataset, { pole: 'tv', o: i });
+    b.onclick = () => przelaczTv(tv.wl && tv.program === i ? null : i);
+  });
+}
 if (OKOLICA) {
   const miejsca = menu.appendChild(document.createElement('div'));
   miejsca.append(Object.assign(document.createElement('span'), { textContent: 'Miejsce' }));
@@ -344,10 +359,10 @@ function applyMode() {
     o.material = mode === 'irradiance' ? m.white : mode === 'mask' ? maskMaterial : m.lit;
   });
   const j = OKOLICA ? ' · J stacja/dom' : '', opis = walker.active ? `WASD chodzenie · Shift bieg · C kucanie · E drzwi, okna, światło · T pora · P pogoda · M dźwięk · F obraz · K kamera z 2013${j} · H panel · Esc koniec`
-    : `kliknij, aby wejść (na padzie: Menu)\nWASD i mysz, Shift bieg, C kucanie · E drzwi, okna, włączniki · L żarówka\nT pora dnia · P pogoda · M dźwięk · F obraz filmowy · K kamera z 2013${j} · H panel · Esc koniec\n` +
+    : `kliknij, aby wejść (na padzie: Menu)\nWASD i mysz, Shift bieg, C kucanie · E drzwi, okna, włączniki, telewizor · L żarówka\nT pora dnia · P pogoda · M dźwięk · F obraz filmowy · K kamera z 2013${j} · H panel · Esc koniec\n` +
       `Pad: gałki, LT bieg, B kucanie · A drzwi, okna, włączniki · X żarówka\nY pora dnia · RB pogoda · LB dźwięk · View panel${OKOLICA ? ' · krzyżak w dół stacja/dom' : ''} · Menu koniec`;
   menu.hidden = walker.active || params.get('hud') === '0';
-  for (const b of menu.querySelectorAll('button[data-pole]')) b.setAttribute('aria-pressed', b.dataset.pole === 'ogien' ? ogien.pali : b.dataset.pole === 'lampy' ? swiatlo.lampy.has(b.dataset.o) : swiatlo[b.dataset.pole] === b.dataset.o);
+  for (const b of menu.querySelectorAll('button[data-pole]')) b.setAttribute('aria-pressed', b.dataset.pole === 'ogien' ? ogien.pali : b.dataset.pole === 'tv' ? tv.wl && tv.program === Number(b.dataset.o) : b.dataset.pole === 'lampy' ? swiatlo.lampy.has(b.dataset.o) : swiatlo[b.dataset.pole] === b.dataset.o);
   hud.textContent = !panel ? opis : `${MODE_LABEL[mode]}\n` +
     `bake: ${meta.width}×${meta.height}, ${meta.spp} spp, ${meta.bounces} odbić, ${meta.seconds} s\n` +
     `ekspozycja ${pipeline.ev >= 0 ? '+' : ''}${pipeline.ev.toFixed(2)} EV · 1 pełny · 2 irradiancja · 3 maska · [ ] EV · Q skala\n${opis}`;
@@ -377,7 +392,8 @@ const zmien = (pole, lista) => zmienSwiatlo({ [pole]: nastepny(lista, swiatlo[po
 const akcje = {
   KeyE: () => {
     const c = celownik.sprawdz();
-    if (c?.izba) przelaczLampe(c.izba);
+    if (c?.rzecz) przelaczTv();
+    else if (c?.izba) przelaczLampe(c.izba);
     else if (c) przelaczSkrzydlo(c.skrzydlo);
   },
   KeyT: () => zmien('pora', PORY),
@@ -430,6 +446,7 @@ const cam = params.get('cam')?.split(',').map(Number);
 if (cam?.length === 6) setCamera(cam.slice(0, 3), cam.slice(3));
 else idzDo(OKOLICA ? params.get('miejsce') : 'dom');
 for (const n of params.get('ruch')?.split(',') ?? []) if (skrzydla.poz(n)) skrzydla.przelacz(skrzydla.poz(n), true);
+if (tv && ['1', '2'].includes(params.get('tv'))) tv.ustaw(Number(params.get('tv')) - 1, true);
 const zListy = (n, l, d) => (l.includes(params.get(n)) ? params.get(n) : d);
 await swiatlo.ustaw({ pora: zListy('pora', PORY, 'dzień'), pogoda: zListy('pogoda', POGODY, params.get('pora') === 'złota godzina' ? 'słońce' : 'pochmurno'),
   lampy: new Set((params.get('lampy') ?? '').split(',').filter((n) => LAMPY.includes(n))) });
@@ -444,7 +461,7 @@ addEventListener('resize', () => {
 const timer = new THREE.Timer();
 const gpuTimer = new GpuTimer(renderer.getContext());
 window.__view = {
-  THREE, renderer, scene, camera, walker, pipeline, colliders, gpuTimer, meta, dzwiek, swiatlo, skrzydla, celownik, pad, kurz, firanki, ogien, niebo, burza, lustro, zmienSwiatlo, przelaczLampe, przelaczSkrzydlo, setCamera,
+  THREE, renderer, scene, camera, walker, pipeline, colliders, gpuTimer, meta, dzwiek, swiatlo, skrzydla, celownik, pad, kurz, firanki, ogien, tv, niebo, burza, lustro, zmienSwiatlo, przelaczLampe, przelaczSkrzydlo, setCamera,
   resetExposure: () => { pipeline.reset = true; },
   zrzut: () => renderer.domElement.toDataURL('image/jpeg', 0.93),
 };
@@ -467,8 +484,9 @@ renderer.setAnimationLoop(() => {
     const piec = ogien.skrzydlo.miejsce.value;
     dzwiek.ogien(ogien.moc, camera.position.distanceTo(piec) * (izba(camera.position) === 'kuchnia' ? 1 : 2.5), kierunekPan(piec)); // zza ściany ciszej
   }
+  if (tv) tv.update(dt, { ciemno: swiatlo.pora === 'noc' && !swiatlo.lampy.has('pokoj'), dal: camera.position.distanceTo(tv.miejsce) * (izba(camera.position) === 'pokoj' ? 1 : 2.2), pan: kierunekPan(tv.miejsce) });
   pipeline.wnetrze += ((wewnatrz(camera.position) ? 1 : 0) - pipeline.wnetrze) * (pipeline.reset ? 1 : 1 - Math.exp(-dt * 3));
-  const jasnaIzba = swiatlo.lampy.has(izba(camera.position)) || (ogien?.moc > 0.5 && izba(camera.position) === 'kuchnia'), noc = swiatlo.pora === 'noc' && !jasnaIzba ? 1 : 0; // przy żarówce i ogniu oko widzi barwy
+  const jasnaIzba = swiatlo.lampy.has(izba(camera.position)) || (ogien?.moc > 0.5 && izba(camera.position) === 'kuchnia') || (tv?.wl && izba(camera.position) === 'pokoj'), noc = swiatlo.pora === 'noc' && !jasnaIzba ? 1 : 0; // przy żarówce i ogniu oko widzi barwy
   burza.update(dt, camera, jasnaIzba);
   ostrz(dt);
   pipeline.noc += (noc - pipeline.noc) * (pipeline.reset ? 1 : 1 - Math.exp(-dt * 2));

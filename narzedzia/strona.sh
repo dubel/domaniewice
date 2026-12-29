@@ -10,6 +10,7 @@ mkdir -p "$W"/{build/bake,build/tekstury,node_modules/three/examples,node_module
 cp -r web "$W/"
 cp -r build/bake/paczka "$W/build/bake/"
 cp -r build/dzwieki "$W/build/"
+mkdir -p "$W/build/wideo" && cp build/wideo/*.webm "$W/build/wideo/"
 cp build/tekstury/detal_*.png "$W/build/tekstury/"
 cp -r node_modules/three/{build,LICENSE} "$W/node_modules/three/"
 cp -r node_modules/three/examples/jsm "$W/node_modules/three/examples/"

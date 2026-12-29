@@ -151,18 +151,4 @@ def wiadra():
     V, N, U, F = polacz(*czesci); zapisz('wiadro_cynk', dict(korpus=((V - (0, 0, V[:, 2].min())) * (.30 / 3.5), N, U, F))); tekstura('wiadro_cynk', *wy)
 
 
-def telewizor():
-    """Z telewizora tylko gałka i łuki skal: reszta frontu jest z nagrania (wnetrze.py). Gałka: zero w środku podstawy, oś −Y. Listwa 32 × 338 mm."""
-    g = Glb('retro_tv.glb'); V, N, U, F = g.siatki().popitem()[1]; c = V[F].mean(1); k = (np.abs(c[:, 0] - .2126) < .0085) & (np.abs(c[:, 2] - .19655) < .0085) & (c[:, 1] < -.1079); V, N, U, F = wytnij((V, N, U, F), k); V = V - (.2126, -.1078, .19655)
-    zapisz('tv', dict(galka=(V, N, .5 + V[:, [0, 2]] / .0158, F))); im = s2l(g.obraz(0)[..., :3].astype(np.float32) / 255)[..., ::-1]
-    kap = cv2.resize(im[1030 - 80:1030 + 80, 898 - 80:898 + 80], (256, 256), interpolation=cv2.INTER_CUBIC).clip(0, 1).mean(-1, keepdims=True) * (1.02, 1., .95); r = np.hypot(*np.mgrid[-1:1:256j, -1:1:256j]); czolo = np.clip((.80 - r) * 12, 0, 1)[..., None]; plaska = np.full((256, 256, 3), (255, 128, 128), np.uint8)
-    mr = np.zeros((256, 256, 3), np.uint8); mr[..., 1] = 90; mr[..., 0] = (czolo[..., 0] * 200).astype(np.uint8); tekstura('tv_galka', bgr(kap * (.10 + .90 * czolo)), mr, plaska)
-    W, H, mm = 192, 2028, 6; l = cv2.resize(im[3360:3800, 2000:2800], (W, H), interpolation=cv2.INTER_CUBIC).clip(0, 1) * .45
-    for zz, x in ((.245, 1855), (.195, 1778), (.145, 1932)):      # łuk skali: w atlasie obrócony o 90°
-        d = np.maximum(im[1453 - 46:1453 + 46, x - 42:x + 42] - .06, 0).transpose(1, 0, 2); d *= (np.hypot(*np.mgrid[-42:42, -46:46]) < 40)[..., None]; d = cv2.resize(d, None, fx=mm / 3.08, fy=mm / 3.08, interpolation=cv2.INTER_CUBIC).clip(0, 1); y, h, w = int((.092 + .338 - zz) * 1000 * mm), *d.shape[:2]; l[y - h // 2:y - h // 2 + h, W // 2 - w // 2:W // 2 - w // 2 + w] += d
-    ry = np.zeros((H * 4, W * 4), np.uint8); cv2.circle(ry, (W * 2, 110 * 4), 40 * 4, 255, 7 * 4, cv2.LINE_AA); cv2.circle(ry, (W * 2, 110 * 4), 16 * 4, 255, -1, cv2.LINE_AA)
-    t = np.linspace(0, 1, 500); P = np.stack([96 + 26 * np.sin(t * 58) * (.55 + .45 * np.sin(t * 13 + 1)), 250 + 560 * t + 16 * np.sin(t * 58 + 1.2)], 1); cv2.polylines(ry, [(P * 4).astype(np.int32)], False, 200, 4 * 4, cv2.LINE_AA)      # napis z listwy, na nagraniu nieczytelny
-    l += cv2.resize(ry, (W, H), interpolation=cv2.INTER_AREA)[..., None] / 255. * .34; mr = np.zeros((H, W, 3), np.uint8); mr[..., 1] = 95; tekstura('tv_listwa', bgr(np.clip(l, 0, .8)), mr, np.full((H, W, 3), (255, 128, 128), np.uint8))
-
-
-if __name__ == '__main__': telewizor(); lampa(); lodowka(); czajnik(); zarowka(); kubek(); krzeslo(); poly_haven(); stol_okragly(); misa(); kanka(); wiadra()
+if __name__ == '__main__': lampa(); lodowka(); czajnik(); zarowka(); kubek(); krzeslo(); poly_haven(); stol_okragly(); misa(); kanka(); wiadra()

@@ -28,7 +28,7 @@ Budowa bakera (raz): `cmake -S baker -B build/baker -G Ninja && cmake --build bu
 1. **Kamery** (`narzedzia/sfm/`): klatki → pycolmap → układ domu (`uklad.py`, tam też skala) → `build/kamery.json`. Osobne modele frontu, tyłu, pokoju i kuchni.
 2. **Ortofoto** (`narzedzia/sfm/orto.py`, `orto_tekstury.py`): elewacje, dach tylny i grunt prostowane z wielu klatek; są kolorem drewna i ziemi. Ściana przy wejściu ma osobną, ostrzejszą teksturę: `wejscie.py` (uruchamiać po `orto_tekstury.py`) składa ją z kilku ostrych klatek z bliska, 800 px/m, a granice bali bierze z `bale_wejscia.json`.
 3. **Tekstury** (`tekstury.py`, `tekstury_wnetrze.py`, `tekstury_malowane.py` (farba, emalia, klepisko), `grunt.py`, `detal.py`): materiały CC0 przebarwione do kadrów i wzory odczytane z klatek (tapety, kilim, chodnik, firanki). Specyfikacja: źródło, docelowe albedo sRGB, desaturacja (mała = przesycone), kontrast.
-   Gotowe modele (Sketchfab: lodówka, czajnik, żarówka, kubek, krzesło, okrągły stół, misa, kanka, dwa wiadra, telewizor, lampa naftowa – pliki `.glb` pobiera się ręcznie do `build/modele/`, adresy w CREDITS.md; Poly Haven: garnek, termos, łopata, opona, pobiera je `pobierz_modele.py`) przerabia `modele.py`: robi siatki `.npz` i tekstury, które wstawia `lib.py: model`.
+   Gotowe modele (Sketchfab: lodówka, czajnik, żarówka, kubek, krzesło, okrągły stół, misa, kanka, dwa wiadra, lampa naftowa – pliki `.glb` pobiera się ręcznie do `build/modele/`, adresy w CREDITS.md; Poly Haven: garnek, termos, łopata, opona, pobiera je `pobierz_modele.py`) przerabia `modele.py`: robi siatki `.npz` i tekstury, które wstawia `lib.py: model`.
 4. **Scena** (`blender/dom.py`): `bryla.py` (wymiary, funkcje dachu i gruntu), `zewnatrz.py`, `wnetrze.py`, `otoczenie.py`, `drzewa.py`, `pnacza.py`, `materialy.py`. `lib.py` zbiera geometrię w numpy: jedna siatka na parę strefa i materiał. Osobna strefa oznacza osobne odrzucanie poza kadrem (każde drzewo, każda strona pnączy).
 5. **Bake** (`narzedzia/warianty.sh`, pojedynczy: `bake.sh`): kopia gi-bakera w `baker/`, 8 odbić, siedem wariantów tej samej sceny: pochmurne niebo (baza), słońce rano, w dzień, wieczorem i o złotej godzinie, żarówka w kuchni i w pokoju. Lightmapa kierunkowa dla ścian i mebli, irradiancja na wierzchołek dla roślin i tkanin (`WIERZCH`), sondy, mapa otoczenia podwórza i po jednej mapie odbić na izbę (`env-<izba>.hdr`, pozycje w `rooms.json`). Same mapy odbić w gotowym bake'u: `ODBICIA=1 narzedzia/warianty.sh build/bake/dom 128` (ok. 9 min na wszystkie warianty).
 6. **Paczka** (`narzedzia/spakuj.mjs`): `scene.glb` i `stacja.glb` (meshopt, WebP); większy plik jest dzielony na części po 90 MB (`scene.glb`, `scene.glb.1`…, liczby w `bake.json: pliki`), bo GitHub nie przyjmuje plików powyżej 100 MB. Do tego bezstratne WebP lightmap. Baker wygładza światło wierzchołków w każdej siatce osobno, dlatego `zszyj` uśrednia je na oziminie przy pasie stacji: bez tego na stykach siatek widać proste krawędzie. Pozycje na wspólnym rastrze 1/16384 m; kwantyzacja na siatkę powodowała przenikanie kafli.
@@ -46,8 +46,17 @@ Połysk (`izby.js`): mapa otoczenia z podwórza pasuje tylko na dworze, więc ku
 
 Lustro (`lustro.js`) to druga kamera odbita za taflę, z ostrosłupem dociętym do jej brzegów. Rysuje tylko siatki z wnętrza domu, do bufora 448×1216 zmniejszanego razem z rozmiarem lustra na ekranie, i tylko gdy tafla jest w kadrze.
 
+Telewizor (`telewizor.js`) dodaje obraz jako emisję do materiału szyby, więc odbicia pokoju zostają na ekranie: linie, szum, pasmo rozmyte w poziomie, zerwana synchronizacja przy zmianie programu, nagrzewanie i gasnąca plamka. Blask na izbie to jeden człon analityczny w `probes.js`, sterowany średnią jasnością obrazu. Film wczytuje się dopiero po włączeniu; wyłączony telewizor kosztuje jedno porównanie w shaderze.
+
+## Podmiana jednego modelu bez pełnego bake'u
+
+`narzedzia/podmien.sh telewizor` (ok. 2,5 min zamiast 80) buduje scenę, liczy światło tylko dla strefy o tej nazwie (`gi-baker --only`) w siedmiu wariantach i wstawia jej siatki do gotowych bake'ów (`podmien.py`). Potem `npm run paczka`.
+
+Warunki: model jest osobną strefą (`Z.strefa` w `wnetrze.py`), a wszystkie jego materiały mają światło na wierzchołkach (lista `WIERZCH` w `bake.sh`), bo atlas lightmapy zostaje stary. Cienie i odbite światło na sąsiadach też są sprzed zmiany, więc nowa bryła powinna zajmować mniej więcej miejsce starej. Przy pełnym bake'u wszystko się wyrówna.
+
 ## Zmiany w bakerze względem gi-baker
 
+- **Jedna strefa** (`--only PREFIKS`): światło tylko dla wierzchołków siatek o tej nazwie, liczone w całej scenie.
 - **Dwa przejścia (final gather)**: pierwsze, z jedną czwartą próbek, daje odszumioną lightmapę; w drugim ścieżka kończy się na pierwszej powierzchni z atlasu i czyta z niej światło. Kierunki próbek są rozłożone równomiernie (ciąg R4).
 - **Odszumianie płatów po wyrównaniu jasności** (`chartMeans`): płat z izby leży w atlasie obok płata z podwórza, setki razy jaśniejszego, i OIDN przelewał kolor przez granicę, osobno w każdym kanale. Dawało to tęczowe plamy na deskach sufitu, listwach i kaflach. Każdy płat jest teraz dzielony przez swoją średnią, a po filtrze mnożony z powrotem.
 - **RGBM z pierwiastkiem** (`power: 2`): liniowy zostawiał ciemnym izbom kilka–kilkadziesiąt poziomów na kanał.
@@ -117,6 +126,8 @@ Parametry URL są opisane na początku `web/main.js`. Klawisze: WASD lub strzał
 | `.venv/bin/python narzedzia/blad_kamer.py` | przesunięcie kadr ↔ render w px |
 | `.venv/bin/python narzedzia/tony.py` | percentyle jasności i nasycenie |
 | `.venv/bin/python narzedzia/co_to.py <kamera> u,v` | materiał i punkt pod pikselem |
+| `node narzedzia/tv_test.mjs "bake=…"` | telewizor: klawisz E, programy, orientacja obrazu, dźwięk, wyłączenie; ok. 25 s |
+| `narzedzia/wideo.sh` | pobiera i przerabia oba programy telewizora do `build/wideo` |
 | `node narzedzia/shot.mjs --gpu "cam=…"` | czas GPU klatki w 1600×900; `ukryj=<regex>` pokazuje koszt materiału |
 | `node narzedzia/shot.mjs --gpu-kamery narzedzia/kamery_gpu.json "bake=…"` | czas GPU ośmiu widoków w jednym wczytaniu, ok. 30 s |
 | `npm run trasa` | przejście podjazd → sień → kuchnia → pokój i próby wejścia w ściany |
