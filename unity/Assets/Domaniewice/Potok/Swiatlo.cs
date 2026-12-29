@@ -46,7 +46,14 @@ namespace Domaniewice
 
         static Vector3 V(float[] f) => new(f[0], f[1], f[2]);
 
-        void OnEnable() => StartCoroutine(Ustaw());
+        bool zmiana;
+
+        void OnEnable() { gotowe = true; Zmien(); }
+
+        /// <summary>Przelicza światło po zmianie pól pora, pogoda i lampy; zmiany w trakcie liczenia zbierają się w jedną następną</summary>
+        public void Zmien() { zmiana = true; if (gotowe) StartCoroutine(Licz()); }
+
+        IEnumerator Licz() { gotowe = false; while (zmiana) { zmiana = false; yield return Ustaw(); } gotowe = true; }
 
         void OnDisable()
         {
@@ -66,10 +73,11 @@ namespace Domaniewice
             w.bake = JsonUtility.FromJson<Bake>(((TextAsset)b.asset).text);
         }
 
-        /// <summary>Przelicza światło dla bieżących pól pora, pogoda i lampy</summary>
-        public IEnumerator Ustaw()
+        IEnumerator Ustaw()
         {
-            gotowe = false;
+            string pora = this.pora, pogoda = this.pogoda; // pola mogą się zmienić, zanim dane się wczytają
+            var lampy = this.lampy.ToArray();
+            bool pierwsze = irradiancja == null;
             bool slonecznie = pogoda == "słońce" && SLONCE.ContainsKey(pora);
             var skladniki = new List<(string n, Vector3 g)> { slonecznie ? (SLONCE[pora], Vector3.one) : ("chmury", BARWA[pora] * OSLABIENIE[pogoda]) };
             skladniki.AddRange(lampy.Select(l => (l, LAMPA)));
@@ -148,7 +156,7 @@ namespace Domaniewice
             Shader.SetGlobalFloat("_Mokrosc", pada ? 1 : 0);
             Shader.SetGlobalVectorArray("_ZarowkaMoc", LAMPY.Select(l => lampy.Contains(l) ? (Vector4)Vector3.Scale(ZAROWKA, LAMPA) : Vector4.zero).ToArray());
             Shader.SetGlobalFloat("_DroGamma", 0.2f);
-            Shader.SetGlobalFloat("_DroOdbarwienie", lampy.Count > 0 ? 0.08f : slonce ? 0.15f : 0.6f);
+            Shader.SetGlobalFloat("_DroOdbarwienie", lampy.Length > 0 ? 0.08f : slonce ? 0.15f : 0.6f);
             // Ekspozycja jak w web/main.js (swiatlo.poZmianie)
             float Lum(Vector3 c) => Vector3.Dot(c, new Vector3(0.2126f, 0.7152f, 0.0722f));
             Obraz.adapt = noc ? 0.72f : pora == "dzień" ? 1.08f : 0.95f;
@@ -158,8 +166,7 @@ namespace Domaniewice
             Obraz.mgla.w = pogoda switch { "mgła" => 0.055f, "deszcz" => 0.007f, "burza" => 0.006f, "słońce" when pora == "złota godzina" => 0.0012f, _ => 0 };
             // Na GPU zostaje suma; składniki wracają z dysku przy następnej zmianie
             foreach (var x in w) foreach (var a in new UnityEngine.Object[] { x.e, x.d, x.irr, x.odbicia, x.sondy }) Resources.UnloadAsset(a);
-            Obraz.ciecie = true;
-            gotowe = true;
+            if (pierwsze) Obraz.ciecie = true; else Obraz.odNowa = true; // oko przyzwyczaja się do nowego światła stopniowo
         }
 
         static GraphicsBuffer Bufor(TextAsset t)

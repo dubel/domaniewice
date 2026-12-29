@@ -6,6 +6,7 @@
 #   narzedzia/unity.sh metoda NAZWA       dowolna statyczna metoda edytora
 #   narzedzia/unity.sh zrzuty KAMERY.json KATALOG [opcje]    PNG z każdej kamery (opcje: Spacer/Wejscie.cs)
 #   narzedzia/unity.sh pomiar KAMERY.json WYNIK.json [opcje] czas GPU z każdej kamery
+#   narzedzia/unity.sh proby [części]     próby zachowania playera: akcje dzwiek wejscie (domyślnie wszystkie, równolegle, bez głosu) → build/proby
 #   narzedzia/unity.sh run [opcje]        spacer
 set -euo pipefail
 cd "$(dirname "$0")/.."
@@ -27,6 +28,18 @@ case "$co" in
   metoda) wsad -executeMethod "$1" ;;
   zrzuty) k=$(realpath "$1") d=$(realpath -m "$2"); shift 2; gra -kamery "$k" -zrzuty "$d" "$@" ;;
   pomiar) k=$(realpath "$1") w=$(realpath -m "$2"); shift 2; gra -kamery "$k" -pomiar "$w" "$@"; cat "$w" ;;
+  proby)
+    d=$PWD/build/proby; mkdir -p "$d"; [ $# -gt 0 ] || set -- akcje dzwiek wejscie
+    declare -A pid; ok=0
+    for c in "$@"; do
+      [ $c != wejscie ] || sleep 3 # pad steruje menu tylko w oknie z fokusem, a dostaje go ostatnie otwarte
+      CZAS=150 narzedzia/lim.sh "$PLAYER" -screen-fullscreen 0 -screen-width 960 -screen-height 540 -logFile "$PROJ/Logs/proby-$c.log" -proby "$d" -czesc "$c" -cicho >/dev/null 2>&1 &
+      pid[$c]=$!
+    done
+    for c in "$@"; do
+      if wait "${pid[$c]}"; then cat "$d/$c.txt"; else ok=1; echo "$c: NIEUDANE (gdy player padł, plik może być z poprzedniego razu; dziennik $PROJ/Logs/proby-$c.log)"; cat "$d/$c.txt" 2>/dev/null; fi
+    done
+    exit $ok ;;
   run) CZAS=${CZAS:-36000} narzedzia/lim.sh "$PLAYER" -logFile "$PROJ/Logs/player.log" "$@" >/dev/null ;;
-  *) sed -n '2,10p' "$0"; exit 1 ;;
+  *) sed -n '2,11p' "$0"; exit 1 ;;
 esac

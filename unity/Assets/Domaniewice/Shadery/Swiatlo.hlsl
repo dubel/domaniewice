@@ -12,6 +12,8 @@ float3 _PudloLo, _PudloHi, _PudloSrodek; // dwór: pudło sond i punkt zdjęcia 
 float4 _IzbaSrodek[3];
 float4 _ZarowkaMoc[2]; // [W/sr], zero = zgaszona
 float _DroGamma, _DroOdbarwienie, _Mokrosc;
+float _ZamknietaSien; // 1 = zamknięte drzwi na dwór, w sieni ciemno
+float3 _LodowkaKolor; float _LodowkaUchyl; // żaróweczka w lodówce: kolor × światłość; ile światła wypuszczają drzwiczki
 
 static const float3 IZBA_LO[3] = { float3(0.18, 0.14, -2.92), float3(0.18, 0.14, -7.20), float3(4.60, 0.0, -2.72) };
 static const float3 IZBA_HI[3] = { float3(4.42, 2.38, -0.18), float3(4.42, 2.38, -3.08), float3(7.30, 2.40, -0.08) };
@@ -49,6 +51,26 @@ float3 dro(float3 e)
     return lerp(e, l, _DroOdbarwienie * ciemno) * pow(max(1.4 / l, 1.0), _DroGamma);
 }
 
+float przyciemnienieSieni(float3 p)
+{
+    return 1.0 - 0.75 * _ZamknietaSien * step(4.6, p.x) * step(p.x, 7.32) * step(-2.74, p.z) * step(p.z, -0.06) * step(p.y, 2.4);
+}
+
+// Żaróweczka w lodówce świeci analitycznie, tylko w kuchni (port web/probes.js)
+float3 swiatloLodowki(float3 p, float3 n)
+{
+    [branch] if (_LodowkaKolor.r <= 0.0 || p.x < 0.0 || p.x > 4.5 || p.y > 2.45 || abs(p.z + 1.565) > 1.415) return 0.0;
+    const float3 Z = float3(0.675, 1.018, -2.59);
+    float3 d = Z - p; float r2 = dot(d, d), wprost = max(dot(n, d / sqrt(r2 + 1e-6)), 0.0) / (r2 + 0.012);
+    if (p.x < 0.772 && p.x > 0.32 && p.y > 0.208 && p.y < 1.378 && p.z > -2.878 && p.z < -2.302)
+        return _LodowkaKolor * (p.y < 1.055 ? wprost + 1.6 : 0.5 + 0.5 * n.x); // białe wnętrze rozprasza światło; zamrażalnik ma tylko odbite
+    if (p.x <= 0.70) return 0.0;
+    // Do izby wychodzi otworem: promień musi przeciąć jego prostokąt, reszta to świecące białe wnętrze
+    float2 q = lerp(Z.zy, p.zy, (0.768 - Z.x) / max(p.x - Z.x, 0.05)), w = min(q - float2(-2.845, 0.25), float2(-2.335, 1.06) - q);
+    float3 o = float3(0.768, clamp(p.y, 0.35, 0.95), -2.59) - p; float o2 = dot(o, o); o /= sqrt(o2 + 1e-6);
+    return _LodowkaKolor * _LodowkaUchyl * (wprost * smoothstep(-0.015, 0.03, min(w.x, w.y)) + 0.30 * max(0.25 - o.x, 0.0) * max(dot(n, o) + 0.1, 0.0) / (o2 + 0.12));
+}
+
 struct Material_
 {
     float3 barwa; float metal; float szorstkosc;
@@ -68,7 +90,7 @@ float3 ggx(float3 l, float3 v, float3 n, float3 f0, float szorstkosc)
 // p, n, v w układzie three; irr: irradiancja wypalona. rozproszone i polysk osobno, bo szyba tłumi tylko pierwsze
 void oswietl(Material_ m, float3 p, float3 n, float3 v, float3 irr, out float3 rozproszone, out float3 polysk)
 {
-    float3 po = dro(irr);
+    float3 po = dro(irr) + swiatloLodowki(p, n);
     float2 dfg = _Dfg.SampleLevel(s_linear_clamp_sampler, float2(m.szorstkosc, saturate(dot(n, v))), 0).rg;
     float ess = dfg.x + dfg.y;
     const float3 F0 = 0.04;

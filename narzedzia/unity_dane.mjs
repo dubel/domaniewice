@@ -1,4 +1,4 @@
-// Dane dla wersji Unity (build/unity): spis siatek i materiałów sceny (scena.json, przesunięcia w scene.bin) i światło (swiatlo/): z surowego bake'u światło wierzchołków każdego wariantu w kolejności scene.gltf (irr.bin, RGB9E5),
+// Dane dla wersji Unity (build/unity): spis siatek i materiałów sceny (scena.json, przesunięcia w scene.bin), skrzydeł i próbek dźwięku (ruch.json, dzwieki.json) i światło (swiatlo/): z surowego bake'u światło wierzchołków każdego wariantu w kolejności scene.gltf (irr.bin, RGB9E5),
 // a z przeglądarki rozmyte mapy odbić (odbicia.bin: 4 mapy sześcienne kuchnia, pokój, sień, dwór × poziomy × 6 ścian, RGB9E5) i tablica DFG,
 // żeby połysk był co do wzoru taki sam jak na stronie. Dalej bierze je Domaniewice.Import w Unity.
 // Użycie: node narzedzia/unity_dane.mjs   (po pełnym bake'u i npm run -s paczka)
@@ -31,6 +31,11 @@ zapisz(`${out}/dfg.bin`, getDFGLUT().image.data);
   fs.mkdirSync(out, { recursive: true });
   fs.writeFileSync('build/unity/scena.json', JSON.stringify({ irr, siatki, materialy }));
 }
+
+// Skrzydła i próbki dźwięku: JsonUtility nie czyta tablicy na wierzchu ani słownika
+fs.writeFileSync('build/unity/ruch.json', JSON.stringify({ lista: JSON.parse(fs.readFileSync(`${src}/ruch.json`, 'utf8')) }));
+const indeks = JSON.parse(fs.readFileSync('build/dzwieki/indeks.json', 'utf8'));
+fs.writeFileSync('build/unity/dzwieki.json', JSON.stringify({ probki: Object.entries(indeks).flatMap(([plik, spis]) => Object.entries(spis).flatMap(([nazwa, l]) => l.map(([od, ile]) => ({ nazwa, plik, od, ile })))) }));
 
 function czesci(kat, atrybuty) {
   const j = JSON.parse(fs.readFileSync(path.join(kat, 'scene.gltf'), 'utf8')), bin = fs.readFileSync(path.join(kat, 'scene.bin'));

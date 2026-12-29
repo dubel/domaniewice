@@ -13,7 +13,8 @@ namespace Domaniewice
     /// Wejście do sceny. Bez opcji: spacer (-start x,y,z stóp w układzie Blendera). Tryby narzędzi (narzedzia/unity.sh), poza ekranem w stałym rozmiarze -rozmiar WxH:
     ///   -kamery plik.json -zrzuty katalog     PNG z każdej kamery (format jak w narzedzia/shot.mjs)
     ///   -kamery plik.json -pomiar wynik.json  czas GPU i CPU każdej kamery: mediana i p95
-    /// Światło: -pora, -pogoda, -lampy kuchnia,pokoj. Przełączniki: -zaslanianie 0, -skala 0.62, -ukryj regexp, -full, -fps 60 (limit klatek w pomiarze).
+    ///   -proby katalog [-cicho]               próby zachowania (Proby.cs), kod wyjścia 1, gdy któraś zawiedzie
+    /// -ruch okno_W1_l,lodowka przestawia skrzydła (bez tego kadry narzędzi mają pozę z bake'u). Światło: -pora, -pogoda, -lampy kuchnia,pokoj. Przełączniki: -zaslanianie 0, -skala 0.62, -ukryj regexp, -full, -fps 60 (limit klatek w pomiarze).
     /// </summary>
     public class Wejscie : MonoBehaviour
     {
@@ -22,6 +23,9 @@ namespace Domaniewice
         public Swiatlo swiatlo;
         public Camera kamera;
         public Spacer spacer;
+        public Dom dom;
+        public Dzwiek dzwiek;
+        public Menu menu;
 
         // Dom i przybudówka w układzie three
         public static bool Wewnatrz(Vector3 u) { float z = -u.z; return z < 0 && z > -7.45f && u.x > 0 && u.x < (z > -2.75f ? 7.3f : 4.6f); }
@@ -51,11 +55,19 @@ namespace Domaniewice
         {
             bool narzedzie = Flagi.Jest("kamery");
             Shader.SetGlobalVector("_FirankiWiatr", new Vector3(0.008f, 0.008f, 0.008f));
+            foreach (var n in Flagi.Tekst("ruch", "").Split(',')) if (n != "") dom.skrzydla.Przelacz(dom.skrzydla.Wez(n), true);
+            dom.Stan();
             if (!narzedzie)
             {
+                foreach (var s in dom.skrzydla.lista) if (s.start && s.cel == 0) dom.skrzydla.Przelacz(s, true); // jak na nagraniu
+                menu.gameObject.SetActive(true);
                 if (Flagi.Jest("start")) { var f = Flagi.Liczby(Flagi.Tekst("start")); spacer.transform.position = new Vector3(f[0], f[2], f[1]); } // jak w Blenderze: x, y, z
                 Physics.SyncTransforms();
+                dom.enabled = dzwiek.enabled = true;
                 spacer.gameObject.SetActive(true);
+                menu.Komunikat("wczytywanie…");
+                if (Flagi.Jest("proby")) gameObject.AddComponent<Proby>();
+                else menu.Otwarte = true;
                 yield break;
             }
             QualitySettings.vSyncCount = 0;

@@ -1,0 +1,23 @@
+.podpowiedz {
+    position: absolute; bottom: 18%; align-self: center;
+    color: white; font-size: 22px; padding: 8px 16px;
+    background-color: rgba(0, 0, 0, 0.5); border-radius: 8px;
+}
+.menu {
+    position: absolute; left: 48px; bottom: 48px; padding: 24px 28px;
+    color: rgb(238, 238, 238); font-size: 20px;
+    background-color: rgba(0, 0, 0, 0.62); border-radius: 10px;
+}
+.tytul { font-size: 34px; margin-bottom: 14px; }
+.rzad { flex-direction: row; align-items: center; margin-top: 8px; }
+.rzad > Label { width: 110px; }
+.pomoc { color: rgb(190, 190, 190); font-size: 17px; margin-top: 18px; margin-bottom: 10px; white-space: pre; }
+.rzad > Button {
+    color: rgb(238, 238, 238); background-color: rgba(255, 255, 255, 0.12);
+    border-width: 2px; border-color: rgba(0, 0, 0, 0); border-radius: 6px;
+    padding: 6px 14px; margin: 0 6px 0 0; font-size: 20px;
+}
+.rzad > Button:hover { background-color: rgba(255, 255, 255, 0.24); }
+.rzad > Button:focus { border-color: rgb(233, 228, 214); }
+.rzad > Button.wl, .rzad > Button.glowny { background-color: rgb(233, 228, 214); color: rgb(17, 17, 17); }
+.rzad > Button.wl:focus, .rzad > Button.glowny:focus { border-color: rgb(210, 140, 60); }

@@ -23,7 +23,7 @@ python3 - $W ${SERIE:-1 2} <<'P'
 import json, re, sys
 w, *s = sys.argv[1:]
 import os
-t = [dict(re.findall(r'^(\w+)\s+([\d.]+) ms', open(f'{w}/three{i}.txt').read(), re.M)) for i in s if os.path.exists(f'{w}/three{i}.txt')]
+t = [dict(re.findall(r'^(\w+)\s+([\d.]+) ms', open(f'{w}/three{i}.txt').read(), re.M)) for i in s if not os.environ.get('BEZ_THREE') and os.path.exists(f'{w}/three{i}.txt')]
 u = [json.load(open(f'{w}/unity{i}.json')) for i in s]
 sr = lambda l: sum(l) / len(l)
 print(f"{'widok':10} {'three.js':>14} {'Unity':>16} {'zysk':>6} {'CPU Unity':>9}")

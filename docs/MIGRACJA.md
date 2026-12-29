@@ -37,10 +37,32 @@ Plan zakładał URP. Powstał mały własny potok (`unity/Assets/Domaniewice/Pot
 
 Dalsze możliwości: LOD drzew i pnączy oraz stałe koszty obróbki, które w 2880×1920 są dużą częścią klatki.
 
+## Wynik etapu 2 (29.12.2026): dom działa jak na stronie
+
+Otwierają się drzwi, okna, lodówka (z żaróweczką), kredens, szafa i drzwiczki pieca. Działają włączniki, firanki na wietrze, dźwięk, menu i te same klawisze oraz przyciski pada co na stronie.
+
+| Próby na gotowym playerze (`narzedzia/unity.sh proby`, ok. minuty) | Ile | Odpowiednik na stronie |
+| --- | --- | --- |
+| `akcje`: trasa, ściany, celownik, drzwi, okna, meble, włączniki, złota godzina, kucanie | 76 | `trasa.mjs`, `akcje_test.mjs` |
+| `dzwiek`: poziomy, kroki na czterech podłożach, odgłosy okolicy, dźwięki skrzydeł, przesterowanie, cisza | 18 | `dzwiek_test.mjs` |
+| `wejscie`: wirtualna klawiatura, mysz i pad, menu, podpowiedzi | 22 | `akcje_test.mjs` |
+
+Wszystkie przechodzą. Testy ognia, burzy, lustra, telewizora, lampy naftowej i kamery z 2013 czekają na etap 3, bo dotyczą rzeczy, których w Unity jeszcze nie ma.
+
+- **Obraz.** Osiem kadrów kontrolnych nie zmieniło się względem etapu 0 (błąd po rozmyciu 0,00–0,05). Z przestawionymi skrzydłami błąd względem strony wynosi 0,5–1,6. Wyjątkiem jest pokój z lustrem (3,7), bo lustro jest w etapie 3.
+- **GPU.** Osiem widoków w 1600×900: 2,0–4,7 ms, tyle co w etapie 0. Otwarta lodówka z żaróweczką i trzy szafki dodają do 0,6 ms w kuchni (3,1 → 3,7 ms).
+- **Zmiana pory albo pogody** trwa 160–180 ms i nie zatrzymuje obrazu: najdłuższa klatka miała 15 ms, przy trzech playerach naraz.
+
+### Jak to jest zrobione
+
+- `Skrzydla.cs`: każde skrzydło to osobny obiekt z własnymi kopiami materiałów. Shader liczy detal i kierunek wypalonego światła w pozie z bake'u, a po przestawieniu bierze światło z sond. Skrzydło i wnęka za nim mają tę samą nazwę, więc klucz materiału musi je rozróżniać.
+- Kolizje są na warstwach: skrzydła drzwi i okien zatrzymują, drzwiczki mebli nie, a za to mebel zatrzymuje bryłą w pozie zamkniętej. Gracz ma osobną warstwę, której promienie nie widzą. Kamera jest 12 cm nad kapsułą, więc bez tego patrzenie w dół trafiałoby we własną głowę.
+- `Dzwiek.cs`: źródła 2D z dolnoprzepustem, strona i tłumienie ścian liczone w kodzie. Źródła grają na 0,4 głośności, a filtr na wyjściu to wyrównuje i pilnuje szczytów, bo `AudioSource` nie gra głośniej niż 1.
+
 ### Czego jeszcze nie ma i nie sprawdzono
 
-- Jest spacer (WASD i mysz albo pad, kucanie, kolizje) oraz przełączanie pory, pogody i żarówek. Nie ma otwierania drzwi i mebli, dźwięku, menu, telewizora, ognia, deszczu, błyskawic, lustra ani kamery z 2013.
-- Klawiatura, mysz i pad nie były sprawdzone automatycznie; próby chodzenia sterowały ruchem z kodu.
+- Nie ma telewizora, lampy naftowej, ognia, deszczu, błyskawic, lustra, pyłków ani kamery z 2013. Drzwiczki pieca tylko się otwierają.
+- Prawdziwa klawiatura, mysz i pad oraz brzmienie na głośnikach czekają na sprawdzenie przez człowieka. Próby używają urządzeń wirtualnych i mierzą poziomy dźwięku bez odtwarzania.
 - Build na Windows powstaje, ale nie był uruchomiony. RTX 4060 niezmierzony.
 - Player waży 1,6 GB, bo zawiera siedem wariantów światła bez dodatkowej kompresji.
 
@@ -126,13 +148,13 @@ Osobny katalog `unity/`, scena z kodu, jeden wariant światła (pochmurny dzień
 
 Siedem wariantów i ich mieszanie, sondy dla ruchomych rzeczy, odbicia izb, detal i zużycie powierzchni, szkło, firanki, niebo. Gotowe, gdy te same kadry z obu wersji nie różnią się w oczach.
 
-### Etap 2. Zachowanie (następny; chodzenie, kucanie i pad już są)
+### Etap 2. Zachowanie (zrobione)
 
 Chodzenie, kucanie, pad, drzwi, okna, lodówka, włączniki, dźwięk, menu. Gotowe, gdy przechodzą odpowiedniki wszystkich obecnych testów.
 
-### Etap 3. Efekty
+### Etap 3. Efekty (następny)
 
-Ogień, burza, deszcz, mgła, pyłki, lustro, kamera z 2013, obraz filmowy.
+Telewizor, lampa naftowa, ogień, burza, deszcz, mgła, pyłki, lustro, kamera z 2013, obraz filmowy.
 
 ### Etap 4. Wydajność i wydanie
 
@@ -155,4 +177,5 @@ Dopiero gdy desktop jest gotowy, i tylko jeśli wypada lepiej od obecnej strony.
 1. Poprawki w three.js: zrobione.
 2. Pomiar w 2880×1920: zrobiony, wszystkie widoki poniżej 16,7 ms na niewygrzanym laptopie.
 3. Etap 0 w Unity: zrobiony, próg przekroczony.
-4. Etap 2: drzwi, meble, dźwięk i menu.
+4. Etap 2 w Unity: zrobiony, 116 prób przechodzi.
+5. Etap 3: efekty.

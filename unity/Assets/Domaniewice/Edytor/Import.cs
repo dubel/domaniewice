@@ -9,6 +9,7 @@ using UnityEditor.SceneManagement;
 using UnityEngine;
 using UnityEngine.Experimental.Rendering;
 using UnityEngine.Rendering;
+using UnityEngine.UIElements;
 
 namespace Domaniewice
 {
@@ -26,6 +27,9 @@ namespace Domaniewice
         [Serializable] class Siatka { public string nazwa; public int material, wierzcholkow, indeksow, irr; public long poz, nor, uv, uv1, indeksy; }
         [Serializable] class Opis { public string nazwa, mapa, mr, normalna; public float[] kolor; public float metal, szorstkosc, sila, prog; public bool maska, dwustronny; }
         [Serializable] class Scena { public int irr; public Siatka[] siatki; public Opis[] materialy; }
+        [Serializable] class Ruch { public string nazwa, typ, para, wneka; public float[] os, srodek, przed; public float kat; public int start; }
+        [Serializable] class Ruchy { public Ruch[] lista; }
+        [Serializable] class Probki { public Dzwiek.Probka[] probki; }
         enum Rodzaj { Lightmapa, Wierzcholki, Sondy }
 
         public static void Wszystko()
@@ -110,10 +114,22 @@ namespace Domaniewice
         static void Tekstury_(Scena j)
         {
             void K(string rola, string plik) { if (!string.IsNullOrEmpty(plik)) Kopiuj(Path.Combine(TEKSTURY, plik), Tekstura(rola, plik)); }
+            foreach (var d in DZWIEKI) Kopiuj(Path.Combine(REPO, $"build/dzwieki/{d}.ogg"), $"{DANE}/Dzwieki/{d}.ogg");
             foreach (var m in j.materialy) { K("kolor", m.mapa); if (Rosliny.IsMatch(m.nazwa)) continue; K("mr", m.mr); K("normalna", m.normalna); }
             foreach (var d in DETAL.Values.Select(d => d.kafel).Distinct()) K("detal", $"detal_{d}.png");
             AssetDatabase.Refresh();
+            foreach (var d in DZWIEKI) // pętle rozpakowywane w locie, krótkie próbki od razu gotowe
+            {
+                var im = (AudioImporter)AssetImporter.GetAtPath($"{DANE}/Dzwieki/{d}.ogg");
+                var u = im.defaultSampleSettings;
+                var tryb = d is "petla" or "deszcz" ? AudioClipLoadType.CompressedInMemory : AudioClipLoadType.DecompressOnLoad;
+                if (u.loadType == tryb && u.quality == 0.7f) continue;
+                (u.loadType, u.compressionFormat, u.quality, u.preloadAudioData) = (tryb, AudioCompressionFormat.Vorbis, 0.7f, true);
+                im.defaultSampleSettings = u;
+                im.SaveAndReimport();
+            }
         }
+        static readonly string[] DZWIEKI = { "petla", "deszcz", "kroki", "zdarzenia" };
 
         // ---------- materiały
 
@@ -197,6 +213,35 @@ namespace Domaniewice
             else m.renderQueue = 2000;
             m.SetShaderPassEnabled("Glebia", glebia);
             return m;
+        }
+
+        // ---------- skrzydła
+
+        /// <summary>Punkt albo kierunek z osi three.js</summary>
+        static Vector3 Z(float[] v) => new(v[0], v[1], -v[2]);
+
+        static Skrzydla Skrzydla_(Ruch[] ruchy, Transform dom, Scena j, byte[] bin)
+        {
+            var k = new GameObject("Skrzydla").AddComponent<Skrzydla>();
+            k.lista = ruchy.Select(r =>
+            {
+                var g = new GameObject(r.nazwa).transform;
+                g.SetParent(dom, false);
+                g.gameObject.AddComponent<Rigidbody>().isKinematic = true;
+                var s = new Skrzydla.Skrzydlo { nazwa = r.nazwa, typ = r.typ, para = r.para, start = r.start == 1, os = Z(r.os), srodek = Z(r.srodek), kat = -r.kat, grupa = g };
+                var zamkniete = s.Poza(s.Drzwi ? 1 : 0); // drzwi są wypalone otwarte
+                bool pierwszy = true;
+                foreach (var x in j.siatki.Where(x => x.nazwa.StartsWith($"ruch_{r.nazwa}_")))
+                    foreach (var p in MemoryMarshal.Cast<byte, Vector3>(bin.AsSpan((int)x.poz, x.wierzcholkow * 12)))
+                    {
+                        var q = zamkniete.MultiplyPoint3x4(new Vector3(p.x, p.y, -p.z));
+                        if (pierwszy) { s.pudlo = new Bounds(q, Vector3.zero); pierwszy = false; } else s.pudlo.Encapsulate(q);
+                    }
+                return s;
+            }).ToArray();
+            k.wneki = ruchy.Select(r => string.IsNullOrEmpty(r.wneka) ? r.nazwa : r.wneka).Distinct().Where(n => j.siatki.Any(s => s.nazwa.StartsWith($"wneka_{n}_")))
+                .Select(n => new Skrzydla.Wneka { nazwa = n, skrzydla = Enumerable.Range(0, ruchy.Length).Where(i => ruchy[i].nazwa == n || ruchy[i].wneka == n).ToArray() }).ToArray();
+            return k;
         }
 
         // ---------- siatki
@@ -287,27 +332,60 @@ namespace Domaniewice
             AssetDatabase.CreateAsset(siatki, DANE + "/Siatki.asset");
             AssetDatabase.CreateAsset(materialy, DANE + "/Materialy.asset");
             var dom = new GameObject("Dom");
-            var gotowe = new Dictionary<(int, Rodzaj), Material>();
+            var gotowe = new Dictionary<(int, Rodzaj, string), Material>();
+            var ruchy = JsonUtility.FromJson<Ruchy>(File.ReadAllText(Path.Combine(UNITY, "ruch.json"))).lista;
+            var skrzydla = Skrzydla_(ruchy, dom.transform, j, bin);
+            var siatkiWnek = skrzydla.wneki.ToDictionary(w => w, _ => new List<MeshRenderer>());
             foreach (var s in j.siatki)
             {
+                var skrzydlo = skrzydla.lista.FirstOrDefault(x => s.nazwa.StartsWith($"ruch_{x.nazwa}_"));
+                var wneka = skrzydla.wneki.FirstOrDefault(x => s.nazwa.StartsWith($"wneka_{x.nazwa}_"));
                 var o = j.materialy[s.material];
                 bool dwustronny = o.dwustronny || Szyby.IsMatch(o.nazwa) || Siatki.IsMatch(o.nazwa);
-                var r = s.irr >= 0 ? Rodzaj.Wierzcholki : dwustronny ? Rodzaj.Sondy : Rodzaj.Lightmapa;
+                var r = s.irr >= 0 ? Rodzaj.Wierzcholki : dwustronny && wneka == null ? Rodzaj.Sondy : Rodzaj.Lightmapa;
                 if (r == Rodzaj.Lightmapa && s.uv1 < 0) throw new Exception($"{s.nazwa}: brak uv lightmapy");
-                if (!gotowe.TryGetValue((s.material, r), out var m)) { gotowe[(s.material, r)] = m = Material_(o, r); AssetDatabase.AddObjectToAsset(m, materialy); }
-                // Zasłaniają tylko pełne, nieruchome bryły; skrzydła drzwi i okien będą się otwierać
-                bool ruchome = s.nazwa.StartsWith("ruch_"), zaslania = !ruchome && m.renderQueue == 2000 && !dwustronny && !Rosliny.IsMatch(o.nazwa);
-                // Drzwi stoją w bake'u otwarte, więc na razie zatrzymują tak, jak stoją; otwartych drzwiczek mebli nie ma
-                bool zatrzymuje = r == Rodzaj.Lightmapa || Bryly.IsMatch(o.nazwa);
+                // Skrzydła i wnęki mają własne kopie materiałów, bo każde stoi w innej pozie
+                var klucz = (s.material, r, skrzydlo != null ? "ruch " + skrzydlo.nazwa : wneka != null ? "wneka " + wneka.nazwa : "");
+                if (!gotowe.TryGetValue(klucz, out var m))
+                {
+                    gotowe[klucz] = m = Material_(o, r);
+                    if (skrzydlo != null && r != Rodzaj.Sondy)
+                    {
+                        m.EnableKeyword("_RUCH");
+                        m.SetVector("_Srodek", new Vector4(skrzydlo.srodek.x, skrzydlo.srodek.y, -skrzydlo.srodek.z));
+                        m.SetFloat("_Udzial", skrzydlo.typ == "szafka" ? 0.55f : 1);
+                        skrzydlo.materialy = (skrzydlo.materialy ?? new Material[0]).Append(m).ToArray();
+                    }
+                    if (wneka != null)
+                    {
+                        m.EnableKeyword(r == Rodzaj.Wierzcholki ? "_WNEKA" : "_KOMORA");
+                        var przed = ruchy.First(x => x.nazwa == wneka.nazwa || x.wneka == wneka.nazwa).przed;
+                        if (przed?.Length == 3) m.SetVector("_Srodek", new Vector4(przed[0], przed[1], przed[2]));
+                        wneka.materialy = (wneka.materialy ?? new Material[0]).Append(m).ToArray();
+                    }
+                    AssetDatabase.AddObjectToAsset(m, materialy);
+                }
+                // Zasłaniają tylko pełne, nieruchome bryły
+                bool ruchome = skrzydlo != null, mebel = ruchome && skrzydlo.typ.StartsWith("szaf"), zaslania = !ruchome && wneka == null && m.renderQueue == 2000 && !dwustronny && !Rosliny.IsMatch(o.nazwa);
+                bool zatrzymuje = wneka == null && (r == Rodzaj.Lightmapa || Bryly.IsMatch(o.nazwa));
                 foreach (var siatka in Zbuduj(s, bin))
                 {
+                    if (Firanki.IsMatch(o.nazwa)) { var gr = siatka.bounds; gr.Expand(new Vector3(1, 0.5f, 0.2f)); siatka.bounds = gr; } // wiatr wydyma je w shaderze
                     AssetDatabase.AddObjectToAsset(siatka, siatki);
                     var g = new GameObject(s.nazwa);
                     GameObjectUtility.SetStaticEditorFlags(g, ruchome ? 0 : StaticEditorFlags.OccludeeStatic | (zaslania ? StaticEditorFlags.OccluderStatic : 0));
-                    g.transform.SetParent(dom.transform, false);
+                    g.transform.SetParent(ruchome ? skrzydlo.grupa : dom.transform, false);
                     g.AddComponent<MeshFilter>().sharedMesh = siatka;
-                    if (zatrzymuje) g.AddComponent<MeshCollider>().sharedMesh = siatka;
+                    if (zatrzymuje || ruchome) g.AddComponent<MeshCollider>().sharedMesh = siatka;
+                    if (ruchome) g.layer = zatrzymuje && !mebel ? Skrzydla.RUCHOME : Skrzydla.DRZWICZKI;
+                    if (mebel) // otwarte drzwiczki nie wadzą, a do środka i tak się nie wchodzi: zatrzymuje bryła w pozie zamkniętej
+                    {
+                        var bryla = new GameObject("bryla_" + s.nazwa) { layer = Skrzydla.BRYLY };
+                        bryla.transform.SetParent(dom.transform, false);
+                        bryla.AddComponent<MeshCollider>().sharedMesh = siatka;
+                    }
                     var mr = g.AddComponent<MeshRenderer>();
+                    if (wneka != null) siatkiWnek[wneka].Add(mr);
                     mr.sharedMaterial = m;
                     mr.shadowCastingMode = ShadowCastingMode.Off;
                     mr.lightProbeUsage = LightProbeUsage.Off;
@@ -315,6 +393,7 @@ namespace Domaniewice
                     mr.motionVectorGenerationMode = MotionVectorGenerationMode.ForceNoMotion;
                 }
             }
+            foreach (var (w, l) in siatkiWnek) w.siatki = l.ToArray();
             var kam = new GameObject("Kamera") { tag = "MainCamera" }.AddComponent<Camera>();
             kam.gameObject.AddComponent<AudioListener>();
             kam.nearClipPlane = 0.05f; kam.farClipPlane = 800; kam.fieldOfView = 65;
@@ -328,9 +407,29 @@ namespace Domaniewice
             var cc = sp.GetComponent<CharacterController>();
             cc.radius = 0.28f; cc.height = 1.53f; cc.center = Vector3.up * 0.765f; cc.stepOffset = 0.25f; cc.skinWidth = 0.02f; cc.slopeLimit = 50; cc.minMoveDistance = 0;
             sp.transform.SetPositionAndRotation(new Vector3(-9, 0.6f, -4), Quaternion.Euler(0, 60, 0));
-            sp.kamera = kam; sp.swiatlo = sw;
-            sp.gameObject.SetActive(false); // włącza go Wejscie, gdy to nie tryb narzędzi
-            we.swiatlo = sw; we.kamera = kam; we.spacer = sp;
+            // Te cztery włącza Wejscie, gdy to nie tryb narzędzi
+            var zy = dom.AddComponent<Dom>();
+            var dz = kam.gameObject.AddComponent<Dzwiek>();
+            zy.enabled = dz.enabled = false;
+            var me = new GameObject("Menu").AddComponent<Menu>();
+            sp.gameObject.SetActive(false); me.gameObject.SetActive(false);
+            (zy.swiatlo, zy.skrzydla, zy.dzwiek, zy.kamera) = (sw, skrzydla, dz, kam);
+            Zaroweczka(zy, materialy);
+            (dz.dom, dz.spacer, dz.swiatlo) = (zy, sp, sw);
+            AudioClip Klip(string n) => AssetDatabase.LoadAssetAtPath<AudioClip>($"{DANE}/Dzwieki/{n}.ogg");
+            (dz.petla, dz.deszcz, dz.kroki, dz.zdarzenia) = (Klip("petla"), Klip("deszcz"), Klip("kroki"), Klip("zdarzenia"));
+            dz.probki = JsonUtility.FromJson<Probki>(File.ReadAllText(Path.Combine(UNITY, "dzwieki.json"))).probki;
+            me.dom = zy;
+            me.styl = AssetDatabase.LoadAssetAtPath<StyleSheet>("Assets/Domaniewice/Spacer/Menu.uss");
+            var ps = ScriptableObject.CreateInstance<PanelSettings>();
+            ps.themeStyleSheet = AssetDatabase.LoadAssetAtPath<ThemeStyleSheet>("Assets/Domaniewice/Spacer/Menu.tss");
+            ps.scaleMode = PanelScaleMode.ScaleWithScreenSize;
+            ps.referenceResolution = new Vector2Int(1920, 1080);
+            ps.match = 1; // skala z wysokości ekranu
+            Zapisz(ps, DANE + "/Panel.asset");
+            me.GetComponent<UIDocument>().panelSettings = ps;
+            (sp.kamera, sp.swiatlo, sp.dom, sp.menu) = (kam, sw, zy, me);
+            (we.swiatlo, we.kamera, we.spacer, we.dom, we.dzwiek, we.menu) = (sw, kam, sp, zy, dz, me);
             EditorSceneManager.SaveScene(scena, SCENA);
             var start = DateTime.Now;
             StaticOcclusionCulling.smallestOccluder = 1f;
@@ -340,6 +439,25 @@ namespace Domaniewice
             EditorSceneManager.SaveScene(scena, SCENA);
             Debug.Log($"[dom] zasłanianie: {(DateTime.Now - start).TotalSeconds:F0} s, obiektów {dom.transform.childCount}");
             Debug.Log($"[dom] siatki {j.siatki.Length}, materiały {gotowe.Count}, trójkąty {j.siatki.Sum(s => (long)s.indeksow) / 3}");
+        }
+
+        /// <summary>Żaróweczka pod zamrażalnikiem i jej oprawka; świecenie na otoczenie liczy shader (swiatloLodowki)</summary>
+        static void Zaroweczka(Dom dom, Pojemnik materialy)
+        {
+            MeshRenderer Czesc(PrimitiveType t, string n, Vector3 poz, Vector3 skala)
+            {
+                var g = GameObject.CreatePrimitive(t);
+                UnityEngine.Object.DestroyImmediate(g.GetComponent<Collider>());
+                (g.name, g.transform.position, g.transform.localScale) = (n, poz, skala);
+                var m = new Material(Shader.Find("Domaniewice/Jednolity")) { name = n };
+                AssetDatabase.AddObjectToAsset(m, materialy);
+                var r = g.GetComponent<MeshRenderer>();
+                r.sharedMaterial = m;
+                return r;
+            }
+            var p = new Vector3(0.675f, 1.018f, 2.59f);
+            dom.zaroweczka = Czesc(PrimitiveType.Sphere, "lodowka_zarowka", p, new Vector3(0.026f, 0.035f, 0.026f));
+            dom.oprawka = Czesc(PrimitiveType.Cylinder, "lodowka_oprawka", p + Vector3.up * 0.024f, new Vector3(0.019f, 0.011f, 0.019f));
         }
     }
 }

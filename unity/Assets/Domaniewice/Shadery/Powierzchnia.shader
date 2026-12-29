@@ -17,6 +17,9 @@ Shader "Domaniewice/Powierzchnia"
         _Mokre ("Moknie", Float) = 0
         _Swiecenie ("Świecenie; w = numer lampy, z którą się zapala", Vector) = (0,0,0,0)
         _Krotka ("Zasłona krótka", Float) = 1
+        _Srodek ("Skrzydło: środek w pozie z bake'u; komora: punkt przed otworem", Vector) = (0,0,0,0)
+        _Udzial ("Skrzydło: ile światła sond dochodzi w ciemny kąt", Float) = 1
+        _Poza ("Skrzydło: 0 jak w bake'u, 1 po drugiej stronie; wnęka: ile otwarte", Float) = 0
         [HideInInspector] _Cull ("", Float) = 2
         [HideInInspector] _Zapis ("", Float) = 1
         [HideInInspector] _Test ("", Float) = 4
@@ -37,8 +40,8 @@ Shader "Domaniewice/Powierzchnia"
     SamplerState sampler_Mapa, sampler_MapaDetalu;
     cbuffer UnityPerMaterial
     {
-        float4 _Kolor, _Detal, _Orto, _Swiecenie, _Mapa_TexelSize;
-        float _Metal, _Szorstkosc, _SilaNormalnej, _Prog, _Mokre, _Krotka;
+        float4 _Kolor, _Detal, _Orto, _Swiecenie, _Mapa_TexelSize, _Srodek;
+        float _Metal, _Szorstkosc, _SilaNormalnej, _Prog, _Mokre, _Krotka, _Udzial, _Poza;
     };
     // glTF liczy v od góry obrazu, Unity od dołu
     #define UV(uv) float2((uv).x, 1.0 - (uv).y)
@@ -125,6 +128,8 @@ Shader "Domaniewice/Powierzchnia"
             #pragma shader_feature_local_fragment _DETAL_ZACHOD _DETAL_POLUDNIE _DETAL_POZIOM _
             #pragma shader_feature_local_fragment _BOKI
             #pragma shader_feature_local_fragment _PRZEZROCZYSTY _SZKLO _
+            // Skrzydło drzwi albo okna; wnętrze mebla wypalone przy otwartych drzwiczkach; komora lodówki, której bake nie zna
+            #pragma shader_feature_local_fragment _RUCH _WNEKA _KOMORA _
         #if defined(_DETAL_ZACHOD)
             #define OS_U float3(0, 0, 1)
             #define OS_V float3(0, 1, 0)
@@ -139,18 +144,30 @@ Shader "Domaniewice/Powierzchnia"
             #define UV_D(p) float2(p.x, -p.z)
         #endif
 
+            // Skrzydło obraca się w całości: wzór na nim i kierunek wypalonego światła liczą się w pozie z bake'u
+        #if defined(_RUCH)
+            float3 doPozy(float3 v) { return naThree(mul((float3x3)unity_WorldToObject, naThree(v))); }
+            float3 zPozy(float3 v) { return naThree(mul((float3x3)unity_ObjectToWorld, naThree(v))); }
+            float3 punktPozy(float3 p) { return naThree(mul(unity_WorldToObject, float4(naThree(p), 1.0)).xyz); }
+            float3 punktSwiata(float3 p) { return naThree(mul(unity_ObjectToWorld, float4(naThree(p), 1.0)).xyz); }
+        #else
+            float3 doPozy(float3 v) { return v; }
+            float3 zPozy(float3 v) { return v; }
+            float3 punktPozy(float3 p) { return p; }
+        #endif
+
             float4 piksel(Piksel i, bool przod : SV_IsFrontFace) : SV_Target
             {
                 float3 p = i.p, kamera = naThree(_WorldSpaceCameraPos), v = normalize(kamera - p), nG = normalize(i.n);
             #if defined(_DWUSTRONNY)
                 if (!przod) nG = -nG;
             #endif
-                float4 k = _Kolor;
+                float4 k = _Kolor; float3 p0 = punktPozy(p);
             #if defined(_MAPA)
               #if defined(_BOKI)
                 // Ortofoto na ściankach bocznych głębokości dałoby smugi: współrzędna głębokości przesuwa odczyt po zdjęciu
-                float3 nD = abs(normalize(cross(ddx(p), ddy(p)))), os = cross(OS_U, OS_V);
-                float bok = 1.0 - step(0.5, dot(nD, abs(os))), pozioma = step(0.5, dot(nD, abs(OS_V))), gl = dot(p, os);
+                float3 nD = abs(normalize(cross(ddx(p0), ddy(p0)))), os = cross(OS_U, OS_V);
+                float bok = 1.0 - step(0.5, dot(nD, abs(os))), pozioma = step(0.5, dot(nD, abs(OS_V))), gl = dot(p0, os);
                 float2 kier = bok * float2((1.0 - pozioma) / _Orto.x, pozioma / _Orto.y), uvB = UV(i.uv + kier * gl);
                 k *= _Mapa.SampleBias(sampler_Mapa, uvB, _MipBias);
               #else
@@ -158,11 +175,11 @@ Shader "Domaniewice/Powierzchnia"
               #endif
             #endif
             #if defined(OS_U)
-                float3 det = _MapaDetalu.SampleBias(sampler_MapaDetalu, UV_D(p) / _Detal.xy, _MipBias).rgb * 2.0 - 1.0;
+                float3 det = _MapaDetalu.SampleBias(sampler_MapaDetalu, UV_D(p0) / _Detal.xy, _MipBias).rgb * 2.0 - 1.0;
                 k.rgb *= max(0.15, 1.0 + det.r * _Detal.z);
             #endif
                 float kurz = 0.0;
-                odmiana(k, kurz, p, i.uv, _Mapa_TexelSize.zw, nG, kamera);
+                odmiana(k, kurz, p0, i.uv, _Mapa_TexelSize.zw, nG, kamera);
             #if defined(_TNIJ) && !defined(_PO_GLEBI)
                 clip(k.a - _Prog);
             #endif
@@ -195,7 +212,7 @@ Shader "Domaniewice/Powierzchnia"
                 }
             #endif
             #if defined(OS_U)
-                n = normalize(n - (OS_U * det.g + OS_V * det.b) * _Detal.w);
+                n = normalize(n - zPozy(OS_U * det.g + OS_V * det.b) * _Detal.w);
             #endif
                 float3 dn = max(abs(ddx(nG)), abs(ddy(nG)));
                 Material_ mat;
@@ -207,8 +224,26 @@ Shader "Domaniewice/Powierzchnia"
             #elif defined(_SONDY)
                 float3 irr = swiatloSond(p, n);
             #else
-                float3 irr = swiatloLightmapy(i.swiatlo, n);
+                float3 irr = swiatloLightmapy(i.swiatlo, doPozy(n));
             #endif
+            #if defined(_WNEKA)
+                irr *= _Poza;
+            #elif defined(_RUCH) || defined(_KOMORA)
+                [branch] if (_Poza > 0.0) // przestawione skrzydło: światło z sond w nowym miejscu zamiast wypalonego w starym
+                {
+                    float3 nS = normalize(lerp(nG, n, 0.35)); // sześć kierunków sondy przesadza z reliefem
+                  #if defined(_KOMORA)
+                    float3 z = swiatloSond(_Srodek.xyz, nS) * lerp(1.0, 0.35, smoothstep(0.0, 0.5, _Srodek.x - 0.35 - p.x)); // światło wpada tylko przodem: im głębiej, tym ciemniej
+                  #else
+                    // Kilka punktów przed skrzydłem i najjaśniejszy z nich: sonda zagrzebana w murze lub piecu tylko przyciemnia
+                    float3 z = 0.0, sr = punktSwiata(_Srodek.xyz);
+                    for (int j = 0; j < 4; ++j) z = max(z, swiatloSond(sr + nG * (0.5 + 0.3 * j), nS));
+                    z *= _Udzial;
+                  #endif
+                    irr = lerp(irr, lerp(z, luminancja(z), _DroOdbarwienie), smoothstep(0.0, 0.35, _Poza));
+                }
+            #endif
+                irr *= przyciemnienieSieni(p);
                 float3 rozproszone, polysk;
                 oswietl(mat, p, n, v, irr, rozproszone, polysk);
                 if (_Swiecenie.w > 0.0 && _ZarowkaMoc[(int)_Swiecenie.w - 1].r > 0.0) polysk += _Swiecenie.rgb;
