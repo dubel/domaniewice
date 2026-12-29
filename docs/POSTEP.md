@@ -25,7 +25,8 @@ Plik do wznowienia pracy po utracie kontekstu. Potok: docs/POTOK.md, założenia
 - [x] Unity, etap 0 i 1: własny potok, obraz zgodny ze stroną, klatka krótsza o 35–59%, spacer z kolizjami (`make unity`, `narzedzia/unity.sh`). Wyniki w docs/MIGRACJA.md.
 - [x] Unity, etap 2: drzwi, okna, meble, lodówka, włączniki, dźwięk, menu; 116 prób na playerze (`narzedzia/unity.sh proby`).
 - [x] Unity, etap 3: telewizor, lampa naftowa, ogień, burza, deszcz, pyłki, lustro, kamera z 2013; razem 147 prób, efekty mieszczą się w 4,7 ms (1600×900).
-- [ ] Unity, etap 4: LOD drzew, skala do 60 kl./s, build na Windows, RTX 4060.
+- [x] Unity, etap 4: skala dobierana do równych 60 kl./s (2880×1920 na laptopie: 0,875), build na Windows sprawdzony przez Protona, 153 próby na obu; LOD odrzucony po pomiarach.
+- [ ] Unity: `pomiar.bat` na komputerze z RTX 4060.
 - [ ] Mgła na stronie zasłania sąsiednią izbę widzianą przez drzwi; w Unity poprawione (`Obraz.shader`, przejście Mgla), w `web/post.js` jeszcze nie.
 - [ ] Dalej: punkt 7 w docs/RAPORT.md (zdjęcia z bliska), kałuże i krople na szybach.
 
@@ -42,6 +43,9 @@ Plik do wznowienia pracy po utracie kontekstu. Potok: docs/POTOK.md, założenia
 - Unity: drzwi wejściowe mają 1,71 m, więc kapsuła gracza kończy się 12 cm poniżej oczu. Promienie z kamery muszą ją pomijać (warstwa `GRACZ`).
 - Unity: kadry kontrolne muszą obejmować noc. Stała podłoga 1e-4 w TAA zabijała cienie w izbie, a w dzień nie było jej widać. Wspólne stany dla strony i Unity: `narzedzia/efekty.json`, `narzedzia/stany.json`.
 - Unity: głośność telewizora mierzyć na programie II. W programie I między 31. a 41. sekundą jest cisza i wygląda to na zepsuty dźwięk.
+- Unity: w tej scenie LOD nic nie daje, bo koszt idzie za pikselami. Przycinanie kart z alfą też nie. Mierzyć przed budowaniem.
+- Unity: długi czas karty przy limicie klatek nie znaczy, że brakuje mocy: sterownik zwalnia zegar. O zmniejszaniu skali decydować po spóźnionych klatkach.
+- `timeout` na Protonie zabija tylko skrypt, a player działa dalej i psuje następne pomiary. `unity.sh` kończy prefiks przez `wineserver -k`.
 - Unity: pad steruje menu tylko w oknie z fokusem, dlatego część `wejscie` prób startuje jako ostatnia.
 - `spakuj.mjs` mówi „inna scena”, gdy w katalogu bake'u zostały warianty światła z poprzedniej geometrii. Policzyć je od nowa albo usunąć podkatalogi wariantów.
 - Pojedyncze kępki zboża na kartach wyglądają sztucznie. Naturalnie wychodzą dopiero rzędy z szerokich kart, a przejście w teksturę musi mieć tę samą barwę co karty.

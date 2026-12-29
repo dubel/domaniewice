@@ -55,7 +55,9 @@ namespace Domaniewice
             {
                 int kw = Mathf.Max(1, Mathf.RoundToInt(w * skala)), kh = Mathf.Max(1, Mathf.RoundToInt(h * skala));
                 if (this.w == w && this.h == h && this.kw == kw && this.kh == kh && kolor) return;
-                Zwolnij();
+                // Historia TAA i ekspozycja są w rozmiarze wyniku: zmiana samej skali (Plynnosc.cs) ich nie rusza, więc nie widać jej na ekranie
+                bool wynik = this.w != w || this.h != h || !kolor;
+                if (wynik) Zwolnij(); else ZwolnijScene();
                 (this.w, this.h, this.kw, this.kh) = (w, h, kw, kh);
                 const GraphicsFormat F = GraphicsFormat.R16G16B16A16_SFloat, M = GraphicsFormat.B10G11R11_UFloatPack32;
                 kolor = T(kw, kh, F, FilterMode.Point);
@@ -64,9 +66,10 @@ namespace Domaniewice
                 sigma = T(kw, kh, M, FilterMode.Point);
                 glebia = new RenderTexture(new RenderTextureDescriptor(kw, kh, GraphicsFormat.None, GraphicsFormat.D32_SFloat)) { hideFlags = HideFlags.HideAndDontSave };
                 glebia.Create();
+                for (int i = 0, x = Mathf.RoundToInt(kw / 2f), y = Mathf.RoundToInt(kh / 2f); i < STOPNI; i++, x = Mathf.RoundToInt(x / 2f), y = Mathf.RoundToInt(y / 2f)) { a[i] = T(x, y, M); b[i] = T(x, y, M); }
+                if (!wynik) return;
                 pomiar = T(POMIAR, POMIAR, GraphicsFormat.R16G16_SFloat, FilterMode.Bilinear, true);
                 for (int i = 0; i < 2; i++) { historia[i] = T(w, h, M); wagi[i] = T(w, h, GraphicsFormat.R8_UNorm); adaptacja[i] = T(1, 1, GraphicsFormat.R32_SFloat, FilterMode.Point); }
-                for (int i = 0, x = Mathf.RoundToInt(kw / 2f), y = Mathf.RoundToInt(kh / 2f); i < STOPNI; i++, x = Mathf.RoundToInt(x / 2f), y = Mathf.RoundToInt(y / 2f)) { a[i] = T(x, y, M); b[i] = T(x, y, M); }
                 nowy = true;
             }
 
@@ -75,8 +78,15 @@ namespace Domaniewice
 
             public void Zwolnij()
             {
-                foreach (var t in new[] { kolor, glebia, mgla, pomiar, srednia, sigma, kadr }) Usun(t);
-                foreach (var l in new[] { historia, wagi, adaptacja, a, b }) foreach (var t in l) Usun(t);
+                ZwolnijScene();
+                Usun(pomiar);
+                foreach (var l in new[] { historia, wagi, adaptacja }) foreach (var t in l) Usun(t);
+            }
+
+            void ZwolnijScene()
+            {
+                foreach (var t in new[] { kolor, glebia, mgla, srednia, sigma, kadr }) Usun(t);
+                foreach (var l in new[] { a, b }) foreach (var t in l) Usun(t);
             }
             static void Usun(RenderTexture t) { if (t) { t.Release(); CoreDestroy(t); } }
         }

@@ -226,6 +226,7 @@ namespace Domaniewice
                 Proba("szybkie zmiany: liczy się ostatnia", Shader.GetGlobalFloat("_NiebNoc") == 1);
                 dom.Pora("dzień");
             }
+            Skala_();
             { // kucanie: oczy niżej, wolniejszy chód, pod deską nie wstaje
                 void Kroki(int n, Vector2 v) { for (int i = 0; i < n; i++) spacer.Krok(v, false, 1 / 60f); }
                 float Droga() { spacer.Postaw(T(0.9f, 1.7f, -6), T(3.2f, 1.7f, -6)); var a = spacer.transform.position; Kroki(30, Vector2.up); return Vector3.Distance(a, spacer.transform.position); }
@@ -242,6 +243,32 @@ namespace Domaniewice
                 Proba("kucanie: wolniejszy chód", d2 > 0.1f && d2 < 0.65f * d1, $"{d1:F2} {d2:F2}");
                 Proba("kucanie: pod deską nie wstaje", pod < 1.2f, pod);
             }
+        }
+
+        /// <summary>Dobieranie skali na modelu karty: stały koszt i koszt sceny w pełnej rozdzielczości [ms], synchronizacja z ekranem, wolniejszy zegar przy małym obciążeniu</summary>
+        void Skala_()
+        {
+            const float CEL = 1000 / 60f;
+            (int stopien, int zmian, float spoznione) Graj(int start, float s, Func<float, float> scena, float stale = 3, float cpu = 5, bool wolnyZegar = false)
+            {
+                var d = new Plynnosc.Dobor { stopien = start }; int zmian = 0, zle = 0, n = 0;
+                for (float t = 0; t < s; )
+                {
+                    float k = d.stopien / 16f, praca = stale + scena(t) * k * k, trwala = Mathf.Ceil(Mathf.Max(praca, cpu) / CEL) * CEL;
+                    if (wolnyZegar) praca = Mathf.Max(praca, 0.9f * CEL); // sterownik zwalnia zegar, dopóki klatka się mieści
+                    t += trwala / 1000;
+                    if (d.Klatka(trwala, praca, CEL)) zmian++;
+                    if (t > s / 2) { n++; if (trwala > CEL * 1.25f) zle++; }
+                }
+                return (d.stopien, zmian, (float)zle / n);
+            }
+            var mocna = Graj(10, 120, _ => 5); var slaba = Graj(16, 120, _ => 30); var skok = Graj(16, 60, t => t < 20 ? 6 : 28); var wraca = Graj(16, 180, t => t < 20 ? 28 : 6);
+            var zegar = Graj(10, 120, _ => 8, wolnyZegar: true); var procesor = Graj(10, 120, _ => 8, cpu: 25);
+            Proba("skala: mocna karta dochodzi do pełnej", mocna == (16, 6, 0), mocna);
+            Proba("skala: słaba karta schodzi i nie gubi klatek", slaba.stopien is >= 8 and < 12 && slaba.spoznione < 0.02f && slaba.zmian <= 4, slaba);
+            Proba("skala: cięższy widok zmniejsza, lżejszy przywraca", skok.stopien < 12 && skok.spoznione < 0.02f && wraca.stopien == 16, $"{skok} {wraca}");
+            Proba("skala: wolny zegar karty nie zmniejsza obrazu", zegar == (10, 0, 0), zegar);
+            Proba("skala: wolny procesor nie zmniejsza obrazu", procesor.zmian == 0, procesor);
         }
 
         // ---------- klawiatura, mysz, pad, menu
@@ -375,6 +402,19 @@ namespace Domaniewice
                 ScreenCapture.CaptureScreenshot(Path.Combine(katalog, n + ".png"));
                 yield return Klatki(3);
             }
+            { // zmiana skali w trakcie: historia obrazu zostaje, więc nie ma mignięcia
+                oko.position = T(-9, 1.6f, 1); oko.LookAt(T(0, 2, -6)); (Obraz.wnetrze, Obraz.noc) = (0, 0); Obraz.ciecie = true;
+                var kadry = new List<Color32[]>();
+                IEnumerator Klatka() { yield return new WaitForEndOfFrame(); var t = ScreenCapture.CaptureScreenshotAsTexture(); kadry.Add(t.GetPixels32()); Destroy(t); }
+                float Roznica(int a, int b) { double s = 0; for (int i = 0; i < kadry[a].Length; i++) s += Mathf.Abs(kadry[a][i].g - kadry[b][i].g); return (float)(s / kadry[a].Length); }
+                Obraz.skala = 0.625f; yield return Klatki(60);
+                yield return Klatka(); yield return Klatka();
+                Obraz.skala = 0.75f; yield return Klatka(); yield return Klatka();
+                Obraz.ciecie = true; yield return Klatka();
+                Obraz.skala = 0;
+                float zwykla = Roznica(0, 1), zmiana = Mathf.Max(Roznica(1, 2), Roznica(1, 3)), ciecie = Roznica(1, 4);
+                Proba("skala: zmiany w trakcie nie widać", zmiana < 1.5f * zwykla && zmiana < ciecie / 2, $"klatka do klatki {zwykla:F2}, zmiana skali {zmiana:F2}, historia od nowa {ciecie:F2}");
+            }
             Vector3 przyPiecu = T(3.45f, 1.55f, -1.2f), drzwiczki = T(3.45f, 0.6f, -2.1f);
             {
                 var a = Celuj(przyPiecu, drzwiczki); bool zimny = e.ogien.moc == 0 && !e.ogien.Widac && Blask("_OgienKolor") == 0;
@@ -436,10 +476,12 @@ namespace Domaniewice
             {
                 IEnumerator Widac(Vector3 skad, Vector3 dokad, Action<bool> wy) { oko.position = skad; oko.LookAt(dokad); yield return Klatki(2); yield return new WaitForEndOfFrame(); wy(Lustro.w.narysowane); }
                 bool przed = false, tylem = true, kuchnia = true, dwor = true;
+                var kam = oko.GetComponent<Camera>(); kam.aspect = 1; // lustro sprawdza sam kadr, bez ścian, więc wynik nie może zależeć od kształtu okna
                 yield return Widac(T(1.7f, 1.6f, -5), T(0.2f, 1.35f, -5.1f), x => przed = x);
                 yield return Widac(T(1.7f, 1.6f, -5), T(3.2f, 1.35f, -5), x => tylem = x);
                 yield return Widac(T(3.8f, 1.6f, -1.2f), T(0.2f, 1.35f, -1.2f), x => kuchnia = x);
                 yield return Widac(T(-3, 1.6f, -5), T(0, 1.35f, -5.1f), x => dwor = x);
+                kam.ResetAspect();
                 Proba("lustro: rysuje się tylko, gdy je widać", przed && !tylem && !kuchnia && !dwor, $"przed {przed}, tyłem {tylem}, kuchnia {kuchnia}, dwór {dwor}");
             }
             {

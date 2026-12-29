@@ -40,7 +40,6 @@ namespace Domaniewice
             cialo.excludeLayers = ~Skrzydla.CHODZENIE;
             obrot = transform.eulerAngles.y;
             wysokosc = transform.position.y;
-            QualitySettings.vSyncCount = 1;
             dom.komunikat += menu.Komunikat;
             menu.przelaczone += () => { zamknietoMenu = Time.frameCount; Cursor.lockState = menu.Otwarte ? CursorLockMode.None : CursorLockMode.Locked; Cursor.visible = menu.Otwarte; };
         }

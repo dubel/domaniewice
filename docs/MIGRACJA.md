@@ -65,7 +65,7 @@ Działa telewizor z dwoma programami, lampa naftowa, ogień w piecu, burza, desz
 
 - **Próby.** Doszły części `efekty` (18) i `glosy` (7), a `wejscie` ma ich teraz 28. Razem 147 i wszystkie przechodzą, w ok. minutę. Odpowiadają testom strony, które czekały na ten etap, łącznie z `tv_test.mjs`.
 - **Obraz.** Trzynaście kadrów z efektami (`narzedzia/efekty.json`) różni się od strony o 0,4–2,5 (błąd po rozmyciu). Największą różnicę dają krople deszczu, które są w innych miejscach, i migotanie ognia. Kadru z piorunem nie da się tak porównać, bo błysk na każdym zrzucie jest w innej chwili; z wyglądu się zgadza. Osiem kadrów kontrolnych zostało bez zmian (0,5–1,3).
-- **GPU w 1600×900.** Osiem widoków: 2,0–4,7 ms, tyle co w etapie 2. Kadry z efektami: 2,4–4,7 ms. Najdroższy jest deszcz (4,7 ms). Lustro kosztuje 0,6 ms i tylko wtedy, gdy je widać.
+- **GPU w 1600×900.** Osiem widoków: 2,0–4,7 ms, tyle co w etapie 2. Kadry z efektami: 2,4–4,7 ms. Najdroższy jest deszcz (4,7 ms). Lustro kosztuje 0,6 ms i tylko wtedy, gdy jest w kadrze (także za ścianą kuchni, bo ścian nie sprawdza).
 - **Poprawiony błąd z etapu 1.** TAA nie przepuszczało wartości poniżej 0,0001, a nocą tyle ma cała izba, więc cienie robiły się czarne i szare. Dzienne kadry kontrolne tego nie pokazywały.
 
 ### Jak to jest zrobione
@@ -79,8 +79,51 @@ Działa telewizor z dwoma programami, lampa naftowa, ogień w piecu, burza, desz
 ### Czego jeszcze nie sprawdzono
 
 - Prawdziwa klawiatura, mysz i pad oraz brzmienie na głośnikach czekają na sprawdzenie przez człowieka. Próby używają urządzeń wirtualnych i mierzą poziomy dźwięku bez odtwarzania.
-- Build na Windows powstaje, ale nie był uruchomiony. RTX 4060 niezmierzony.
 - Player waży 1,7 GB, bo zawiera siedem wariantów światła bez dodatkowej kompresji.
+
+## Wynik etapu 4 (29.12.2026): równe 60 kl./s i Windows
+
+### Skala dobierana do tempa
+
+`Plynnosc.cs` trzyma 60 kl./s (na ekranie 120 Hz co drugie odświeżenie) i dobiera do tego skalę rysowanej sceny w krokach po 1/16, od 0,5 do 1. Resztę pikseli składa TAA, a jego historia przeżywa zmianę skali, więc jej nie widać.
+
+| Radeon 860M, 2880×1920, pełny ekran, na dworze | Tempo | Skala | Czas karty |
+| --- | --- | --- | --- |
+| Dobierana (start 0,62), po ok. 10 s | 60,0 kl./s, najdłuższa klatka 16,7 ms | 0,875 | 10,6 ms |
+| `-fps 120` | 120 kl./s, najdłuższa klatka 9–11 ms | 0,625 | 7,8 ms |
+| Obok mocno pracuje Chrome | gubi klatki | schodzi do 0,5 | 6 ms |
+| Chrome kończy | 60,0 kl./s | po 30 s wraca do 0,875 | 10 ms |
+
+Długi czas karty sam nie zmniejsza skali, bo przy małym obciążeniu karta zwalnia zegar i milisekundy rosną. Robią to dopiero spóźnione klatki, i to wtedy, gdy opóźnia je karta, a nie procesor. Po zejściu skala nie próbuje wrócić przez 30 s, żeby nie skakała.
+
+Opcje: `-fps 120`, `-skala 0.7` (stała), `-plynnosc` (pomiar tempa w dzienniku playera).
+
+### LOD: sprawdzony i odrzucony
+
+Obie próby mierzone w 2880×1920 przy skali domyślnej. Najcięższy widok (korony) trwa 7,7 ms.
+
+| Próba | Zysk | Dlaczego nie |
+| --- | --- | --- |
+| Mesh LOD z Unity dla gałęzi, pnączy, źdźbeł i drobnych przedmiotów, próg 1–2 | 0–0,15 ms, w granicach rozrzutu | zmienia obraz (średnio 0,2–2,2 na piksel) za nic |
+| To samo, próg 4 | 0,05–0,4 ms | widać brak cienkich gałązek |
+| Karty liści przycięte do ośmiokąta (60–65% pola; listki zajmują 5–8%) | brak | odrzucane piksele są tanie, a doszły wierzchołki |
+
+Trójkąty nie ograniczają tej sceny. Listowie kosztuje do 3 ms, ale zmniejszyłoby to tylko rzadsze listowie, czyli inny obraz. Przy dwukrotnym zapasie do 60 kl./s nie warto.
+
+### Windows
+
+`narzedzia/unity.sh build-win` tworzy `unity/Build-win`. Build został uruchomiony na tym laptopie przez Protona (D3D12): przechodzi 153 z 153 prób, tak samo jak wersja na Linuksa, a osiem kadrów różni się od niej o 0,01–0,7. Klatka w 2560×1440 trwa tyle samo co w Vulkanie na Linuksie (korony 10,3 i 10,2 ms). Każdą próbę i zrzut można puścić na tym buildzie, dodając `WIN=1`.
+
+**RTX 4060: niezmierzony,** bo wymaga drugiego komputera. Trzeba skopiować na niego `unity/Build-win` i uruchomić `pomiar.bat` (ok. 3 minuty, wyniki w `pomiar\*.json`). Liczyć się tam ma `klatka`: D3D12 podaje `gpu` = 0, gdy obraz nie trafia na ekran. Skrypt był sprawdzony pod Protonem.
+
+### Poprawione narzędzie
+
+Jasność zrzutu zależała od poprzedniej kamery i szybkości karty, bo 60 klatek nie wystarczało na adaptację ekspozycji. Teraz trzy zrzuty tego samego miejsca mają średnią 108,42–108,43 (przedtem 108,05–108,42). Po tej zmianie podjazd wypada 2,6 od strony zamiast 1,3: kadr strony też nie był ustalony (110,9, a po ustaleniu 109,8). Prawdziwa różnica jasności to ok. 1%. Pozostałe siedem kadrów: 0,5–0,9.
+
+### Czego nie sprawdzono
+
+- Prawdziwy Windows i RTX 4060.
+- Prawdziwa klawiatura, mysz i pad oraz brzmienie na głośnikach.
 
 ## Wniosek sprzed próby (28.12.2026)
 
@@ -172,13 +215,13 @@ Chodzenie, kucanie, pad, drzwi, okna, lodówka, włączniki, dźwięk, menu. Got
 
 Telewizor, lampa naftowa, ogień, burza, deszcz, mgła, pyłki, lustro, kamera z 2013, obraz filmowy.
 
-### Etap 4. Wydajność i wydanie (następny)
+### Etap 4. Wydajność i wydanie (zrobione poza pomiarem na RTX 4060)
 
-Occlusion culling już jest. Zostają LOD drzew, skala dobierana do 60 kl./s. Build na Linuksa i Windows, pomiar na RTX 4060.
+Occlusion culling, skala dobierana do 60 kl./s, build na Linuksa i Windows. LOD drzew sprawdzony i odrzucony.
 
-### Etap 5. Przeglądarka, opcjonalnie
+### Etap 5. Przeglądarka (odpuszczony 29.12.2026)
 
-Dopiero gdy desktop jest gotowy, i tylko jeśli wypada lepiej od obecnej strony.
+W przeglądarce zostaje wersja three.js.
 
 ## Ryzyka
 
@@ -195,4 +238,4 @@ Dopiero gdy desktop jest gotowy, i tylko jeśli wypada lepiej od obecnej strony.
 3. Etap 0 w Unity: zrobiony, próg przekroczony.
 4. Etap 2 w Unity: zrobiony, 116 prób przechodzi.
 5. Etap 3 w Unity: zrobiony, 147 prób przechodzi.
-6. Etap 4: LOD, skala do 60 kl./s, Windows i RTX 4060.
+6. Etap 4 w Unity: zrobiony, 153 próby przechodzą na Linuksie i na buildzie dla Windows. Został pomiar na RTX 4060.

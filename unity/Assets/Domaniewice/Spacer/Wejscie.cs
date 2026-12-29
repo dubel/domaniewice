@@ -14,7 +14,7 @@ namespace Domaniewice
     ///   -kamery plik.json -zrzuty katalog     PNG z każdej kamery (format jak w narzedzia/shot.mjs)
     ///   -kamery plik.json -pomiar wynik.json  czas GPU i CPU każdej kamery: mediana i p95
     ///   -proby katalog [-cicho]               próby zachowania (Proby.cs), kod wyjścia 1, gdy któraś zawiedzie
-    /// -ruch okno_W1_l,lodowka przestawia skrzydła (bez tego kadry narzędzi mają pozę z bake'u). Światło: -pora, -pogoda, -lampy kuchnia,pokoj. Ogień: -ruch palenisko, -nafta, -tv 1 albo 2. Obraz: -film 0, -kamera 2013. Przełączniki: -zaslanianie 0, -lustro 0, -efekty 0, -skala 0.62, -ukryj regexp, -full, -fps 60 (limit klatek w pomiarze).
+    /// -ruch okno_W1_l,lodowka przestawia skrzydła (bez tego kadry narzędzi mają pozę z bake'u). Światło: -pora, -pogoda, -lampy kuchnia,pokoj. Ogień: -ruch palenisko, -nafta, -tv 1 albo 2. Obraz: -film 0, -kamera 2013. Przełączniki: -zaslanianie 0, -lustro 0, -skala 0.7 (stała, bez dobierania), -fps 120 (tempo spaceru zamiast 60), -plynnosc (pomiar tempa w dzienniku), -efekty 0, -skala 0.62, -ukryj regexp, -full, -fps 60 (limit klatek w pomiarze).
     /// </summary>
     public class Wejscie : MonoBehaviour
     {
@@ -103,7 +103,13 @@ namespace Domaniewice
                 spacer.gameObject.SetActive(true);
                 menu.Komunikat("wczytywanie…");
                 if (Flagi.Jest("proby")) gameObject.AddComponent<Proby>();
-                else menu.Otwarte = true;
+                else
+                {
+                    // Player pamięta ostatni tryb okna, a narzędzia zostawiają mu małe okno
+                    if (Flagi.Liczba("screen-fullscreen", 1) > 0) Screen.SetResolution(Display.main.systemWidth, Display.main.systemHeight, FullScreenMode.FullScreenWindow);
+                    if (Obraz.skala == 0) gameObject.AddComponent<Plynnosc>();
+                    menu.Otwarte = true;
+                }
                 yield break;
             }
             QualitySettings.vSyncCount = 0;
@@ -125,13 +131,14 @@ namespace Domaniewice
                 Obraz.ciecie = true;
                 if (zrzuty != null)
                 {
-                    for (int i = 0; i < 60; i++) { if (i == 57 && x.piorun != 0) dom.efekty.burza.Uderz(x.piorun, 1.5f); yield return new WaitForEndOfFrame(); }
+                    float tempo = Obraz.tempo; // ekspozycja dochodzi od razu: inaczej jasność kadru zależy od poprzedniej kamery i szybkości karty
+                    for (int i = 0; i < 60; i++) { Obraz.tempo = i < 55 ? 1000 : tempo; if (i == 57 && x.piorun != 0) dom.efekty.burza.Uderz(x.piorun, 1.5f); yield return new WaitForEndOfFrame(); }
                     Zapisz(kamera.targetTexture, Path.Combine(zrzuty, x.nazwa + ".png"));
                     Debug.Log($"[dom] {x.nazwa} jasność {Potok.Jasnosc(kamera)} wnętrze {Obraz.wnetrze} noc {Obraz.noc}");
                 }
                 if (pomiar != null)
                 {
-                    List<double> gpu = new(), cpu = new();
+                    List<double> gpu = new(), cpu = new(), klatka = new(); // cała klatka: D3D12 nie mierzy karty, gdy obraz nie trafia na ekran, a bez limitu klatek to prawie to samo
                     var t = new FrameTiming[1];
                     // 1,2 s na ustalenie, 1,8 s pomiaru, jak w narzedzia/shot.mjs --gpu-kamery
                     float od = Time.realtimeSinceStartup;
@@ -140,10 +147,11 @@ namespace Domaniewice
                         yield return null;
                         FrameTimingManager.CaptureFrameTimings();
                         if (Time.realtimeSinceStartup - od < 1.2f || FrameTimingManager.GetLatestTimings(1, t) == 0) continue;
+                        klatka.Add(Time.unscaledDeltaTime * 1000);
                         if (t[0].gpuFrameTime > 0) gpu.Add(t[0].gpuFrameTime);
                         cpu.Add(System.Math.Max(t[0].cpuMainThreadFrameTime - t[0].cpuMainThreadPresentWaitTime, t[0].cpuRenderThreadFrameTime));
                     }
-                    wynik.Add(FormattableString.Invariant($"\"{x.nazwa}\": {{\"gpu\": {Kwantyl(gpu, 0.5):F2}, \"gpuP95\": {Kwantyl(gpu, 0.95):F2}, \"cpu\": {Kwantyl(cpu, 0.5):F2}, \"n\": {gpu.Count}}}"));
+                    wynik.Add(FormattableString.Invariant($"\"{x.nazwa}\": {{\"gpu\": {Kwantyl(gpu, 0.5):F2}, \"gpuP95\": {Kwantyl(gpu, 0.95):F2}, \"cpu\": {Kwantyl(cpu, 0.5):F2}, \"klatka\": {Kwantyl(klatka, 0.5):F2}, \"n\": {gpu.Count}}}"));
                 }
             }
             if (pomiar != null) File.WriteAllText(pomiar, "{" + string.Join(",\n ", wynik) + "}\n");
