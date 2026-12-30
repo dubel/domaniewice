@@ -66,7 +66,7 @@ namespace Domaniewice
             if (szturm.trwa)
             {
                 float t = Mathf.InverseLerp(POLNOC, SWIT, minuta);
-                (szturm.szal, szturm.naraz) = (t, 3 + (int)(5.4f * t));
+                (szturm.szal, szturm.naraz) = (t, 2 + (int)(5.4f * t));
                 if (bohater.swieci && szturm.pula.Any(z => z.Przypiekany)) narrator.Raz("krzyz1");
                 if (st.krzyz && bohater.zar <= 0 && st.zar > 0) narrator.Raz("krzyz2");
                 st.zar = bohater.zar;
@@ -183,7 +183,7 @@ namespace Domaniewice
         void Oberwal(Zombie z)
         {
             if (umiera || zakonczenie != null) return;
-            bohater.Obrazenia(Random.Range(15f, 21) * (1 + 0.25f * szturm.szal), z.Miejsce);
+            bohater.Obrazenia(Random.Range(12f, 17) * (1 + 0.25f * szturm.szal), z.Miejsce);
             if (przerwaKwestii < 0) { przerwaKwestii = 16; narrator.Pilnie(Random.value < 0.5f ? "trafiony1" : "trafiony2"); }
         }
 

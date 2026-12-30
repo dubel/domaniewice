@@ -6,7 +6,7 @@ namespace Domaniewice
     /// <summary>Drzwi albo okno, którym mogą wejść: wytrzymałość, deski, drżenie od łomotu i wyrwanie z zawiasów</summary>
     public class Przejscie
     {
-        const float DESKA = 55;
+        public const float DESKA = 110;
         public const int MAKS_DESEK = 3;
         public readonly string nazwa;
         public readonly bool okno;

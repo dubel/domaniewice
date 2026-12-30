@@ -85,6 +85,15 @@ namespace Domaniewice
             return z;
         }
 
+        /// <summary>Źródło na jeden dźwięk; przy pełnej puli przejmuje to, które skończy się najwcześniej</summary>
+        Zrodlo Wolne()
+        {
+            var z = jednorazowe.Find(x => x.koniec < Teraz);
+            if (z == null && jednorazowe.Count < NARAZ) jednorazowe.Add(z = Nowe("Dzwiek"));
+            return z ?? jednorazowe.Aggregate((a, b) => b.koniec < a.koniec ? b : a);
+        }
+        public const int NARAZ = 48;
+
         Zrodlo Petla(AudioClip k)
         {
             var z = Nowe("Dzwiek " + k.name);
@@ -131,8 +140,7 @@ namespace Domaniewice
             if (l.Length > 1 && l[i] == ostatnia) i = (i + 1) % l.Length; // bez dwóch takich samych pod rząd
             var p = ostatnia = l[i];
             double t = Teraz + za;
-            var z = jednorazowe.Find(x => x.koniec < Teraz);
-            if (z == null) jednorazowe.Add(z = Nowe("Dzwiek"));
+            var z = Wolne();
             z.a.Stop();
             z.a.clip = p.plik == "kroki" ? kroki : zdarzenia;
             z.a.timeSamples = (int)(p.od * z.a.clip.frequency);
@@ -159,8 +167,7 @@ namespace Domaniewice
             if (!isActiveAndEnabled || !paczka.ContainsKey(nazwa)) return 0;
             var k = Klip(nazwa);
             double t = Teraz + za;
-            var z = jednorazowe.Find(x => x.koniec < Teraz);
-            if (z == null) jednorazowe.Add(z = Nowe("Dzwiek"));
+            var z = Wolne();
             z.a.Stop();
             (z.a.clip, z.a.timeSamples, z.a.pitch) = (k, 0, wysokosc);
             float pan = 0, pasmo = 0;

@@ -41,7 +41,7 @@ namespace Domaniewice
             string czesc = Flagi.Tekst("czesc", "akcje");
             Application.logMessageReceived += (t, _, typ) => { if (typ is LogType.Exception or LogType.Error) Proba("wyjątek", false, t); };
             while (!swiatlo.gotowe) yield return null;
-            var r = czesc switch { "wejscie" => Wejscie_(), "dzwiek" => Dzwiek_(), "efekty" => Efekty_(), "glosy" => Glosy(), "menu" => Menu_(), "fabula" => Fabula_(), "noc" => Noc_(), "konce" => Konce(), "wycieki" => Wycieki(), "kadry" => KadryFabuly(), _ => Akcje() };
+            var r = czesc switch { "wejscie" => Wejscie_(), "dzwiek" => Dzwiek_(), "efekty" => Efekty_(), "glosy" => Glosy(), "menu" => Menu_(), "fabula" => Fabula_(), "noc" => Noc_(), "konce" => Konce(), "wycieki" => Wycieki(), "wywazenie" => Wywazenie(), "kadry" => KadryFabuly(), _ => Akcje() };
             while (true)
             {
                 bool dalej;
@@ -465,7 +465,8 @@ namespace Domaniewice
                     yield return Klatka();
                     for (int i = 0; i < 30; i++) { e.wiatr.Krok(1 / 60f, pogoda); yield return null; }
                     yield return Klatka();
-                    wy(Roznica(n, n + 1));
+                    if (kadry[n].Length != kadry[n + 1].Length) yield return PoPolSekundy(pogoda, mnoznik, wy); // kompozytor zmienił w tym czasie rozmiar okna
+                    else wy(Roznica(n, n + 1));
                 }
                 float bezruch = 0, dzien = 0;
                 yield return PoPolSekundy("pochmurno", 0, r => bezruch = r);

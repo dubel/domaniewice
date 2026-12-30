@@ -24,7 +24,7 @@ namespace Domaniewice
         public bool trwa;
         /// <summary>Jak bardzo się spieszą, 0..1</summary>
         public float szal;
-        public int naraz = 3, spalonych;
+        public int naraz = 2, spalonych;
         /// <summary>Mnożnik siły uderzeń w drzwi (próby)</summary>
         public float sila = 1;
         float nastepny, ciszaJekow, ciszaAtakow;
@@ -35,12 +35,12 @@ namespace Domaniewice
         {
             (this.dom, this.gracz, this.czastki, this.rozdarcie) = (dom, gracz, czastki, rozdarcie);
             void P(string n, Vector3 zewn, Vector3 wewn, Vector3 podDeski, bool wzdluzX, float hp, params string[] s) => przejscia.Add(new Przejscie(n, dom, czastki, deski, zewn, wewn, podDeski, wzdluzX, hp, s));
-            P("drzwi_dwor", new(5.32f, 0, -0.62f), new(5.32f, 0, 0.75f), new(5.32f, 0, 0.17f), true, 100, "drzwi_dwor");
-            P("drzwi_kuchnia", new(5.15f, 0, 1.58f), new(3.85f, 0, 1.52f), new(4.40f, 0, 1.58f), false, 90, "drzwi_kuchnia");
-            P("drzwi_pokoj", new(1.86f, 0, 2.45f), new(1.86f, 0, 3.65f), new(1.86f, 0, 3.12f), true, 80, "drzwi_pokoj");
-            P("okno_W1", new(-0.55f, 0, 6.0f), new(1.05f, 0, 6.0f), new(0.20f, 0, 6.0f), false, 60, "okno_W1_l", "okno_W1_p");
-            P("okno_W2", new(-0.55f, 0, 3.88f), new(1.45f, 0, 3.95f), new(0.20f, 0, 3.88f), false, 60, "okno_W2_l", "okno_W2_p");
-            P("okno_W3", new(-0.55f, 0, 1.75f), new(1.45f, 0, 1.25f), new(0.20f, 0, 1.75f), false, 60, "okno_W3_l", "okno_W3_p");
+            P("drzwi_dwor", new(5.32f, 0, -0.62f), new(5.32f, 0, 0.75f), new(5.32f, 0, 0.17f), true, 260, "drzwi_dwor");
+            P("drzwi_kuchnia", new(5.15f, 0, 1.58f), new(3.85f, 0, 1.52f), new(4.40f, 0, 1.58f), false, 180, "drzwi_kuchnia");
+            P("drzwi_pokoj", new(1.86f, 0, 2.45f), new(1.86f, 0, 3.65f), new(1.86f, 0, 3.12f), true, 180, "drzwi_pokoj");
+            P("okno_W1", new(-0.55f, 0, 6.0f), new(1.05f, 0, 6.0f), new(0.20f, 0, 6.0f), false, 170, "okno_W1_l", "okno_W1_p");
+            P("okno_W2", new(-0.55f, 0, 3.88f), new(1.45f, 0, 3.95f), new(0.20f, 0, 3.88f), false, 170, "okno_W2_l", "okno_W2_p");
+            P("okno_W3", new(-0.55f, 0, 1.75f), new(1.45f, 0, 1.25f), new(0.20f, 0, 1.75f), false, 170, "okno_W3_l", "okno_W3_p");
             droga = new Droga(przejscia);
             if (wzor) for (int i = 0; i < MAKS; i++) pula.Add(new Zombie(this, wzor, rodzic));
         }
@@ -63,7 +63,7 @@ namespace Domaniewice
         public void Krok(float dt)
         {
             ciszaJekow -= dt; ciszaAtakow -= dt;
-            if (trwa && (nastepny -= dt) < 0 && Ilu < naraz) { nastepny = Random.Range(3.5f, 8) * (1 - 0.4f * szal); Wypusc(); }
+            if (trwa && (nastepny -= dt) < 0 && Ilu < naraz) { nastepny = Random.Range(11f, 19) * (1 - 0.5f * szal); Wypusc(); }
             foreach (var z in pula) z.Krok(dt);
             foreach (var p in przejscia) p.Krok(dt);
         }
@@ -84,7 +84,7 @@ namespace Domaniewice
         }
 
         /// <summary>Nie rzucają się wszyscy naraz</summary>
-        public bool MozeAtakowac(Zombie z) { if (ciszaAtakow > 0) return false; ciszaAtakow = 0.55f; return true; }
+        public bool MozeAtakowac(Zombie z) { if (ciszaAtakow > 0) return false; ciszaAtakow = 1.5f; return true; }
 
         public void Jek(Zombie z, float dal)
         {
@@ -95,7 +95,7 @@ namespace Domaniewice
 
         public void Uderza(Zombie z, Przejscie p)
         {
-            bool puscilo = p.Uderz(Random.Range(1.7f, 2.9f) * (1 + 0.5f * szal) * sila, Droga.Strefa(z.Miejsce) == Droga.Strefa(p.wewn));
+            bool puscilo = p.Uderz(Random.Range(1.1f, 1.9f) * (1 + 0.5f * szal) * sila, Droga.Strefa(z.Miejsce) == Droga.Strefa(p.wewn));
             zdarzenie?.Invoke(puscilo ? "wylamano" : "uderzono", p);
         }
         public void Wchodzi(Przejscie p, bool doSrodka) { if (doSrodka) zdarzenie?.Invoke("wchodzi", p); }
@@ -114,7 +114,7 @@ namespace Domaniewice
 
         public void Zeruj()
         {
-            (trwa, szal, naraz, spalonych, nastepny, sila) = (false, 0, 3, 0, 0, 1);
+            (trwa, szal, naraz, spalonych, nastepny, sila) = (false, 0, 2, 0, 0, 1);
             foreach (var z in pula) z.Zniknij();
             foreach (var p in przejscia) p.Zeruj();
         }

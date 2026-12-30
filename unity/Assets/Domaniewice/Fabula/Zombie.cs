@@ -84,7 +84,7 @@ namespace Domaniewice
             g.transform.SetPositionAndRotation(p, Quaternion.LookRotation(Droga.Plasko(kierunek)));
             (hp, zar, przypieka, blysk, t, stoi, spadek, duch, odrzut, nowaDroga, przy) = (100, 0, 0, 0, 0, 0, 0, false, Vector3.zero, 0, null);
             jek = Random.Range(0.5f, 4);
-            foreach (var x in sz.przejscia) upodobanie[x] = Random.Range(0f, 9);
+            foreach (var x in sz.przejscia) upodobanie[x] = Random.Range(0f, 15);
             bool wolny = Random.value < 0.35f;
             (chod, predkosc) = wolny ? ("chod2", 0.74f) : ("chod1", 1.05f);
             Ustaw(ZAR, 0);
@@ -121,7 +121,7 @@ namespace Domaniewice
             odrzut = Droga.Plasko(kierunek) * 2.4f;
             przy = null;
             if (hp > 0) { (stan, t) = (Stan.Trafiony, 0); OdNowa("trafiony", 0.06f); return false; }
-            (stan, t, od, lezyDo) = (Stan.Pada, 0, g.transform.position, Random.Range(10f, 15));
+            (stan, t, od, lezyDo) = (Stan.Pada, 0, g.transform.position, Random.Range(17f, 25));
             cc.enabled = false;
             g.transform.rotation = Quaternion.LookRotation(-GdziePasc(Droga.Plasko(kierunek).normalized));
             OdNowa("pada", 0.08f);
@@ -280,7 +280,7 @@ namespace Domaniewice
             if ((nowaDroga -= dt) < 0)
             {
                 nowaDroga = Random.Range(0.5f, 0.9f);
-                if (!sz.droga.Znajdz(Miejsce, gracz, kroki, x => (x.Zamkniete ? 5 + (x.okno ? 0.02f : 0.035f) * (x.hp + 55 * x.deski) : 0) + (x.okno ? 2 : 0) + upodobanie[x] + 2.6f * sz.IluPrzy(x, this))) { Graj("idle"); return; }
+                if (!sz.droga.Znajdz(Miejsce, gracz, kroki, x => (x.Zamkniete ? 5 + (x.okno ? 0.009f : 0.014f) * (x.hp + Przejscie.DESKA * x.deski) : 0) + (x.okno ? 2 : 0) + upodobanie[x] + 2.6f * sz.IluPrzy(x, this))) { Graj("idle"); return; }
             }
             if (kroki.Count == 0) return;
             var krok = kroki[0];

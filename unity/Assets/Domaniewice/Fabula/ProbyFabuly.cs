@@ -270,6 +270,51 @@ namespace Domaniewice
             Proba("tytuł w środku szturmu sprząta świat", Czysto(out var brud), brud);
         }
 
+        /// <summary>
+        /// Cała noc z prostym graczem, do strojenia trudności; nie jest próbą zaliczeniową. -bot: „bierny” siedzi w pokoju,
+        /// „deski” najpierw zabija drzwi na dwór i okna, „lopata” i „krzyz” do tego walczą przy piecu w kuchni
+        /// </summary>
+        IEnumerator Wywazenie()
+        {
+            yield return Zacznij();
+            string bot = Flagi.Tekst("bot", "bierny"), dzieje = ""; bool walczy = bot is "lopata" or "krzyz";
+            f.trzyma = () => (false, false); f.bohater.sterowanie = () => default;
+            f.Zacznij(); f.st.latarka = true; (f.st.lopata, f.st.krzyz) = (walczy, bot == "krzyz");
+            f.minuta = 23 * 60 + 50; f.Przestaw(f.minuta);
+            foreach (var p in f.szturm.przejscia) foreach (var s in p.s) if (s.Otwarte) skrzydla.Przelacz(s, true);
+            skrzydla.Przelacz(skrzydla.Wez("palenisko"), true); Spoczynek();
+            var stoje = walczy ? new Vector3(1.9f, 0.1f, 1.3f) : new Vector3(3.2f, 0.1f, 5.2f);
+            void Patrz(Vector3 na) { spacer.Postaw(stoje, na); oko.position = stoje + Vector3.up * Spacer.OKO; oko.LookAt(na); }
+            Patrz(new(4.4f, 1.4f, 1.6f));
+            Time.timeScale = 4;
+            yield return Az(() => f.minuta >= Fabula.ZAPIS + 1, 60);
+            if (bot != "bierny") foreach (var p in f.szturm.przejscia) if (p.okno || p.nazwa == "drzwi_dwor") for (int i = 0; i < 2; i++) p.Zabij();
+            f.szturm.zdarzenie += (co, p) => { if (co != "uderzono") dzieje += $"\n     {f.minuta - Fabula.POLNOC,4:F0} min: {co} {p.nazwa}, zdrowie {f.bohater.hp:F0}"; };
+            float cios = 0, najmniej = 100, naprawa = 0; int zapas = 4; // z dwunastu desek osiem jest już przybitych
+             bool gora = false; int bylo = 0; float ostatnie = 100;
+            f.bohater.sterowanie = () => { bool c = cios > 0.9f; if (c) cios = 0; return (c, gora); };
+            while (f.minuta < Fabula.SWIT && f.bohater.Zyje)
+            {
+                cios += Time.deltaTime;
+                Zombie naj = null; float dal = 9;
+                foreach (var z in f.szturm.pula) if (z.Napastnik) { float d = (z.Piers - oko.position).magnitude; if (d < dal && f.szturm.Widzi(z.Piers)) (naj, dal) = (z, d); }
+                if (walczy && naj != null) Patrz(naj.Piers);
+                if (dal > 1.7f) cios = Mathf.Min(cios, 0.5f); // zamach dopiero w zasięgu
+                gora = bot == "krzyz" && naj != null && dal < 3.5f && (gora ? f.bohater.zar > 0 : f.bohater.zar > 0.35f);
+                if (gora) cios = 0;
+                // Gdy w domu spokój, co kilka sekund dobija deskę tam, gdzie jest najgorzej: tyle trwa dojście i praca
+                naprawa = naj == null || Droga.Strefa(naj.Miejsce) == "dwor" ? naprawa + Time.deltaTime : 0;
+                if (Mathf.Floor(f.minuta / 20) != Mathf.Floor((f.minuta - Time.deltaTime * 0.6f) / 20)) dzieje += $"\n     {f.minuta - Fabula.POLNOC,4:F0} min: żar {f.bohater.zar:F2} ogień {dom.efekty.ogien.moc:F1} do ognia {Droga.Plasko(oko.position - dom.efekty.ogien.Miejsce).magnitude:F2} m, napastników {f.szturm.Ilu}, najbliższy {dal:F1} m, spalonych {f.szturm.spalonych}";
+                var piec = skrzydla.Wez("palenisko"); if (bot == "krzyz" && naprawa > 4 && !piec.Otwarte) skrzydla.Przelacz(piec, true); // podsyca ogień
+                if (bot == "krzyz" && zapas > 0 && naprawa > 7 && f.szturm.przejscia.Where(p => (p.okno || p.nazwa == "drzwi_dwor") && p.deski == 0).OrderBy(p => p.hp).FirstOrDefault() is { } slabe) { slabe.Zabij(); zapas--; naprawa = 0; dzieje += $"\n     {f.minuta - Fabula.POLNOC,4:F0} min: deska na {slabe.nazwa}"; }
+                najmniej = Mathf.Min(najmniej, f.bohater.hp);
+                if (f.bohater.hp < ostatnie - 5) bylo++; ostatnie = f.bohater.hp;
+                yield return null;
+            }
+            Time.timeScale = 1;
+            Proba($"bot {bot}", true, $"{(f.bohater.Zyje ? "dożył świtu" : $"zginął {f.minuta - Fabula.POLNOC:F0} min po północy")}, najmniej zdrowia {najmniej:F0}, trafiony {bylo} razy, spalonych {f.szturm.spalonych}{dzieje}");
+        }
+
         // ---------- walka i zakończenia
 
         IEnumerator Konce()
@@ -377,7 +422,10 @@ namespace Domaniewice
             }
             var (a, b) = (pomiary[2], pomiary[^1]); // pierwsze noce zakładają pule (głosy dźwięku rosną do największej liczby naraz)
             var roznice = b.ile.Where(k => k.Value != a.ile.GetValueOrDefault(k.Key)).Select(k => $"{k.Key} {k.Value - a.ile.GetValueOrDefault(k.Key):+0;-0}").ToArray();
-            Proba("liczba obiektów nie rośnie", b.ile.Values.Sum() - a.ile.Values.Sum() <= 2, string.Join(", ", roznice));
+            // Źródło dźwięku to cztery obiekty, a ile ich jest, zależy od losowego nałożenia się odgłosów; pilnuje ich limit puli
+            int Bez(Dictionary<string, int> d) => d.Values.Sum() - 4 * d.GetValueOrDefault("AudioSource");
+            Proba("liczba obiektów nie rośnie", Bez(b.ile) - Bez(a.ile) <= 2, string.Join(", ", roznice));
+            Proba("źródła dźwięku w granicach puli", b.ile["AudioSource"] <= Dzwiek.NARAZ + 24, b.ile["AudioSource"]);
             Proba("tekstury, siatki i materiały nie rosną", new[] { "Texture2D", "Texture3D", "Cubemap", "RenderTexture", "Mesh", "Material" }.All(n => b.ile.GetValueOrDefault(n) <= a.ile.GetValueOrDefault(n)));
             Proba("pamięć silnika nie rośnie", b.mb - a.mb < 8, $"{b.mb - a.mb:+0.0;-0.0} MB");
             Proba("pamięć procesu nie rośnie", b.rss - a.rss < 60, $"{b.rss - a.rss:+0;-0} MB");

@@ -11,7 +11,7 @@ namespace Domaniewice
     public class Bohater
     {
         public const float ZASIEG_KRZYZA = 6.5f, ZASIEG_LOPATY = 1.75f;
-        const float ZAMACH = 0.68f, CIOS = 0.30f, SWIECI = 7, GRZEJE = 7.5f;
+        const float ZAMACH = 0.68f, CIOS = 0.30f, SWIECI = 7, GRZEJE = 8;
         static readonly int KOLOR = Shader.PropertyToID("_PunktKolor"), MIEJSCE = Shader.PropertyToID("_PunktMiejsce"), SWIECENIE = Shader.PropertyToID("_Swiecenie");
 
         readonly Dom dom;
@@ -78,7 +78,7 @@ namespace Domaniewice
             var k = spacer.kamera.transform;
             bol = Mathf.Max(0, bol - dt * 1.3f); blysk = Mathf.Max(0, blysk - dt * 4);
             bezObrazen += dt;
-            if (Zyje && bezObrazen > 7) hp = Mathf.Min(100, hp + dt * 5);
+            if (Zyje && bezObrazen > 5) hp = Mathf.Min(100, hp + dt * 6);
             // Serce słychać, gdy jest źle
             serce -= dt;
             if (hp < 45 && Zyje && serce < 0) serce = Mathf.Max(1.2f, dom.dzwiek.Odtworz("serce", null, Mathf.Lerp(1, 0.3f, hp / 45)));
@@ -104,7 +104,7 @@ namespace Domaniewice
                     if (dal > ZASIEG_LOPATY || kat > 48 && dal > 0.5f || !szturm.Widzi(z.Piers)) continue;
                     if (dal + kat * 0.01f < ocena) (naj, ocena) = (z, dal + kat * 0.01f);
                 }
-                if (naj != null) { naj.Trafiony(UnityEngine.Random.Range(36f, 46f), Droga.Plasko(naj.Miejsce - k.position).normalized); Wstrzas.Dodaj(0.42f); Zatrzymaj = 0.055f; }
+                if (naj != null) { naj.Trafiony(UnityEngine.Random.Range(46f, 60f), Droga.Plasko(naj.Miejsce - k.position).normalized); Wstrzas.Dodaj(0.42f); Zatrzymaj = 0.055f; }
                 else if (Physics.Raycast(k.position, k.forward, out var h, 1.5f, Skrzydla.PRZESZKODY | 1 << Skrzydla.RUCHOME)) { dom.dzwiek.Odtworz("lopata_sciana", h.point, 0.8f); czastki.Pyl(h.point, Vector3.one * 0.05f, h.normal, 0.4f); Wstrzas.Dodaj(0.25f); }
             }
             if (zamach > ZAMACH) zamach = -1;
@@ -132,9 +132,9 @@ namespace Domaniewice
                 zar = Mathf.Max(0, zar - dt / SWIECI);
                 foreach (var z in szturm.pula)
                 {
-                    if (!z.Napastnik) continue;
+                    if (!z.Napastnik || z.przy is { deski: >= 2 }) continue; // za dwiema deskami światło go nie dosięga: albo mur, albo ogień
                     var d = z.Piers - oko; float dal = d.magnitude;
-                    if (dal < ZASIEG_KRZYZA && Vector3.Angle(Droga.Plasko(d), Droga.Plasko(k.forward)) < (dal < 1.5f ? 70 : 34) && !Physics.Raycast(oko, d / dal, dal - 0.2f, 1)) z.Swiec(dt * Mathf.Lerp(1.25f, 0.7f, dal / ZASIEG_KRZYZA), oko);
+                    if (dal < ZASIEG_KRZYZA && Vector3.Angle(Droga.Plasko(d), Droga.Plasko(k.forward)) < (dal < 1.5f ? 70 : 34) && !Physics.Raycast(oko, d / dal, dal - 0.2f, 1)) z.Swiec(dt * Mathf.Lerp(1.25f, 0.7f, dal / ZASIEG_KRZYZA) * (Droga.Strefa(z.Miejsce) == Droga.Strefa(oko) ? 1 : 0.45f), oko); // przez okno ledwie cofa
                 }
                 if (UnityEngine.Random.value < dt * 14) czastki.Iskry(miejsce + k.up * 0.1f, new(0.08f, 0.14f, 0.08f), Vector3.up * 0.5f, 1, 0.6f);
             }
