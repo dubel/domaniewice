@@ -3,7 +3,7 @@
 # Użycie: narzedzia/warianty.sh [katalog bazowy, domyślnie build/bake/dom] [spp] [warianty...]
 #   chmury: pochmurne niebo (baza, --spp ×4); rano, dzien, wieczor, zlota: czyste niebo i słońce razem z bezpośrednim; kuchnia, pokoj: sama żarówka
 set -e; cd "$(dirname "$0")/.."; B=${1:-build/bake/dom}; SPP=${2:-128}; [ $# -gt 2 ] && shift 2 || set -- chmury rano dzien wieczor zlota kuchnia pokoj
-export CZAS=${CZAS:-2400}; Z=0,0,0; G=build/dom/dom.gltf
+export CZAS=${CZAS:-2400}; Z=0,0,0; G=${SCENA:-build/dom/dom.gltf}
 slonce() { SUN=$2 SKY=$5 HORIZON=$6 GROUND=$7 narzedzia/bake.sh $G "$B/$1" "$SPP" --direct --sun-az "$3" --sun-el "$4" --sun-color "$8"; }
 lampa() { SKY=$Z HORIZON=$Z GROUND=$Z narzedzia/bake.sh $G "$B/$1" "$SPP" --lamp "$2" 0.30,0.18,0.08; }
 for w; do echo "== $w"; case $w in

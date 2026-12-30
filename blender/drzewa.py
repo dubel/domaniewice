@@ -12,6 +12,14 @@ def _norm(a):
     return a / (np.linalg.norm(a, axis=-1, keepdims=True) + 1e-9)
 
 
+def kepy(g, p, h, w=.006, ile=9):
+    """Kępy trawy: z każdego punktu wyrasta kilka pochylonych źdźbeł (dwa zwężane czworokąty) wysokości ok. h. Zwraca wierzchołki, normalne, uv i ściany dla materiału zdzbla."""
+    n = len(p) * ile; q = np.repeat(np.asarray(p, float), ile, 0) + np.stack([g.normal(0, .035, n), g.normal(0, .035, n), np.zeros(n)], 1); H = np.repeat(h, ile) * g.uniform(.45, 1.15, n); a = g.uniform(0, 2 * math.pi, n); b = a + g.uniform(-1, 1, n) + math.pi / 2
+    s = np.stack([np.cos(a), np.sin(a), 0 * a], 1) * (w * g.uniform(.6, 1.4, n) * (1 + H))[:, None]; d = np.stack([np.cos(b), np.sin(b), 0 * a], 1) * (g.uniform(.15, .75, n) * H)[:, None]; H = np.array([0, 0, 1.]) * H[:, None]
+    V = np.stack([q - s, q + s, q + d * .3 + H * .6 - s * .7, q + d * .3 + H * .6 + s * .7, q + d + H - s * .08, q + d + H + s * .08], 1); N = _norm(_norm(np.cross(s, d * .3 + H * .6)) + (0, 0, .9))[:, None].repeat(6, 1); u = np.repeat(g.random(n), 6).reshape(n, 6); v = np.broadcast_to(np.array([0, 0, .6, .6, 1, 1.]) * .96 + .02, (n, 6)); i = np.arange(n * 6).reshape(n, 6)
+    return V, N, np.stack([u, v], -1), np.concatenate([i[:, [0, 1, 3, 2]], i[:, [2, 3, 5, 4]]])
+
+
 class Geo:
     def __init__(self):
         self.V, self.N, self.UV, self.F = [], [], [], []

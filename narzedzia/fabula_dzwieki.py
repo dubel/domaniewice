@@ -348,6 +348,42 @@ def odjazd():
     m = np.clip(t / d, 0, 1); b, c = filtr(w, 'low', 1400), filtr(w, 'low', 450); w = (w * (1 - m) ** 2 + 2 * b * m * (1 - m) + c * m ** 2) / (1 + 5 * m ** 1.5); return poglos(w * np.clip((d - t) / 1.4, 0, 1) ** 1.3, pogloska(1.4, los, 1800), .3, .2)
 
 
+# ---------- intro: jazda i awaria ----------
+def jazda():
+    """Pętla auta w drodze przy ok. 40 km/h: silnik, opony na łatanym asfalcie i powietrze. Prędkość robi wysokość odtwarzania."""
+    los = np.random.default_rng(2540); n = N(420 / (2400 / 30)); f = 2400 * (1 + .010 * (fala(n, 1.2, los) - .5)); w = .8 * norm(motor(f * (420 / (f.sum() / 30 / SR)), los, True)); w += .085 * pasmo(n, 90, 700, los) * (.6 + .8 * fala(n, 3, los)) + .03 * pasmo(n, 900, 3800, los) * (.7 + .6 * fala(n, 6, los))
+    for _ in range(9): dodaj(w, tapniecie(.16, 85, 48, .03, .05), los.uniform(0, n / SR), los.uniform(.10, .28), True)
+    return np.tanh(1.2 * filtr(w, 'low', 4200, kolo=True))
+
+
+def stukanie():
+    """Pętla: panewka albo korbowód. Twarde, nierówne uderzenia metalu o metal, co kilka jedno opuszczone."""
+    los = np.random.default_rng(2550); d = 3.2; w = np.zeros(N(d)); ile = 26
+    for i in range(ile):
+        if i % 9 == 5: continue
+        g = los.uniform(.55, 1) * (1.25 if i % 4 == 0 else 1); s = norm(mody(((410, 1, 70), (960, .8, 95), (1730, .5, 130), (2950, .25, 190), (180, .7, 50)), .12, los)) + .5 * stuk(.12, 600, 4500, .006, los); dodaj(w, s, (i + los.normal(0, .06)) * d / ile % d, g, True)
+    return poglos(w, pogloska(.2, los, 3500), .15, kolo=True)
+
+
+def syk_pary():
+    los = np.random.default_rng(2560); d = 4.5; t = czas(d); n = len(t); o = obwiednia(t, 0, 0, .05, 1, .5, .75, 1.4, .5, 3, .2, d, 0) * (.7 + .5 * fala(n, 9, los)); return (pasmo(n, 2600, 9000, los) + .35 * pasmo(n, 500, 2200, los)) * o
+
+
+def gasnie():
+    """Silnik traci obroty, dławi się, łapie jeszcze raz i staje; potem stuka stygnący metal."""
+    los = np.random.default_rng(2570); d = 5.2; t = czas(d); o = obwiednia(t, 0, 1150, .5, 700, .8, 880, 1.25, 420, 1.45, 560, 1.95, 170, 2.1, 60, d, 60); g = obwiednia(t, 0, 1, 1.7, 1, 2.0, .4, 2.08, 0, d, 0); w = norm(motor(o, los)) * g
+    dodaj(w, tapniecie(.5, 70, 34, .06, .14), 2.0, .8); dodaj(w, norm(mody(BLACHA, .6, los)), 2.02, .35)
+    for x in (2.9, 3.35, 4.1, 4.6): dodaj(w, mody(((2300, 1, 60), (3900, .5, 90)), .12, los), x, .07)
+    return poglos(w, pogloska(.35, los, 2500), .15, .2)
+
+
+def przejazd_tory():
+    """Dwie osie przez dwie szyny."""
+    los = np.random.default_rng(2580); w = np.zeros(N(1.5))
+    for x in (0, .13, .25, .38): dodaj(w, tapniecie(.3, 120, 46, .03, .07) + .5 * stuk(.3, 120, 1800, .025, los) + .25 * norm(mody(BLACHA, .3, los)), x + .02, los.uniform(.75, 1))
+    return poglos(w, pogloska(.5, los, 2200), .2, .2)
+
+
 BLACHA = ((71, 1, 12), (118, .9, 14), (187, .7, 18), (296, .5, 22), (468, .35, 30), (810, .2, 42), (1320, .12, 60))
 def maska_otwarcie(): los = np.random.default_rng(2600); w = np.zeros(N(1.9)); dodaj(w, klik(los), 0, .8); dodaj(w, norm(mody(BLACHA, .5, los)), .015, .5); dodaj(w, skrzyp(.95, 190, los), .35, .42); dodaj(w, klik(los), 1.42, .45); dodaj(w, norm(mody(KLAMKA, .1, los)), 1.47, .15); return poglos(w, pogloska(.3, los, 2500), .15, .2)
 def maska_zamkniecie(): los = np.random.default_rng(2610); w = np.zeros(N(1.1)); dodaj(w, norm(mody(BLACHA, .8, los) + .8 * tapniecie(.8, 130, 55, .03, .09) + .7 * stuk(.8, 100, 3000, .018, los)), 0, 1); dodaj(w, klik(los), .012, .45); dodaj(w, klik(los), .09, .2); return poglos(np.tanh(1.4 * w), pogloska(.4, los, 2500), .22, .3)
@@ -470,7 +506,7 @@ SPIS = dict(jek=(jek, 6, 0), warkot=(warkot, 3, 0), wrzask=(wrzask, 2, 0), szept
             lomot=(lomot, 5, 0), pekniecie=(pekniecie, 3, 0), wylamanie=(wylamanie, 2, 0), szyba=(szyba, 2, 0), mlotek=(mlotek, 3, 0), sypie_pyl=(sypie_pyl, 2, 0),
             zamach=(zamach, 3, 0), lopata_cialo=(lopata_cialo, 3, 0), lopata_sciana=(lopata_sciana, 2, 0), krzyz_swiatlo=(krzyz_swiatlo, 0, 1), krzyz_zapal=(krzyz_zapal, 0, 0), krzyz_gasnie=(krzyz_gasnie, 0, 0), zar=(zar, 0, 1),
             stinger=(stinger, 3, 0), dudnienie=(dudnienie, 0, 1), rozdarcie=(rozdarcie, 0, 0), pieklo=(pieklo, 0, 1), serce=(serce, 0, 1), dzwon=(dzwon, 0, 0), kroki_strych=(kroki_strych, 3, 0), prad=(prad, 2, 0), cisza_pisk=(cisza_pisk, 0, 0),
-            rozrusznik_nie=(rozrusznik_nie, 0, 0), rozrusznik_tak=(rozrusznik_tak, 0, 0), silnik=(silnik, 0, 1), odjazd=(odjazd, 0, 0), maska_otwarcie=(maska_otwarcie, 0, 0), maska_zamkniecie=(maska_zamkniecie, 0, 0), drzwi_auta_otwarcie=(lambda: drzwi_auta(0), 0, 0), drzwi_auta_zamkniecie=(lambda: drzwi_auta(1), 0, 0), klucz_metal=(klucz_metal, 2, 0),
+            rozrusznik_nie=(rozrusznik_nie, 0, 0), rozrusznik_tak=(rozrusznik_tak, 0, 0), silnik=(silnik, 0, 1), odjazd=(odjazd, 0, 0), jazda=(jazda, 0, 1), stukanie=(stukanie, 0, 1), syk_pary=(syk_pary, 0, 0), gasnie=(gasnie, 0, 0), przejazd_tory=(przejazd_tory, 0, 0), maska_otwarcie=(maska_otwarcie, 0, 0), maska_zamkniecie=(maska_zamkniecie, 0, 0), drzwi_auta_otwarcie=(lambda: drzwi_auta(0), 0, 0), drzwi_auta_zamkniecie=(lambda: drzwi_auta(1), 0, 0), klucz_metal=(klucz_metal, 2, 0),
             menu_ruch=(menu_ruch, 0, 0), menu_wybor=(menu_wybor, 0, 0), kartka=(kartka, 2, 0), podnies=(podnies, 2, 0), zegar_tik=(zegar_tik, 0, 0), oddech_szybki=(oddech_szybki, 0, 1), stekniecie=(stekniecie, 3, 0),
             muz_menu=(muz_menu, 0, 1), muz_wieczor=(muz_wieczor, 0, 1), muz_szturm=(muz_szturm, 0, 1), muz_swit=(muz_swit, 0, 0), muz_koniec=(muz_koniec, 0, 0))
 GLOSNOSC = dict(muz_menu=-20, muz_wieczor=-22, muz_szturm=-15, muz_swit=-19, muz_koniec=-19)      # muzyka: LUFS; reszta: szczyt -1 dBFS

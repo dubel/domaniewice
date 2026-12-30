@@ -2,6 +2,9 @@
 
 Początek: narożnik płd.-zach. ściany na dole podwaliny. Front x=0, szczyt płd. y=0, +Z góra.
 """
+import json
+import os
+
 import numpy as np
 
 L, D = 7.45, 4.60            # front, szerokość szczytu (część mieszkalna)
@@ -27,6 +30,8 @@ def grunt(x, y):
 # Stacja: układ lokalny (s wzdłuż torów, t w głąb od lica budynku, z od peronu) w układzie domu
 # Położenie i kierunek torów względem domu są zmyślone, żeby z modelu nie dało się wyliczyć, gdzie stał dom.
 ST_S = np.array([-.14, .99]) / np.hypot(.14, .99); ST_O = np.array([-253., 134., -.25]); ST_PAS = (-365, 320, -75, 78)     # pas gruntu stacji: s0, s1, t0, t1
+UKLAD = json.load(open(os.environ['OKOLICA'])) if os.environ.get('OKOLICA') else None      # prywatny plik z prawdziwym układem: stacja na swoim miejscu, a do niej okolica.py (docs/POTOK.md)
+if UKLAD: ST_S, ST_O, ST_PAS = np.array(UKLAD['stacja']['S']), np.array(UKLAD['stacja']['O']), tuple(UKLAD['stacja']['pas'])
 def st_lokalne(x, y): x, y = np.asarray(x, float) - ST_O[0], np.asarray(y, float) - ST_O[1]; return x * ST_S[0] + y * ST_S[1], -x * ST_S[1] + y * ST_S[0]
 ST_DOM = float(st_lokalne(0, 0)[1])     # t domu: ujemne, dom stoi po stronie torów
 def wyg(x, a, b): k = np.clip((np.asarray(x, float) - a) / (b - a), 0, 1); return k * k * (3 - 2 * k)

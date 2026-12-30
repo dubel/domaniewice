@@ -8,6 +8,8 @@ run: node_modules build/bake/paczka/scene.glb
 	@echo "$(ADRES)"
 	@(sleep 1; xdg-open "$(ADRES)" >/dev/null 2>&1) & exec python3 -m http.server $(PORT) --bind 127.0.0.1
 
+# Prywatny bake z pełną okolicą (docs/POTOK.md) ma pierwszeństwo
+BAKE_UNITY = $(firstword $(wildcard build/okolica/bake/scene.gltf) build/bake/dom/scene.gltf)
 DANE_UNITY = unity/Assets/Domaniewice/Dane/Dom.unity
 KOD_UNITY := $(shell find unity/Assets/Domaniewice unity/Packages unity/ProjectSettings -name Dane -prune -o -type f -print)
 
@@ -20,7 +22,7 @@ unity/Build/domaniewice.x86_64: $(DANE_UNITY) $(KOD_UNITY)
 	narzedzia/unity.sh build
 	@touch $@
 
-$(DANE_UNITY): build/bake/dom/scene.gltf unity/Assets/Domaniewice/Edytor/Import.cs
+$(DANE_UNITY): $(BAKE_UNITY) unity/Assets/Domaniewice/Edytor/Import.cs
 	narzedzia/unity.sh dane
 	narzedzia/unity.sh import
 	@touch $@

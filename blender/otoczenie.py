@@ -31,11 +31,16 @@ def grunt(Z):
     # pole dookoła (łagodnie rosnące ku północy)
     zf = lambda x, y: B.pole(x, y, szum2); g = lambda a, b, n: np.linspace(a, b, n)
     xs = np.r_[g(-430, -230, 11), g(-218, -28, 20), -20, X0, g(X0, X1, 29)[1:-1], X1, 31, 34, 38, 44, 52, 65, 80, 100, 130, 200, 260]; ys = np.r_[-220, -130, g(-90, -30, 7), -22, -16, g(Y0, Y1, 16), 12, 13.5, 15, 17, 20, 24, g(30, 270, 25), g(290, 470, 10)]
+    if B.UKLAD:      # pełna okolica: pole sięga lasu, a między domami jest gęste, żeby cień budynku nie rozlewał się na 10 m
+        a, b, c, d = (np.concatenate([g(*q) for q in B.UKLAD['siatka_pola'][k]]) for k in ('zachod', 'wschod', 'poludnie', 'polnoc')); xs = np.r_[a, xs[xs >= X0][:-2], b]; ys = np.r_[c, ys[(ys >= -22) & (ys <= 24)], d]
     x, y = np.meshgrid(xs, ys[::-1]); P = np.stack([x, y, zf(x, y)], -1); i = np.arange(x.size).reshape(x.shape); F = np.stack([i[1:, :-1], i[1:, 1:], i[:-1, 1:], i[:-1, :-1]], -1); cx, cy = (x[:-1, :-1] + x[:-1, 1:]) / 2, (y[:-1, :-1] + y[1:, :-1]) / 2
     # pas stacji ma własny grunt (blender/stacja.py): komórki pola pod nim odpadają, brzegowe kończą się dokładnie na jego krawędzi
     s, t = B.st_lokalne(x, y); w = (t > B.ST_PAS[2]) & (s > B.ST_PAS[0]) & (s < B.ST_PAS[1]); d = np.where(w, t - B.ST_PAS[2], 0); x, y = x + d * B.ST_S[1], y - d * B.ST_S[0]; P = np.stack([x, y, zf(x, y)], -1); pas = w[:-1, :-1] & w[1:, :-1] & w[:-1, 1:] & w[1:, 1:]
     N = np.zeros_like(P); N[..., 2] = 1; poza = ~((cx > X0) & (cx < X1) & (cy > Y0) & (cy < Y1)) & ~pas; laka = (cx > X1) & (cx < 100) & (cy < 7.5) & (cy > -22)   # za bramą: łąka i zarośla, dalej pole
-    Z._put('pole', P, N, P[..., :2] / 4, F[poza & ~laka]); Z._put('laka', P, N, P[..., :2] / 1.6, F[poza & laka])
+    dz = np.zeros_like(laka)
+    for b in B.UKLAD['budynki'] if B.UKLAD else (): dz |= (np.maximum(np.abs(cx - b['x']), np.abs(cy - b['y'])) < 24) & poza & ~laka      # koło domów trawa, nie ozimina
+    if B.UKLAD: Z._put('st_trawa', P, N, P[..., :2] / 1.6, F[dz])
+    Z._put('pole', P, N, P[..., :2] / 4, F[poza & ~laka & ~dz]); Z._put('laka', P, N, P[..., :2] / 1.6, F[poza & laka])
     # ścieżka od bramy w pole: dwie koleiny
     t = np.linspace(0, 1, 40)[None]; sx = X1 + t * 70; sy = -4.9 - 1.6 * np.sin(t * 2.6) + 2.0 * t ** 2
     for d in (-.75, .75): w = np.linspace(-.24, .24, 3)[:, None]; a, b = np.broadcast_arrays(sx, sy + d + w); Z.siatka('ziemia', np.stack([a, b, zf(a, b) + .02], -1), na=(0, 0, 1))
@@ -198,4 +203,4 @@ def horyzont(Z):
             Z.siatka('las', [np.stack([x[q], y[q], z[q] + d * niski], -1) for d in (0, h)], uvs=np.stack([np.stack([u[q], np.full(len(q), .5 * w + d)], -1) for d in (.005, .495)]), na=None)
 
 
-def buduj(Z): grunt(Z); rosliny(Z); rosnace(Z); stodola(Z); plot(Z); gruz(Z); budynki(Z); horyzont(Z)
+def buduj(Z): grunt(Z); rosliny(Z); rosnace(Z); stodola(Z); plot(Z); gruz(Z); budynki(Z); B.UKLAD or horyzont(Z)

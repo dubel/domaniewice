@@ -31,6 +31,7 @@ tor1 = lambda s: np.full_like(np.asarray(s, float), -19.7)
 tor2 = lambda s: -12.4 - 7.3 * wyg(-np.asarray(s, float), 115, 177) - 7.3 * wyg(s, 185, 275)      # tor przy budynku, na obu końcach wpada w główny
 bocznica = lambda s: tor2(np.minimum(s, -62)) + np.clip(-62 - np.asarray(s, float), 0, None) ** 2 / (np.clip(-62 - np.asarray(s, float), 0, None) + 30) * .085
 Z_SZ, Z_PODK, Z_TL = -.47, -.63, -.66                                       # główka szyny, wierzch podkładu, tłuczeń
+KORA = 'ok_kora' if B.UKLAD else 'kora'      # w pełnej okolicy światło kory siedzi na wierzchołkach, bo lightmapa domu jest wspólna
 Z_P1, Z_P2 = -.15, -.17                                                     # krawędzie peronów
 
 
@@ -373,7 +374,7 @@ def zielen(Z, L):
     nr = iter(range(99)); g = np.random.default_rng(31); gz = lambda s, t: float(teren(s, t)); [drzewa.GATUNKI.update({'st_' + n: dict(drzewa.GATUNKI[n], poz=[(*q[:4], max(2, q[4] // 2), 3 if i else 5) for i, q in enumerate(drzewa.GATUNKI[n]['poz'])])}) for n in ('klon', 'lipa', 'sliwa', 'krzak')]; drzewa.GATUNKI['kasztan0'], drzewa.GATUNKI['kasztan1'] = kasztan(0, 14.), kasztan(1, 14.)
     def dod(P, lisc='liscie'):
         Z.strefa = f'stacja_drzewo{next(nr)}'
-        for G, m in zip(P, ('kora', 'galezie', lisc)):
+        for G, m in zip(P, (KORA, 'galezie', lisc)):
             if G.n: Z._put(m, *(np.concatenate(q) for q in (G.V, G.N, G.UV, G.F)))
     D = lambda n, seed, s, t, **k: drzewa.drzewo(n, seed, tuple(swiat((s, t, gz(s, t)))), **k)
     for s, t, h, q in ((3.5, 24, 1.0, 0), (-9, 27, 1.05, 1), (15, 31, 1.1, 0), (-22, 19, .85, 1), (33, 27, .95, 0)): dod(D(f'kasztan{q}', int(s * 7) % 97, s, t, skala=h, gest=.75, min_z=2.4), 'st_liscie')
@@ -381,25 +382,26 @@ def zielen(Z, L):
     dod(D('st_lipa', 71, -11.5, -2.6, h=9.5, r=.16, gest=.7, min_z=1.6)); dod(D('st_sliwa', 72, -29, 1.5, skala=2.1, min_z=1.0, gest=1.2)); dod(D('st_klon', 73, -34, 10, skala=.9, gest=.7, min_z=2)); dod(D('st_klon', 74, -70, 14, skala=1.0, gest=.7, min_z=2))
     for s, t, h in ((29, 4.5, 9.5), (32.5, 1.5, 7.5), (-6.5, 1.5, 6.2), (-18, 8, 8.5)):
         P, Q = swierk(g, h); Z.strefa = f'stacja_drzewo{next(nr)}'; o = swiat((s, t, gz(s, t)))
-        for G, m in ((P, 'kora'), (Q, 'st_liscie')): Z._put(m, np.concatenate(G.V) + o, *(np.concatenate(q) for q in (G.N, G.UV, G.F)))
+        for G, m in ((P, KORA), (Q, 'st_liscie')): Z._put(m, np.concatenate(G.V) + o, *(np.concatenate(q) for q in (G.N, G.UV, G.F)))
     for i, (a, b, t0, t1, n) in enumerate(((-38, -9, -3.2, 1, 7), (26, 60, -3.6, 1.5, 7), (-100, -60, -2, 4, 6), (64, 120, -3.5, 2, 8))):
         for _ in range(n): s, t = g.uniform(a, b), g.uniform(t0, t1); dod(D('st_krzak', int(g.integers(99)), s, t, skala=g.uniform(1.4, 2.3), gest=.7))
     # zielona ściana drzew: karty lasu za stacją i na końcach linii (pierwsza wychodzi poza pas, bo z peronu widać za nią koniec lasu z otoczenie.py)
-    Z.strefa = 'stacja_las'
-    for t, h, w, u0 in ((52, 9.5, 0, .1), (76, 13.5, 1, .4)): s = np.linspace(SA, SB, 100); L.siatka('las', np.stack([np.stack([s, t + 5 * szum2(s * .02, s * 0, int(t), 1, 2), np.full_like(s, -.2 + q)], -1) for q in (0, h)]), uvs=np.stack([np.stack([u0 + s / (h * 8), np.full_like(s, .5 * w + q)], -1) for q in (.005, .495)]))
-    for s, h, t0 in ((SB - 2, 13, TA - 140), (SA + 2, 12, TA)): t = np.linspace(t0, TB, 22); L.siatka('las', np.stack([np.stack([np.full_like(t, s), t, np.full_like(t, -.9 + q)], -1) for q in (0, h)]), uvs=np.stack([np.stack([t / (h * 8), np.full_like(t, .5 + q)], -1) for q in (.005, .495)]), na=(-1 if s > 0 else 1, 0, 0))
+    Z.strefa = 'stacja_las'      # w pełnej okolicy stoją tam domy, a las rysuje okolica.py
+    for t, h, w, u0 in () if B.UKLAD else ((52, 9.5, 0, .1), (76, 13.5, 1, .4)): s = np.linspace(SA, SB, 100); L.siatka('las', np.stack([np.stack([s, t + 5 * szum2(s * .02, s * 0, int(t), 1, 2), np.full_like(s, -.2 + q)], -1) for q in (0, h)]), uvs=np.stack([np.stack([u0 + s / (h * 8), np.full_like(s, .5 * w + q)], -1) for q in (.005, .495)]))
+    for s, h, t0 in () if B.UKLAD else ((SB - 2, 13, TA - 140), (SA + 2, 12, TA)): t = np.linspace(t0, TB, 22); L.siatka('las', np.stack([np.stack([np.full_like(t, s), t, np.full_like(t, -.9 + q)], -1) for q in (0, h)]), uvs=np.stack([np.stack([t / (h * 8), np.full_like(t, .5 + q)], -1) for q in (.005, .495)]), na=(-1 if s > 0 else 1, 0, 0))
     # trawa: pas gruntu pod całą stacją
     for a in np.arange(SA, SB, 60.):
-        b = min(a + 60, SB); Z.strefa = f'stacja_grunt{int(a - SA) // 60}'; tx = np.array([-75, -70, -65, -57, -48, -43.5, -39, -37.5, -36, -33, -30, -27, -24.5, -23, -21, -10.0, -8.5, -7, -4, -1, 3, 8, 14, 22, 30, 40, 52, 64, 78]); s, k = np.meshgrid(np.linspace(a, b, 24), np.arange(len(tx))); t = tx[k]; z = teren(s, t); P = np.stack([s, t, z], -1)
+        b = min(a + 60, SB); Z.strefa = f'stacja_grunt{int(a - SA) // 60}'; tx = np.array([-75, -70, -65, -57, -48, -43.5, -39, -37.5, -36, -33, -30, -27, -24.5, -23, -21, -10.0, -8.5, -7, -4, -1, 3, 8, 14, 22, 30, 40, 52, 64, 78, *np.arange(82, TB + 1, 4.)]); s, k = np.meshgrid(np.linspace(a, b, 24), np.arange(len(tx))); t = tx[k]; z = teren(s, t); P = np.stack([s, t, z], -1)
         L.siatka('pole', P[:5], uvs=swiat(P[:5])[..., :2] / 4, na=(0, 0, 1)); L.siatka('st_trawa', P[4:], na=(0, 0, 1))      # do miedzy pod ogrodzeniem oziminy jak na polu
         s, t = np.meshgrid(np.linspace(a, b, 24), (-76.5, -73.5)); L.siatka('pole', np.stack([s, t, teren(s, t) - .10], -1), na=(0, 0, 1))      # podkład pod stykiem z polem
     trawa(L, g)
-    ogrodzenie(L)
+    if not B.UKLAD: ogrodzenie(L)      # stoi tam, gdzie naprawdę biegnie droga
 
 
 def trawa(L, g):
     """Kępy trawy przy peronie i na skarpie, karty z tekstury zboża."""
     L.strefa = 'stacja_trawa'; n = 5200; s = g.uniform(-45, 62, n); t = np.concatenate([g.uniform(-38, -22.6, n // 2), g.uniform(-8.5, 1.5, n - n // 2)]); ok = (t < -20) | ((s < -10) | (s > 32)) & (t > np.where(s < 0, -5.8, -4.8)); s, t = s[ok], t[ok]; a = g.uniform(0, 3.14, len(s)); h = g.uniform(.10, .26, len(s))
+    if B.UKLAD: L._put('zdzbla', *drzewa.kepy(g, np.stack([s, t, teren(s, t) - .012], 1), h * 1.2)); return      # z bliska karty widać jako prostokąty
     U = np.stack([np.cos(a), np.sin(a), 0 * a], 1) * .15; W = np.stack([g.normal(0, .12, len(s)), g.normal(0, .12, len(s)), np.ones(len(s))], 1) * h[:, None]; G = drzewa.Geo(); G.quads(np.stack([s, t, teren(s, t) - .02], 1), U, W); L._put('st_kepy', np.concatenate(G.V), nrm(np.concatenate(G.N) * .3 + (0, 0, 1)), np.concatenate(G.UV), np.concatenate(G.F))
 
 

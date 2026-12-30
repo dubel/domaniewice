@@ -1,6 +1,7 @@
 """Podmienia w gotowym bake'u siatki wybranych stref na policzone osobno (bake.sh ze STREFA=…): te same nazwy znikają, nowe dochodzą na końcu.
 Z pozostałych siatek znikają trójkąty, których nie ma już w build/dom/dom.gltf (stary front mebla). Nowe trójkąty w siatkach z lightmapą wymagają pełnego bake'u.
 Działa dla stref ze światłem na wierzchołkach; lightmapy, sondy i mapy odbić zostają, więc bryła i położenie nie powinny się wyraźnie zmienić.
+SCENA=inna.gltf zamiast build/dom/dom.gltf.
 python3 narzedzia/podmien.py <strefy[:strefy...]> <katalog bake'u>...   (strefy po przecinku, jak w STREFA; dwukropek rozdziela osobne przebiegi)"""
 import json
 import os
@@ -9,7 +10,7 @@ import sys
 import numpy as np
 
 przebiegi, *katalogi = sys.argv[1:]; przebiegi = przebiegi.split(':')
-DOM = os.path.join(os.path.dirname(os.path.abspath(__file__)), '..', 'build', 'dom', 'dom'); D = json.load(open(DOM + '.gltf')); binD = open(DOM + '.bin', 'rb').read()
+DOM = os.path.splitext(os.environ.get('SCENA') or os.path.join(os.path.dirname(os.path.abspath(__file__)), '..', 'build', 'dom', 'dom.gltf'))[0]; D = json.load(open(DOM + '.gltf')); binD = open(DOM + '.bin', 'rb').read()
 SCENA = {n['name']: D['meshes'][n['mesh']]['primitives'][0] for n in D['nodes'] if 'mesh' in n}
 
 

@@ -8,7 +8,8 @@ import { getDFGLUT } from '../node_modules/three/src/renderers/shaders/DFGLUTDat
 import { openViewer } from './shot.mjs';
 import { WARIANTY, rgb9e5, zszywacz } from './swiatlo_wierzcholkow.mjs';
 
-const src = 'build/bake/dom', out = 'build/unity/swiatlo';
+// Prywatny bake z pełną okolicą (docs/POTOK.md) ma pierwszeństwo przed tym, z którego powstaje strona
+const src = fs.existsSync('build/okolica/bake/scene.gltf') ? 'build/okolica/bake' : 'build/bake/dom', out = 'build/unity/swiatlo';
 const zapisz = (plik, t) => { fs.mkdirSync(path.dirname(plik), { recursive: true }); fs.writeFileSync(plik, Buffer.from(t.buffer, t.byteOffset, t.byteLength)); };
 zapisz(`${out}/dfg.bin`, getDFGLUT().image.data);
 
