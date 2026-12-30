@@ -1,10 +1,11 @@
 // Ognista czeluść pod podwórkiem (Fabula/Rozdarcie.cs). Dziura nie wycina gruntu: siatka leży tuż nad nim, a wnętrze liczy się promieniem w pikselu.
-// Trzy odmiany: czeluść, wał wypchniętej ziemi (_WAL) i zasłona płomieni nad szczeliną (_PLOMIEN).
+// Trzy odmiany: czeluść, wał wypchniętej ziemi (_WAL) i zasłona płomieni nad szczeliną (_PLOMIEN). Te same płomienie palą się na benzynie za progiem: _Ognisko to ich siła, a siatka leży wtedy w świecie.
 Shader "Domaniewice/Rozdarcie"
 {
     Properties
     {
         [NoScaleOffset] _Mapa ("Ziemia", 2D) = "gray" {}
+        [HideInInspector] _Ognisko ("", Float) = 0
         [HideInInspector] _Zapis ("", Float) = 1
         [HideInInspector] _Zr ("", Float) = 1
         [HideInInspector] _Cel ("", Float) = 0
@@ -25,7 +26,7 @@ Shader "Domaniewice/Rozdarcie"
             #pragma shader_feature_local _ _WAL _PLOMIEN
             #include "Swiatlo.hlsl"
             #include "Rozdarcie.hlsl"
-            Texture2D _Mapa; SamplerState sampler_Mapa; float _Klatka;
+            Texture2D _Mapa; SamplerState sampler_Mapa; float _Klatka, _Ognisko;
             #define CZAS _RozdarcieWymiar.w
 
             // POSITION: u wzdłuż, wysokość gruntu, v w poprzek (−1..1); wał: v ze znakiem strony, TEXCOORD0.x od brzegu na zewnątrz
@@ -48,11 +49,12 @@ Shader "Domaniewice/Rozdarcie"
             #elif defined(_PLOMIEN)
                 float faluje = 0.25 * i.uv.y * sin(i.poz.x * 2.1 + CZAS * 1.7);
                 p = float3(zRozdarcia(float2(i.poz.x, linia(i.poz.x) + i.poz.z * brzeg(i.poz.x) + faluje)), i.poz.y + i.uv.y * (1.1 + 1.5 * _RozdarcieWymiar.z)).xzy;
+                if (_Ognisko > 0.0) p = naThree(i.poz) + float3(0.3 * faluje, i.uv.y * (0.45 + 0.65 * _Ognisko), 0.2 * faluje);
             #else
                 p = float3(zRozdarcia(float2(i.poz.x, linia(i.poz.x) + i.poz.z * (brzeg(i.poz.x) + 0.08))), i.poz.y + 0.03).xzy;
             #endif
                 o.sv = mul(unity_MatrixVP, float4(naThree(p), 1.0));
-                o.p = p; o.uv = float2(i.poz.x, i.uv.y);
+                o.p = p; o.uv = float2(_Ognisko > 0.0 ? i.uv.x : i.poz.x, i.uv.y);
                 return o;
             }
 
@@ -73,6 +75,7 @@ Shader "Domaniewice/Rozdarcie"
                 float3 p = i.p, v = normalize(naThree(_WorldSpaceCameraPos) - p);
             #if defined(_PLOMIEN)
                 float u = i.uv.x, h = i.uv.y, szer = saturate(brzeg(u) / max(_RozdarcieWymiar.y, 0.01) * 2.0);
+                if (_Ognisko > 0.0) { szer = smoothstep(1.0, 0.45, abs(u)); moc = _Jaskrawosc * 9.0 * _Ognisko; u += p.z * 7.0; }
                 float2 q = float2(u * 1.9, h * 1.5 - CZAS * 1.25);
                 float n = szum(q + 0.6 * szum(q * 2.3 + CZAS * 0.4)) * 0.62 + szum(q * float2(3.1, 2.2) - float2(0.0, CZAS * 0.9)) * 0.38;
                 float t = saturate(n * 1.5 - 0.42 - h * 0.85) * szer * smoothstep(0.0, 0.10, h);

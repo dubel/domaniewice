@@ -32,6 +32,8 @@ Plik do wznowienia pracy po utracie kontekstu. Potok: docs/POTOK.md, założenia
 - [x] Unity: animowany ekran tytułowy z opcjami i trybami, Thalia na podwórku.
 - [x] Unity: tryb fabularny „16:10” (docs/FABULA.md); 258 prób na Linuksie, próby fabuły i menu także na buildzie dla Windows.
 - [x] Unity: prawdziwa okolica z prywatnego układu (droga, tory, stacja, domy, kapliczka, wierzba), dojście na stację pieszo, mapa samochodowa z szybką podróżą, pomijalna czołówka z awarią auta; 270 prób na Linuksie, próby fabuły, menu i okolicy także na buildzie dla Windows i na publicznym bake'u. GPU w 2520×1680: w okolicy do 11,4 ms. Opis w docs/FABULA.md i docs/POTOK.md.
+- [x] Unity: lakier odbijający otoczenie, światła i bagażnik auta, znaleziska, izba i garaż w okolicy, bezpańskie psy i ogary, mrugająca latarnia, kolejne dni zamiast końca gry, muzyka narastająca z napięciem. Opis w docs/FABULA.md. 339 prób na Linuksie, 142 na buildzie dla Windows przez Protona, 149 w wersji bez prywatnej okolicy; pięć nocy bez wzrostu pamięci. Najdroższe sceny przy skali 0,875: podjazd nocą 16,6 ms, szturm w kuchni 17,9 ms, szturm na podwórku 18,8 ms.
+- [x] Dwa trailery trybu fabularnego: nagrywanie w grze (`Fabula/Film.cs`), montaż `narzedzia/trailer_gry.py`, wynik w `build/trailer_gry/`, poza repo.
 - [ ] Tryb fabularny: odsłuchać dźwięki i głos (nikt ich jeszcze nie słyszał), przejść całość ręcznie, ewentualnie podmienić model zombie.
 - [ ] Mgła na stronie zasłania sąsiednią izbę widzianą przez drzwi; w Unity poprawione (`Obraz.shader`, przejście Mgla), w `web/post.js` jeszcze nie.
 - [ ] Dalej: punkt 7 w docs/RAPORT.md (zdjęcia z bliska), kałuże i krople na szybach.
@@ -43,6 +45,9 @@ Plik do wznowienia pracy po utracie kontekstu. Potok: docs/POTOK.md, założenia
 - Pełna jakość: `npm run bake` (w tle, ok. 53 min; same sondy: `SONDY=1 narzedzia/warianty.sh`, 5 s na wariant), potem `npm run paczka`. Spacer domyślnie czyta `build/bake/paczka`.
 
 ## Wnioski
+- Unity: pudła celownika leżące w sobie (rzecz w bagażniku) wymagają reguły: wygrywa mniejsze, a zasłanianie przez bryłę kolizji auta ma tolerancję `wglab`.
+- Unity: film z gry nagrywać przez `Time.captureFramerate` i `AudioRenderer`, z ekranem gry w osobnym celu. Wtedy płynność nie zależy od karty, a dźwięk zgadza się z obrazem.
+- Pomiar karty zaraz po pełnym zestawie prób zawyża wynik na rozgrzanym laptopie (20,8 zamiast 16,6 ms). Mierzyć po minucie przerwy, dwa razy.
 - Trudność sprawdzać botami, zanim zagra człowiek: pierwsza wersja szturmu kończyła grę po dwóch minutach nawet z najlepszą bronią, a jedna luźna zasada robiła z niej spacer.
 - Mapy normalnych importować jako BC5. Domyślny format Unity trzyma x w kanale alfa, shader czyta rg i postać ma czarne plamy, które wyglądają jak błąd cieni.
 - Automatyczny dobór gęstości siatki w Unity nie działa na skórowane postacie we własnym potoku; `Zombie.Siatka` robi to z odległości. Najdroższa scena, osiem postaci z latarką, ma ok. 18 ms przy skali 0,875 i ok. 15–16 ms przy 0,75, na którą schodzi `Plynnosc`.

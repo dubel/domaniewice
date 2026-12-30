@@ -97,7 +97,7 @@ namespace Domaniewice
             foreach (var g in lezace.Append(izba).Append(garaz).Append(latarnia).Append(linkaNaDrzwiach)) if (g) g.SetActive(false);
             foreach (var g in new[] { auto.linka, auto.kanister, auto.karton }) g.SetActive(true);
             (weszl, coZaDrzwiami, dymi, latarniaSwieci, plonieProg) = (null, null, 0, false, 0);
-            szturm.ognisko = null;
+            szturm.ognisko = null; if (plomienieProgu) plomienieProgu.gameObject.SetActive(false);
             Buczenie(false);
             Shader.SetGlobalVector(LAMPA_K, Vector4.zero);
         }
@@ -142,6 +142,31 @@ namespace Domaniewice
 
         static readonly Vector3 PROG = new(5.32f, 0, -1.05f);
         float plonieProg;
+        MeshRenderer plomienieProgu;
+        static readonly int OGNISKO = Shader.PropertyToID("_Ognisko");
+
+        /// <summary>Kilka zasłon płomieni w poprzek i wzdłuż kałuży, w układzie świata; wygląd w Rozdarcie.shader</summary>
+        MeshRenderer PlomienieProgu()
+        {
+            const int NU = 16, NK = 6;
+            var pp = new List<Vector3>(); var uv = new List<Vector2>(); var ii = new List<int>();
+            foreach (var (kat, bok) in new[] { (0f, -0.32f), (0, 0), (0, 0.32f), (90, -0.5f), (90, 0.5f) })
+                for (int i = 0; i <= NU; i++) for (int j = 0; j <= NK; j++)
+                {
+                    float u = i / (float)NU * 2 - 1;
+                    var m = Swiat.Ziemia(Swiat.Plasko(PROG + Quaternion.Euler(0, kat, 0) * new Vector3(u * (kat > 0 ? 0.55f : 0.95f), 0, bok)));
+                    if (i < NU && j < NK) { int a = pp.Count, b = a + NK + 1; ii.AddRange(new[] { a, b, a + 1, a + 1, b, b + 1 }); }
+                    pp.Add(m); uv.Add(new(u, j / (float)NK));
+                }
+            var me = new Mesh { name = "płomienie progu" }; me.SetVertices(pp); me.SetUVs(0, uv); me.SetTriangles(ii, 0);
+            me.bounds = new Bounds(Swiat.Ziemia(Swiat.Plasko(PROG)) + Vector3.up * 0.6f, new Vector3(3, 2.5f, 3));
+            var o = new GameObject("PlomienieProgu"); o.transform.SetParent(transform, false);
+            o.AddComponent<MeshFilter>().sharedMesh = me;
+            var r = o.AddComponent<MeshRenderer>(); (r.sharedMaterial, r.shadowCastingMode) = (new Material(plomien), UnityEngine.Rendering.ShadowCastingMode.Off);
+            return r;
+        }
+        void ZwolnijZnaleziska() { if (!plomienieProgu) return; Destroy(plomienieProgu.GetComponent<MeshFilter>().sharedMesh); Destroy(plomienieProgu.sharedMaterial); }
+
         void Prog(float dt)
         {
             if (st.kanister != 2) return;
@@ -156,6 +181,8 @@ namespace Domaniewice
             plonieProg -= dt;
             float moc = Mathf.Clamp01(plonieProg / 5);
             var dol = Swiat.Ziemia(Swiat.Plasko(PROG));
+            if (!plomienieProgu) plomienieProgu = PlomienieProgu();
+            plomienieProgu.gameObject.SetActive(plonieProg > 0); plomienieProgu.sharedMaterial.SetFloat(OGNISKO, Mathf.Max(0.01f, moc * Mathf.Clamp01((26 - plonieProg) * 2.5f)));
             szturm.ognisko = (dol + Vector3.up * 0.4f, moc);
             for (float n = dt * 130 * moc; n > Random.value; n--) czastki.Iskry(dol + Vector3.up * 0.06f, new(0.95f, 0.03f, 0.40f), Vector3.up * Random.Range(0.7f, 1.7f), 1, 3.2f);
             if (Random.value < dt * 7 * moc) czastki.Dym(dol + Vector3.up * 0.9f, Vector3.up * 0.7f, 0.3f);

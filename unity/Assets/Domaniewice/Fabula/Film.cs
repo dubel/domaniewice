@@ -77,7 +77,7 @@ namespace Domaniewice
                     else spacer.transform.position = new Vector3(oczy.x, oczy.y - Spacer.OKO, oczy.z);
                     yield return Swiatlo_();
                 }
-                f.ekran.Pokaz(u.ekran);
+                f.ekran.Pokaz(u.ekran); if (u.kamera?.Length > 0) oczy = V(u.kamera[0].pos);
                 (Obraz.wnetrze, Obraz.noc) = Wejscie.Miejsce(oczy, dom.efekty); Obraz.ciecie = true; float tempo = Obraz.tempo; Obraz.tempo = 1000;
                 int nr = 0, klatek = 0; var dzieje = (u.dzieje ?? new Chwila[0]).OrderBy(d => d.t).ToArray();
 

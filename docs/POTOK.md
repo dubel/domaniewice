@@ -164,6 +164,18 @@ PODGLAD=6 node narzedzia/trailer.mjs <katalog>                        # po 6 mni
 
 Ujęcia opisuje `narzedzia/trailer.json` (kamera, pora, pogoda, akcje). Skrypt podmienia zegar strony (`performance.now` i `requestAnimationFrame`), więc animacje idą krokiem 1/120 s niezależnie od szybkości komputera, a 16 kroków uśrednionych w klatkę (`probki`) daje rozmycie ruchu i głębię ostrości: każdy krok patrzy z innego punktu źrenicy (`przyslona`, promień w metrach) na tę samą płaszczyznę ostrości (`ostrosc`, domyślnie cel kamery). Cięcia są ułożone pod frazy muzyki.
 
+Trailery trybu fabularnego nagrywa sama gra, klatka po klatce, bez względu na szybkość karty. Ujęcia opisują `narzedzia/trailer_kino.json` i `narzedzia/trailer_gry.json`
+(tor kamery albo ruch gracza, godzina, stan świata, zdarzenia; te same słowa rozumie część prób `kadry`):
+
+```bash
+P=$PWD/build/trailer_gry; mkdir -p $P/kino $P/gra
+CZAS=900 narzedzia/lim.sh unity/Build/domaniewice.x86_64 -screen-fullscreen 0 -proby $P/kino -czesc film -opis $PWD/narzedzia/trailer_kino.json -rozmiar 2560x1072 -kl 24
+CZAS=900 narzedzia/lim.sh unity/Build/domaniewice.x86_64 -screen-fullscreen 0 -screen-width 1920 -screen-height 1080 -proby $P/gra -czesc film -opis $PWD/narzedzia/trailer_gry.json -rozmiar 1920x1080 -kl 60
+narzedzia/lim.sh python3 narzedzia/trailer_gry.py          # oba montaże; kino|gra wybiera jeden, --podglad robi mały i szybki
+```
+
+`-ujecia a,b` nagrywa wybrane, `-probka 4` zapisuje po cztery klatki z ujęcia zamiast filmu. Ekran gry skaluje się z oknem, więc przy nagraniu z ekranem okno musi mieć rozmiar filmu.
+
 ## Publikacja
 
 `narzedzia/strona.sh` składa w `build/strona` samą stronę (kod web, paczka, dźwięki, biblioteki), a `narzedzia/strona.sh wyslij` publikuje ją na gałęzi `gh-pages`, z której GitHub Pages podaje https://dubel.dev/domaniewice/. Pierwsze wczytanie to ok. 180 MB, reszta wariantów światła dociąga się przy zmianie pory lub lampy.

@@ -6,7 +6,7 @@
 #   narzedzia/unity.sh metoda NAZWA       dowolna statyczna metoda edytora
 #   narzedzia/unity.sh zrzuty KAMERY.json KATALOG [opcje]    PNG z każdej kamery (opcje: Spacer/Wejscie.cs)
 #   narzedzia/unity.sh pomiar KAMERY.json WYNIK.json [opcje] czas GPU z każdej kamery
-#   narzedzia/unity.sh proby [części]     próby zachowania playera: akcje dzwiek efekty glosy menu fabula swiat noc konce znaleziska psy dni wycieki wejscie (domyślnie wszystkie, po pięć naraz, bez głosu) → build/proby; osobno: BOT=krzyz CZAS=200 ... proby wywazenie (Fabula/ProbyFabuly.cs)
+#   narzedzia/unity.sh proby [części]     próby zachowania playera: akcje dzwiek efekty glosy menu fabula swiat noc konce znaleziska psy dni grunt wycieki wejscie (domyślnie wszystkie, po pięć naraz, bez głosu) → build/proby; osobno: BOT=krzyz CZAS=200 ... proby wywazenie (Fabula/ProbyFabuly.cs)
 #   narzedzia/unity.sh run [opcje]        spacer
 #   WIN=1 narzedzia/unity.sh zrzuty|pomiar|proby|run ...     to samo na buildzie dla Windows (po build-win), przez Protona
 set -euo pipefail
@@ -38,7 +38,7 @@ case "$co" in
   zrzuty) k=$(realpath "$1") d=$(realpath -m "$2"); shift 2; gra -kamery "$k" -zrzuty "$d" "$@" ;;
   pomiar) k=$(realpath "$1") w=$(realpath -m "$2"); shift 2; gra -kamery "$k" -pomiar "$w" "$@"; cat "$w" ;;
   proby)
-    d=$PWD/build/proby; mkdir -p "$d"; [ $# -gt 0 ] || set -- akcje dzwiek efekty glosy menu fabula swiat noc konce znaleziska psy dni wycieki wejscie
+    d=$PWD/build/proby; mkdir -p "$d"; [ $# -gt 0 ] || set -- akcje dzwiek efekty glosy menu fabula swiat noc konce znaleziska psy dni grunt wycieki wejscie
     declare -A pid; ok=0
     for c in "$@"; do
       while [ "$(jobs -rp | wc -l)" -ge 5 ]; do sleep 0.5; done # więcej playerów naraz zabiera sobie klatki, a próby liczą czas

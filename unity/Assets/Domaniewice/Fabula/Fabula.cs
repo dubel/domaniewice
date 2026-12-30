@@ -91,7 +91,7 @@ namespace Domaniewice
             Rozstaw(); RozstawZnaleziska();
         }
 
-        void OnDestroy() { if (!gotowa) return; szturm.Zwolnij(); rozdarcie.Zwolnij(); bohater.Zwolnij(); }
+        void OnDestroy() { if (!gotowa) return; ZwolnijZnaleziska(); szturm.Zwolnij(); rozdarcie.Zwolnij(); bohater.Zwolnij(); }
 
         Intro intro;
         /// <summary>Trwa czołówka (próby)</summary>
