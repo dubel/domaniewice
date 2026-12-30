@@ -46,10 +46,11 @@ namespace Domaniewice
             Import.Kopiuj(plik, cel);
             AssetDatabase.ImportAsset(cel);
             var im = (ModelImporter)AssetImporter.GetAtPath(cel);
-            if (im.animationType != ModelImporterAnimationType.Legacy || im.materialImportMode != ModelImporterMaterialImportMode.None)
+            if (im.animationType != ModelImporterAnimationType.Legacy || im.materialImportMode != ModelImporterMaterialImportMode.None || im.generateMeshLods != plik.EndsWith("zombie.fbx"))
             {
                 (im.animationType, im.materialImportMode, im.importNormals, im.importTangents, im.isReadable, im.meshOptimizationFlags) = (ModelImporterAnimationType.Legacy, ModelImporterMaterialImportMode.None, ModelImporterNormals.Import, ModelImporterTangents.None, false, MeshOptimizationFlags.Everything);
                 im.animationCompression = ModelImporterAnimationCompression.Optimal;
+                im.generateMeshLods = plik.EndsWith("zombie.fbx"); // w szturmie jest ich osiem naraz, w kolorze i w mapie cieni latarki
                 im.SaveAndReimport();
                 var klipy = im.defaultClipAnimations;
                 foreach (var k in klipy)

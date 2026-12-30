@@ -119,6 +119,6 @@ namespace Domaniewice
             foreach (var p in przejscia) p.Zeruj();
         }
 
-        public void Zwolnij() { foreach (var z in pula) z.Zwolnij(); foreach (var p in przejscia) p.Zeruj(); }
+        public void Zwolnij() { foreach (var z in pula) z.Zwolnij(); }
     }
 }

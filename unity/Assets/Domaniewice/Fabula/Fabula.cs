@@ -88,7 +88,7 @@ namespace Domaniewice
             Rozstaw();
         }
 
-        void OnDestroy() { if (!gotowa) return; Sprzataj(); szturm.Zwolnij(); rozdarcie.Zwolnij(); bohater.Zwolnij(); }
+        void OnDestroy() { if (!gotowa) return; szturm.Zwolnij(); rozdarcie.Zwolnij(); bohater.Zwolnij(); }
 
         /// <summary>Nowa noc od 16:10; woła Tryby pod czarną zasłoną</summary>
         public void Zacznij()

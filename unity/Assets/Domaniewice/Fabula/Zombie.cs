@@ -35,6 +35,7 @@ namespace Domaniewice
         Vector3 cel, od, dokad, byl, odrzut;
         string chod;
         bool trafil, duch;
+        int siatka = -1;
         readonly Dictionary<Przejscie, float> upodobanie = new();
 
         public Zombie(Szturm sz, GameObject wzor, Transform rodzic)
@@ -57,6 +58,13 @@ namespace Domaniewice
         public void Zwolnij() { Object.Destroy(g); foreach (var m in mat) Object.Destroy(m); }
 
         public void Zniknij() { stan = Stan.Nic; cc.enabled = false; g.SetActive(false); przy = null; }
+
+        /// <summary>Gęstość siatki z odległości; wbudowany dobór nie widzi rozmiaru skórowanej postaci i zawsze bierze najgęstszą</summary>
+        void Siatka(float odleglosc)
+        {
+            float l = Mathf.Clamp(1.4f * Mathf.Log(Mathf.Max(odleglosc, 0.1f) / 1.5f, 2), 0, 3);
+            if (Mathf.Abs(l - siatka) > 0.7f) siatki[0].forceMeshLod = (short)(siatka = Mathf.RoundToInt(l)); // zapas, żeby na granicy nie przeskakiwała tam i z powrotem
+        }
 
         void Ustaw(int pole, float ile) { foreach (var m in mat) m.SetFloat(pole, ile); }
 
@@ -189,6 +197,7 @@ namespace Domaniewice
             odrzut = Vector3.MoveTowards(odrzut, Vector3.zero, dt * 4.5f);
             var gracz = sz.gracz.transform.position;
             float dal = Droga.Plasko(gracz - Miejsce).magnitude;
+            Siatka((sz.gracz.transform.position + Vector3.up * 1.5f - Piers).magnitude);
             if ((jek -= dt) < 0 && Napastnik && stan != Stan.Lezy)
             {
                 jek = Random.Range(3.5f, 9);

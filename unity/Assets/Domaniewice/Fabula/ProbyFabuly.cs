@@ -34,6 +34,8 @@ namespace Domaniewice
         {
             yield return Zacznij();
             Vector3 V(float[] a) => new(a[0], a[1], a[2]);
+            string mierz = Flagi.Tekst("mierz"); var wynik = new List<string>(); // -mierz wynik.json: zamiast zrzutu czas karty w rozdzielczości laptopa i skali, którą na nim dobiera Plynnosc
+            if (mierz != null) { QualitySettings.vSyncCount = 0; Application.targetFrameRate = -1; Obraz.skala = Flagi.Liczba("skala", 0.875f); dom.kamera.targetTexture = new RenderTexture(2880, 1920, UnityEngine.Experimental.Rendering.GraphicsFormat.R8G8B8A8_SRGB, UnityEngine.Experimental.Rendering.GraphicsFormat.None); }
             foreach (var k in JsonUtility.FromJson<KadryF>(File.ReadAllText(Flagi.Tekst("opis"))).kadry)
             {
                 if (k.zostaw == 0)
@@ -78,10 +80,12 @@ namespace Domaniewice
                 float tempo = Obraz.tempo; Obraz.tempo = 1000; Obraz.ciecie = true;
                 yield return new WaitForSeconds(k.czekaj);
                 Obraz.tempo = tempo;
+                if (mierz != null) { yield return Wejscie.Mierz(k.nazwa, wynik); continue; }
                 yield return Klatki(4);
                 foreach (var z in f.szturm.pula.Where(z => z.stan != Zombie.Stan.Nic)) Debug.Log($"[kadr] {k.nazwa} {z.stan} {z.Miejsce} głowa {z.Glowa} jasność {Potok.Jasnosc(dom.kamera)}");
                 yield return Zrzut(k.nazwa);
             }
+            if (mierz != null) File.WriteAllText(mierz, "{" + string.Join(",\n ", wynik) + "}\n");
             f.bohater.sterowanie = null;
         }
 

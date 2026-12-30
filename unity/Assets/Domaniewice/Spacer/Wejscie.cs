@@ -143,26 +143,28 @@ namespace Domaniewice
                     for (int i = 0; i < klatki; i++) { Zapisz(kamera.targetTexture, Path.Combine(zrzuty, $"{x.nazwa}_{i:D4}.png")); yield return new WaitForEndOfFrame(); }
                     Debug.Log($"[dom] {x.nazwa} jasność {Potok.Jasnosc(kamera)} wnętrze {Obraz.wnetrze} noc {Obraz.noc}");
                 }
-                if (pomiar != null)
-                {
-                    List<double> gpu = new(), cpu = new(), klatka = new(); // cała klatka: D3D12 nie mierzy karty, gdy obraz nie trafia na ekran, a bez limitu klatek to prawie to samo
-                    var t = new FrameTiming[1];
-                    // 1,2 s na ustalenie, 1,8 s pomiaru, jak w narzedzia/shot.mjs --gpu-kamery
-                    float od = Time.realtimeSinceStartup;
-                    while (Time.realtimeSinceStartup - od < 3)
-                    {
-                        yield return null;
-                        FrameTimingManager.CaptureFrameTimings();
-                        if (Time.realtimeSinceStartup - od < 1.2f || FrameTimingManager.GetLatestTimings(1, t) == 0) continue;
-                        klatka.Add(Time.unscaledDeltaTime * 1000);
-                        if (t[0].gpuFrameTime > 0) gpu.Add(t[0].gpuFrameTime);
-                        cpu.Add(System.Math.Max(t[0].cpuMainThreadFrameTime - t[0].cpuMainThreadPresentWaitTime, t[0].cpuRenderThreadFrameTime));
-                    }
-                    wynik.Add(FormattableString.Invariant($"\"{x.nazwa}\": {{\"gpu\": {Kwantyl(gpu, 0.5):F2}, \"gpuP95\": {Kwantyl(gpu, 0.95):F2}, \"cpu\": {Kwantyl(cpu, 0.5):F2}, \"klatka\": {Kwantyl(klatka, 0.5):F2}, \"n\": {gpu.Count}}}"));
-                }
+                if (pomiar != null) yield return Mierz(x.nazwa, wynik);
             }
             if (pomiar != null) File.WriteAllText(pomiar, "{" + string.Join(",\n ", wynik) + "}\n");
             Application.Quit();
+        }
+
+        /// <summary>Czas karty i procesora w bieżącym widoku: 1,2 s na ustalenie, 1,8 s pomiaru, jak w narzedzia/shot.mjs --gpu-kamery</summary>
+        internal static IEnumerator Mierz(string nazwa, List<string> wynik)
+        {
+            List<double> gpu = new(), cpu = new(), klatka = new(); // cała klatka: D3D12 nie mierzy karty, gdy obraz nie trafia na ekran, a bez limitu klatek to prawie to samo
+            var t = new FrameTiming[1];
+            float od = Time.realtimeSinceStartup;
+            while (Time.realtimeSinceStartup - od < 3)
+            {
+                yield return null;
+                FrameTimingManager.CaptureFrameTimings();
+                if (Time.realtimeSinceStartup - od < 1.2f || FrameTimingManager.GetLatestTimings(1, t) == 0) continue;
+                klatka.Add(Time.unscaledDeltaTime * 1000);
+                if (t[0].gpuFrameTime > 0) gpu.Add(t[0].gpuFrameTime);
+                cpu.Add(System.Math.Max(t[0].cpuMainThreadFrameTime - t[0].cpuMainThreadPresentWaitTime, t[0].cpuRenderThreadFrameTime));
+            }
+            wynik.Add(FormattableString.Invariant($"\"{nazwa}\": {{\"gpu\": {Kwantyl(gpu, 0.5):F2}, \"gpuP95\": {Kwantyl(gpu, 0.95):F2}, \"cpu\": {Kwantyl(cpu, 0.5):F2}, \"klatka\": {Kwantyl(klatka, 0.5):F2}, \"n\": {gpu.Count}}}"));
         }
 
         static double Kwantyl(List<double> l, double q) { if (l.Count == 0) return 0; l.Sort(); return l[Mathf.Min(l.Count - 1, (int)(l.Count * q))]; }
