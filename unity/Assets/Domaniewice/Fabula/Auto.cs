@@ -9,7 +9,9 @@ namespace Domaniewice
         /// <summary>Gniazdo trzeciej cewki, z narzedzia/thalia.py</summary>
         public static readonly Vector3 GNIAZDO = new(0.005f, 0.776f, 1.495f);
         const float KAT = 58, CZAS = 1.4f;
-        public Transform maska;
+        public Transform maska, nadwozie;
+        /// <summary>Przód lewe, przód prawe, tył lewe, tył prawe</summary>
+        public Transform[] kola;
         public GameObject podporka, cewka;
         public bool Otwarta { get; private set; }
         float t;

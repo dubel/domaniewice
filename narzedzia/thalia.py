@@ -2,7 +2,7 @@
 
     CZAS=600 narzedzia/lim.sh blender -b --python narzedzia/thalia.py -- <Thalia.glb>
 
-Skaluje do prawdziwych 4,26 m, wydziela otwieraną maskę, dorabia komorę silnika z cewką zapłonową, ramki i tablice rejestracyjne,
+Skaluje do 4,26 m (prawdziwe 4,17 ustawia Edytor/DodatkiAuto.cs, bo komora silnika jest wymierzona w tej skali), wydziela otwieraną maskę i koła, dorabia komorę silnika z cewką zapłonową, ramki i tablice rejestracyjne,
 liczy zasłonięcie na wierzchołkach i cień pod autem. Wynik w build/thalia/ (poza gitem), wczytuje go Edytor/Dodatki.cs."""
 import math
 import os
@@ -68,6 +68,36 @@ for v in spod.vertices:
     c.x *= 0.955
     c.y = -1.54 + (c.y + 1.54) * 0.95
 dodaj(spod, "mata", "maska", False)
+
+# ---------- koła: osobne części, żeby się kręciły i skręcały
+def ma(o, *n):
+    return o.data.materials and o.data.materials[0].name in n
+
+
+gumy = np.array([o.matrix_world @ v.co for o in ob if ma(o, "Carro_Pneu") for v in o.data.vertices])
+kola = {}
+for nazwa, sx, sy in (("kolo_pl", 1, -1), ("kolo_pp", -1, -1), ("kolo_tl", 1, 1), ("kolo_tp", -1, 1)):  # przód to −Y, a lewa strona kierowcy +X
+    q = gumy[(gumy[:, 0] * sx > 0) & (gumy[:, 1] * sy > 0)]
+    srodek, promien = (q.min(0) + q.max(0)) / 2, (q[:, 2].max() - q[:, 2].min()) / 2
+    kola[nazwa] = (srodek, [])
+    for o in [o for o in ob if ma(o, "Carro_Pneu", "Carro_Roda", "Carro_Roda_1")]:
+        b = bmesh.new()
+        b.from_mesh(o.data)
+        swoje = [f for f in b.faces if np.hypot(*(np.array(f.calc_center_median()) - srodek)[1:]) < promien * 1.02 and f.calc_center_median().x * sx > 0]
+        if swoje:
+            czesc = b.copy()
+            nr = {f.index for f in swoje}
+            bmesh.ops.delete(czesc, geom=[f for f in czesc.faces if f.index not in nr], context="FACES")
+            me = o.data.copy()
+            czesc.to_mesh(me)
+            czesc.free()
+            kolo = bpy.data.objects.new(nazwa, me)
+            bpy.context.scene.collection.objects.link(kolo)
+            kola[nazwa][1].append(kolo)
+            bmesh.ops.delete(b, geom=swoje, context="FACES")
+            b.to_mesh(o.data)
+        b.free()
+    print("[thalia]", nazwa, srodek.round(3), round(promien, 3), len(kola[nazwa][1]))
 
 # ---------- komora silnika (K4J 1.4 16V): pojemnik, silnik, osprzęt
 X, Y0, Y1, DNO = 0.60, -1.80, -1.20, 0.40
@@ -185,8 +215,8 @@ tablica(0.47, -1, "przód")
 tablica(0.42, 1, "tył")
 
 # ---------- zapis
-kadlub = ob + [o for o in nowe if o["czesc"] == "kadlub"]
-pelne = [o for o in kadlub + [maska] if not any(x in o.data.materials[0].name for x in ("Vidro", "zbiorniczek"))]
+kadlub = [o for o in ob if len(o.data.polygons)] + [o for o in nowe if o["czesc"] == "kadlub"]
+pelne = [o for o in kadlub + [maska] + [k for _, l in kola.values() for k in l] if not any(x in o.data.materials[0].name for x in ("Vidro", "zbiorniczek"))]
 bez_maski = siatka.zaslony([o for o in pelne if o is not maska], 0.0)
 wszystko = siatka.zaslony(pelne, 0.0)
 # Pod zamkniętą maską i tak nic nie widać, więc komora liczy się przy otwartej
@@ -194,6 +224,7 @@ siatka.zapisz(os.path.join(CEL, "thalia"), [
     ("kadlub", (0, 0, 0), kadlub),
     ("maska", ZAWIAS, [o for o in nowe if o["czesc"] == "maska"]),
     ("podporka", (0, 0, 0), [o for o in nowe if o["czesc"] == "podporka"]),
+    *((n, tuple(float(x) for x in s), l) for n, (s, l) in kola.items()),
 ], bez_maski, 36)
 siatka.zapisz(os.path.join(CEL, "cewka"), [("cewka", (0, 0, 0), [o for o in nowe if o["czesc"] == "cewka"])], siatka.zaslony([o for o in nowe if o["czesc"] == "cewka"]), 32, 0.05)
 print("[thalia] gniazdo cewki", [-SWIECE[2][0], SWIECE[2][2], -SWIECE[2][1]])

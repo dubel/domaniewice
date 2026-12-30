@@ -14,9 +14,11 @@ namespace Domaniewice
         [Serializable] class Czesc { public string czesc, material; public float[] os; public int wierzcholkow, indeksow, od; }
         [Serializable] class Spis { public Czesc[] czesci; }
 
-        /// <summary>Punkt na betonie, o który opiera się środek auta, i kurs: przodem ku podwórku</summary>
-        static readonly Vector3 POSTOJ = new(12.1f, 0, -1.55f);
-        const float KURS = 262;
+        /// <summary>Punkt na betonie, o który opiera się środek auta, i kurs: wjechało od drogi, więc stoi przodem ku stodole. Beton leży tu 46 cm poniżej progu domu</summary>
+        static readonly Vector3 POSTOJ = new(12.1f, -0.461f, -1.55f);
+        const float KURS = 82;
+        /// <summary>Siatka z narzedzia/thalia.py ma 4,26 m, a Thalia pierwszej generacji 4,17</summary>
+        const float SKALA = 4.17f / 4.26f;
 
         /// <summary>Materiał Ruchome; alfa barwy poniżej 1 robi z niego szybę</summary>
         internal static Material Ruchomy(string nazwa, Color barwa, float szorstkosc, float metal = 0, float brud = 0, float lakier = 0, Texture mapa = null, Texture normalna = null, Texture orm = null, bool skora = false, bool dwustronny = true, Color swieci = default)
@@ -155,9 +157,14 @@ namespace Domaniewice
             if (!File.Exists(kat + "/thalia.json")) { Debug.LogWarning("[dodatki] brak build/thalia (narzedzia/thalia.py), scena bez auta"); return null; }
             var a = new GameObject("Dodatek Auto").AddComponent<Auto>();
             a.transform.SetPositionAndRotation(POSTOJ, Quaternion.Euler(0, KURS, 0));
+            a.transform.localScale = Vector3.one * SKALA;
             var g = Czesci(kat + "/thalia", a.transform, n => Czesc_(n, kat));
             (a.maska, a.podporka) = (g["maska"], g["podporka"].gameObject);
-            a.cewka = Czesci(kat + "/cewka", a.transform, n => Czesc_(n, kat))["cewka"].gameObject;
+            a.kola = new[] { g["kolo_pl"], g["kolo_pp"], g["kolo_tl"], g["kolo_tp"] };
+            a.nadwozie = new GameObject("nadwozie").transform;
+            a.nadwozie.SetParent(a.transform, false);
+            foreach (var n in new[] { "kadlub", "maska", "podporka" }) g[n].SetParent(a.nadwozie, false);
+            a.cewka = Czesci(kat + "/cewka", a.nadwozie, n => Czesc_(n, kat))["cewka"].gameObject;
             a.cewka.transform.localPosition = Auto.GNIAZDO;
             a.cewka.SetActive(false); a.podporka.SetActive(false);
 
