@@ -18,7 +18,8 @@ if [ -n "${WIN:-}" ]; then # build na Windows przez Protona ze Steama, prefiks w
   mkdir -p build/proton
   PROTON="$HOME/.steam/steam/steamapps/common/Proton - Experimental"
   trap 'WINEPREFIX=$PWD/build/proton/pfx "$PROTON/files/bin/wineserver" -k 2>/dev/null || true' EXIT # limit czasu zabija skrypt Protona, a player z niego grałby dalej
-  PLAYER=("$PROTON/proton" waitforexitandrun "$PWD/unity/Build-win/Domaniewice.exe")
+  # run, nie waitforexitandrun: tamto czeka na inne programy w prefiksie i cztery playery puszczone razem potrafiły czekać na siebie do końca limitu
+  PLAYER=("$PROTON/proton" run "$PWD/unity/Build-win/Domaniewice.exe")
 fi
 mkdir -p unity/Logs
 wsad() {
@@ -41,13 +42,14 @@ case "$co" in
     declare -A pid; ok=0
     for c in "$@"; do
       if [ $c = wejscie ]; then # pad steruje menu tylko w oknie z fokusem, a dostaje go ostatnie otwarte
-        if [ -n "${WIN:-}" ]; then for p in "${pid[@]}"; do while kill -0 "$p" 2>/dev/null; do sleep 0.5; done; done; else sleep 3; fi # Proton i tak trzyma późniejsze okno, aż skończą się wcześniejsze; wait zgubiłoby kody wyjścia
+        if [ -n "${WIN:-}" ]; then for p in "${pid[@]}"; do while kill -0 "$p" 2>/dev/null; do sleep 0.5; done; done; else sleep 3; fi # wait zgubiłoby kody wyjścia
       fi
+      : > "$d/$c.txt" # po playerze, który nie wystartował, nie może zostać wynik z poprzedniego razu
       CZAS=150 narzedzia/lim.sh "${PLAYER[@]}" -screen-fullscreen 0 -screen-width 960 -screen-height 540 -logFile "$PROJ/Logs/proby-$c.log" -proby "$d" -czesc "$c" -cicho >/dev/null 2>&1 &
       pid[$c]=$!
     done
     for c in "$@"; do
-      if wait "${pid[$c]}"; then cat "$d/$c.txt"; else ok=1; echo "$c: NIEUDANE (gdy player padł, plik może być z poprzedniego razu; dziennik $PROJ/Logs/proby-$c.log)"; cat "$d/$c.txt" 2>/dev/null; fi
+      if wait "${pid[$c]}"; then cat "$d/$c.txt"; else ok=1; echo "$c: NIEUDANE (dziennik $PROJ/Logs/proby-$c.log)"; cat "$d/$c.txt" 2>/dev/null; fi
     done
     exit $ok ;;
   run) CZAS=${CZAS:-36000} narzedzia/lim.sh "${PLAYER[@]}" -logFile "$PROJ/Logs/player.log" "$@" >/dev/null ;;

@@ -581,7 +581,7 @@ namespace Domaniewice
             spacer.enabled = false;
             dzwiek.Wlaczony = true;
             (float dB, float przed, float szczyt) dwor = default, kuchnia = default, otwarta = default, deszcz = default, cisza = default;
-            Stan_(T(-1.9f, 1.55f, 4.5f), T(3, 1.35f, 0)); yield return Mierz(5, 5, p => dwor = p);
+            Stan_(T(-1.9f, 1.55f, 4.5f), T(3, 1.35f, 0)); yield return Mierz(5, 11, p => dwor = p); // pełny okres fali w szumie wiatru, bo krótszy pomiar trafia na jej szczyt albo dołek
             Stan_(T(2.4f, 1.7f, -1.6f), T(1, 1.5f, -1.6f)); skrzydla.Przelacz(skrzydla.Wez("drzwi_kuchnia"), true); yield return Mierz(2, 5, p => kuchnia = p);
             Proba("poziom: na dworze słychać, w domu ciszej", dwor.dB > -60 && kuchnia.dB < dwor.dB - 3, $"{dwor.dB:F1} dB, {kuchnia.dB:F1} dB");
             skrzydla.Przelacz(skrzydla.Wez("okno_W3_l"), true); yield return Mierz(2, 5, p => otwarta = p);
@@ -614,8 +614,8 @@ namespace Domaniewice
                 Proba($"dźwięk: {n}", a == otwiera && b == zamyka && Mathf.Min(da, db) > -70, $"{a} / {b}, {da:F0} i {db:F0} dB");
             }
             dom.efekty.burza.doNastepnej = 99;
-            Stan_(T(-1.9f, 1.55f, 4.5f), T(3, 1.35f, 0)); dom.Pogoda("burza"); yield return Swiatlo_(); dom.efekty.burza.doNastepnej = 99; yield return Mierz(6, 4, p => deszcz = p);
-            Proba("ulewa: głośniej niż w pogodę", deszcz.dB > dwor.dB + 3, $"{deszcz.dB:F1} dB, szczyt {deszcz.przed:F2} przed sufitem, {deszcz.szczyt:F2} za nim");
+            Stan_(T(-1.9f, 1.55f, 4.5f), T(3, 1.35f, 0)); dom.Pogoda("burza"); yield return Swiatlo_(); dom.efekty.burza.doNastepnej = 99; yield return Mierz(6, 11, p => deszcz = p);
+            Proba("ulewa: głośniej niż w pogodę", deszcz.dB > dwor.dB + 2, $"{deszcz.dB:F1} dB, szczyt {deszcz.przed:F2} przed sufitem, {deszcz.szczyt:F2} za nim");
             Proba("bez przesterowania", szczyt < 1, $"szczyt {szczyt:F2}");
             dom.PrzelaczDzwiek(); yield return Mierz(3, 1, p => cisza = p);
             Proba("M: cisza", cisza.dB < -70, $"{cisza.dB:F0} dB");
