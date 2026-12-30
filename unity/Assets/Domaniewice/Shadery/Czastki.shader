@@ -32,6 +32,7 @@ Shader "Domaniewice/Czastki"
                 uint nr = ktoraIzba(p, v);
                 float3 e = dro(swiatloSond(p, n) * przyciemnienieSieni(p)) + swiatloOgnia(p, n) + swiatloNafty(p, n) + swiatloTelewizora(p, n) + swiatloPiekla(p, n, nr) + swiatloPunktu(p, n) + odbicieLatarki(p, n, nr);
                 if (_LatarkaKolor.r > 0.0) { float3 dl = naThree(_LatarkaMiejsce) - p; e += _LatarkaKolor * (0.6 / (dot(dl, dl) + 0.05)) * snop(s, 0.5, 1); }
+                [branch] if (_AutoKolor.r > 0.0) { float3 kier; e += _AutoKolor * (0.6 * reflektory(s, 0.0, 0.5, 1, kier)); }
                 o.k = float4(i.barwa.rgb * i.barwa.rgb * e / PI, 1.0) * i.barwa.a;
             #endif
                 return o;

@@ -109,13 +109,18 @@ namespace Domaniewice
             // Barwy w sRGB; szorstkość i brud dobrane do auta, które stoi tydzień na podwórku
             return n switch
             {
-                "Carro_Pintura" => Ruchomy(n, S(0.66f, 0.68f, 0.705f), 0.34f, 0.80f, 0.8f, 1),
+                "Carro_Pintura" => Ruchomy(n, S(0.70f, 0.72f, 0.745f), 0.30f, 0.88f, 0.42f, 1),
                 "Carro_Vidro_R" => Ruchomy(n, S(0.02f, 0.03f, 0.03f, 0.22f), 0.05f, 0, 0.45f),
                 "PLACK_GLASS" => Ruchomy(n, S(0.015f, 0.015f, 0.017f), 0.12f, 0, 0.4f),
                 "Carro_Cromado" or "CHROME" => Ruchomy(n, S(0.78f, 0.78f, 0.79f), 0.14f, 1, 0.5f),
                 "Carro_Metal_Farol" => Ruchomy(n, S(0.72f, 0.73f, 0.75f), 0.22f, 0.9f),
                 "Carro_Refletor_Lanterna" => Ruchomy(n, S(0.8f, 0.8f, 0.8f), 0.18f, 0, 0.3f, 1, T("Image_1")),
-                "Carro_Metal_Vermelho" => Ruchomy(n, S(0.42f, 0.015f, 0.015f), 0.12f, 0, 0.4f, 1),
+                "lampa_tyl" or "lampa_stop" => Ruchomy(n, S(0.42f, 0.015f, 0.015f), 0.12f, 0, 0.3f, 1),
+                "lampa_przod" => Ruchomy(n, S(0.85f, 0.85f, 0.83f), 0.3f, 0.5f),
+                "wykladzina" => Ruchomy(n, S(0.40f, 0.40f, 0.41f), 0.97f, 0, 0.35f),
+                "linka" => Ruchomy(n, S(0.70f, 0.44f, 0.08f), 0.8f, 0, 0.3f),
+                "kanister" => Ruchomy(n, S(0.20f, 0.24f, 0.13f), 0.45f, 0.2f, 0.5f),
+                "karton" => Ruchomy(n, S(0.55f, 0.41f, 0.26f), 0.9f, 0, 0.2f),
                 "Carro_Metal_Vermelho_1" => Ruchomy(n, S(0.75f, 0.28f, 0.03f), 0.12f, 0, 0.4f, 1),
                 "klosz" => Ruchomy(n, S(0.62f, 0.64f, 0.66f), 0.10f, 0.4f, 0.2f, 1),
                 "Carro_Plastico" or "plastik" => Ruchomy(n, S(0.095f, 0.095f, 0.10f), 0.62f, 0, 0.75f),
@@ -151,22 +156,32 @@ namespace Domaniewice
             return File.Exists(p) ? Obrazek(p, powtarzaj: false) : null;
         }
 
-        static Auto Auto_()
+        static Auto Auto_(Dom dom, Spacer spacer)
         {
             string kat = $"{BUILD}/thalia";
             if (!File.Exists(kat + "/thalia.json")) { Debug.LogWarning("[dodatki] brak build/thalia (narzedzia/thalia.py), scena bez auta"); return null; }
             var a = new GameObject("Dodatek Auto").AddComponent<Auto>();
+            (a.dom, a.spacer) = (dom, spacer);
             a.transform.SetPositionAndRotation(POSTOJ, Quaternion.Euler(0, KURS, 0));
             a.transform.localScale = Vector3.one * SKALA;
             var g = Czesci(kat + "/thalia", a.transform, n => Czesc_(n, kat));
-            (a.maska, a.podporka) = (g["maska"], g["podporka"].gameObject);
+            (a.maska, a.klapa, a.podporka) = (g["maska"], g["klapa"], g["podporka"].gameObject);
+            (a.linka, a.kanister, a.karton) = (g["linka"].gameObject, g["kanister"].gameObject, g["karton"].gameObject);
             a.kola = new[] { g["kolo_pl"], g["kolo_pp"], g["kolo_tl"], g["kolo_tp"] };
             a.nadwozie = new GameObject("nadwozie").transform;
             a.nadwozie.SetParent(a.transform, false);
-            foreach (var n in new[] { "kadlub", "maska", "podporka" }) g[n].SetParent(a.nadwozie, false);
+            foreach (var n in new[] { "kadlub", "maska", "klapa", "podporka", "linka", "kanister", "karton" }) g[n].SetParent(a.nadwozie, false);
             a.cewka = Czesci(kat + "/cewka", a.nadwozie, n => Czesc_(n, kat))["cewka"].gameObject;
             a.cewka.transform.localPosition = Auto.GNIAZDO;
             a.cewka.SetActive(false); a.podporka.SetActive(false);
+
+            foreach (var czesc in new[] { a.maska, a.klapa })
+                foreach (var r in czesc.GetComponentsInChildren<MeshRenderer>()) { var m = new Material(r.sharedMaterial); m.SetVector("_Os", czesc.localPosition); r.sharedMaterial = Zachowaj(m); }
+            foreach (var r in a.GetComponentsInChildren<MeshRenderer>(true))
+            {
+                r.renderingLayerMask = Reflektory.WARSTWA;
+                if (r.sharedMaterial.name is "Carro_Pintura" or "Carro_Vidro_R" or "PLACK_GLASS" or "Carro_Cromado" or "CHROME" or "klosz" or "Carro_Metal_Vermelho_1" or "lampa_tyl" or "lampa_stop") r.sharedMaterial.SetFloat("_Odbija", 1);
+            }
 
             var cien = GameObject.CreatePrimitive(PrimitiveType.Quad);
             UnityEngine.Object.DestroyImmediate(cien.GetComponent<Collider>());

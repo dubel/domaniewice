@@ -27,7 +27,7 @@ namespace Domaniewice
         [Serializable] class KadryF { public KadrF[] kadry; }
 
         /// <summary>
-        /// Zrzuty z ekranem gry. Opcje po spacji: latarka lopata krzyz cios maska stacja rozdarcie prad0 ogien nafta kartka lampy, otworz:SKRZYDŁO, zabij:PRZEJŚCIE, wylam:PRZEJŚCIE,
+        /// Zrzuty z ekranem gry. Opcje po spacji: latarka lopata krzyz cios maska bagaznik swiatla[:dlugie] stop stacja rozdarcie prad0 ogien nafta kartka lampy, otworz:SKRZYDŁO, zabij:PRZEJŚCIE, wylam:PRZEJŚCIE,
         /// z:stoi|idzie|lezy|plonie|wylazi:x,n (dla wylazi: miejsce na szczelinie). Położenia: x, wysokość, północ.
         /// </summary>
         IEnumerator KadryFabuly()
@@ -52,6 +52,9 @@ namespace Domaniewice
                         case "lopata": f.st.lopata = true; break;
                         case "krzyz": f.st.krzyz = true; f.bohater.zar = 1; break;
                         case "maska": f.auto.Maska(true, true); break;
+                        case "bagaznik": f.auto.Klapa(true, true); break;
+                        case "swiatla": f.auto.Swiec(x.Length > 1 ? Auto.Swiatla.Drogowe : Auto.Swiatla.Mijania, true); break;
+                        case "stop": f.auto.hamuje = true; break;
                         case "stacja": f.PokazStacje(); break;
                         case "rozdarcie": (f.rozdarcie.cel, f.rozdarcie.tempo) = (1, 99); break;
                         case "prad0": dom.prad = false; break;

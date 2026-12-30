@@ -68,6 +68,7 @@ namespace Domaniewice
             };
             foreach (var u in ujecia) if (u.jedzie == 0) u.jedzie = u.czas;
             auto.Kolizje(false);
+            auto.Swiec(Auto.Swiatla.Mijania, true);
             Nastepne();
             Ustaw();
         }
@@ -110,7 +111,7 @@ namespace Domaniewice
             {
                 case "stukanie": tla.Add(stuk = dz.Rozpocznij("stukanie", 1.0f, 2.5f)); stuk.zasieg = 7; break;
                 case "dym": dymi = 0.2f; dz.Odtworz("syk_pary", auto.Silnik, 0.5f, 1.1f, 6); break;
-                case "gasnie": (jazda.cel, jazda.czas) = (0, 0.25f); if (stuk != null) (stuk.cel, stuk.czas) = (0, 0.6f); dz.Odtworz("gasnie", auto.Silnik, 1, 1, 7); dz.Odtworz("syk_pary", auto.Silnik, 0.9f, 1, 7, 1.6f); break;
+                case "gasnie": auto.Swiec(Auto.Swiatla.Zgaszone); (jazda.cel, jazda.czas) = (0, 0.25f); if (stuk != null) (stuk.cel, stuk.czas) = (0, 0.6f); dz.Odtworz("gasnie", auto.Silnik, 1, 1, 7); dz.Odtworz("syk_pary", auto.Silnik, 0.9f, 1, 7, 1.6f); break;
                 case "kwestia": f.narrator.Powiedz("intro7"); break;
                 default: dz.Odtworz(co, auto.transform.position, 0.9f, 1, 9); break;
             }
@@ -123,6 +124,7 @@ namespace Domaniewice
             Vector2 tyl = Punkt(s - ROZSTAW), przod = Punkt(s + ROZSTAW);
             Vector3 a = Swiat.Ziemia(tyl), b = Swiat.Ziemia(przod);
             auto.Jedz((a + b) / 2, Quaternion.LookRotation(b - a), Mathf.SmoothStep(0, 1, Mathf.InverseLerp(dl[^1] - PARKUJE, dl[^1], s)), s, Vector2.SignedAngle(Kierunek(s + 3), Kierunek(s)) * 1.3f, v, stuk != null ? 1 : 0);
+            auto.hamuje = u.v1 < u.v0 && t < u.jedzie && t > 0.35f;
             var (oko, na, pole) = u.kamera(t);
             var k = f.dom.kamera;
             // Statyw, ale trzymany w rękach: drobny dryf
@@ -139,7 +141,7 @@ namespace Domaniewice
         public void Zakoncz()
         {
             foreach (var x in tla) (x.cel, x.czas) = (0, 0.3f);
-            auto.Zaparkuj();
+            auto.Zaparkuj(); auto.Zeruj();
             Obraz.ciecie = true;
         }
     }

@@ -31,7 +31,7 @@ Shader "Domaniewice/Drobiny"
             static const float3 DOM_MIN = float3(-0.1, -1.0, -7.6), DOM_MAX = float3(7.3, 4.0, 0.05);
 
             struct W { float3 poz : POSITION; float2 rog : TEXCOORD0; float4 los : TEXCOORD1; };
-            struct P { float4 sv : SV_Position; float2 rog : TEXCOORD0; float2 a : TEXCOORD1; };
+            struct P { float4 sv : SV_Position; float2 rog : TEXCOORD0; float3 a : TEXCOORD1; };
 
             float3 modulo(float3 x, float3 y) { return x - y * floor(x / y); }
             float4 rzut(float3 p) { return mul(unity_MatrixVP, float4(naThree(p), 1.0)); }
@@ -75,7 +75,7 @@ Shader "Domaniewice/Drobiny"
                 }
                 bool wDomu = all(p >= DOM_MIN) && all(p <= DOM_MAX);
                 float4 sv = rzut(p); float d = sv.w, px = _RozmiarK.y * lerp(0.0016, 0.0022, mucha) * (0.6 + 0.8 * los.z) / max(d, 0.1);
-                o.a = float2((wDomu ? 0.0 : 1.0) * smoothstep(0.4, 1.0, d) * smoothstep(BOK / 2.0, 4.0, d * (1.0 - 0.5 * mucha)) * min(1.0, px * px) * lerp(0.55, 0.8, mucha), mucha);
+                o.a.xy = float2((wDomu ? 0.0 : 1.0) * smoothstep(0.4, 1.0, d) * smoothstep(BOK / 2.0, 4.0, d * (1.0 - 0.5 * mucha)) * min(1.0, px * px) * lerp(0.55, 0.8, mucha), mucha);
                 if (o.a.x > 0.004) o.sv = punkt(sv, v.rog, px);
             #elif defined(_DESZCZ)
                 const float3 PUDLO = float3(16.0, 9.0, 16.0);
@@ -90,6 +90,7 @@ Shader "Domaniewice/Drobiny"
                 p += normalize(cross(p - kamera, float3(0, 1, 0))) * v.rog.x * miekka + float3(0.015, 0.26, 0.01) * (v.rog.y * 0.5 + 0.5);
                 if (a > 0.0) o.sv = rzut(p);
                 [branch] if (_LatarkaKolor.r > 0.0 && a > 0.0) { float3 u = naThree(p), l = _LatarkaMiejsce - u; o.a.y = snop(u, 0.0, 1) / (dot(l, l) + 0.05); }
+                [branch] if (_AutoKolor.r > 0.0 && a > 0.0) { float3 u = naThree(p), kier; o.a.z = reflektory(u, 0.0, 0.0, 1, kier); }
             #else // piorun: kierunek od kamery, za wszystkim; rog.x w poprzek wstęgi, los.x jasność
                 o.a.x = los.x;
                 o.sv = rzut(kamera + v.poz * 200.0);
@@ -107,7 +108,7 @@ Shader "Domaniewice/Drobiny"
                 float a = i.a.x * smoothstep(0.5, 0.2, length(i.rog) * 0.5);
                 return float4(_Barwa * lerp(1.0, 0.03, i.a.y) * a, a);
             #elif defined(_DESZCZ)
-                return float4(_Horyzont * 1.25 + _LatarkaKolor * (0.12 * i.a.y), i.a.x * (1.0 - abs(i.rog.x)));
+                return float4(_Horyzont * 1.25 + _LatarkaKolor * (0.12 * i.a.y) + _AutoKolor * (0.12 * i.a.z), i.a.x * (1.0 - abs(i.rog.x)));
             #else
                 float x = abs(i.rog.x), rdzen = smoothstep(0.17, 0.09, x), luna = 0.05 * pow(1.0 - x, 3.0);
                 return float4(_Barwa * i.a.x * (rdzen + luna), 0.9);

@@ -394,6 +394,11 @@ def drzwi_auta(i):
     return poglos(np.tanh(1.3 * w), pogloska(.35, los, 2500), .2, .3)
 
 
+def przelacznik_auta(): los = np.random.default_rng(2630); w = np.zeros(N(.35)); dodaj(w, norm(mody(((900, 1, 160), (2100, .6, 220), (4300, .25, 320)), .08, los)), 0, .7); dodaj(w, klik(los), .004, .5); dodaj(w, klik(los), .052, .25); return w      # dźwigienka przy kierownicy, potem przekaźnik
+def bagaznik_otwarcie(): los = np.random.default_rng(2632); w = np.zeros(N(1.7)); dodaj(w, klik(los), 0, .9); dodaj(w, norm(mody(BLACHA, .4, los)), .012, .45); dodaj(w, skrzyp(.8, 160, los), .22, .30); dodaj(w, .5 * tapniecie(.3, 110, 60, .03, .06), 1.06, .6); return poglos(w, pogloska(.35, los, 2600), .16, .3)
+def bagaznik_zamkniecie(): los = np.random.default_rng(2634); w = np.zeros(N(1.)); dodaj(w, norm(tapniecie(.7, 120, 52, .03, .10) + .6 * mody(BLACHA, .7, los) + .6 * stuk(.7, 90, 2400, .02, los)), 0, 1); dodaj(w, klik(los), .02, .5); return poglos(np.tanh(1.3 * w), pogloska(.4, los, 2500), .2, .35)
+
+
 def klucz_metal(i):
     los = np.random.default_rng(2640 + i); w = np.zeros(N(1.1)); s = lambda: norm(mody(((1240, .5, 22), (2310, 1, 26), (3680, .8, 34), (5420, .5, 46), (7700, .3, 70)), .35, los, .05))
     for t, g in (((0, .8), (.07, .35), (.34, 1), (.42, .3)), ((0, .5), (.12, .5), (.24, .55), (.36, .6), (.52, 1)))[i]: dodaj(w, s(), t, g * .8); dodaj(w, klik(los), t, g * .5)
@@ -506,7 +511,7 @@ SPIS = dict(jek=(jek, 6, 0), warkot=(warkot, 3, 0), wrzask=(wrzask, 2, 0), szept
             lomot=(lomot, 5, 0), pekniecie=(pekniecie, 3, 0), wylamanie=(wylamanie, 2, 0), szyba=(szyba, 2, 0), mlotek=(mlotek, 3, 0), sypie_pyl=(sypie_pyl, 2, 0),
             zamach=(zamach, 3, 0), lopata_cialo=(lopata_cialo, 3, 0), lopata_sciana=(lopata_sciana, 2, 0), krzyz_swiatlo=(krzyz_swiatlo, 0, 1), krzyz_zapal=(krzyz_zapal, 0, 0), krzyz_gasnie=(krzyz_gasnie, 0, 0), zar=(zar, 0, 1),
             stinger=(stinger, 3, 0), dudnienie=(dudnienie, 0, 1), rozdarcie=(rozdarcie, 0, 0), pieklo=(pieklo, 0, 1), serce=(serce, 0, 1), dzwon=(dzwon, 0, 0), kroki_strych=(kroki_strych, 3, 0), prad=(prad, 2, 0), cisza_pisk=(cisza_pisk, 0, 0),
-            rozrusznik_nie=(rozrusznik_nie, 0, 0), rozrusznik_tak=(rozrusznik_tak, 0, 0), silnik=(silnik, 0, 1), odjazd=(odjazd, 0, 0), jazda=(jazda, 0, 1), stukanie=(stukanie, 0, 1), syk_pary=(syk_pary, 0, 0), gasnie=(gasnie, 0, 0), przejazd_tory=(przejazd_tory, 0, 0), maska_otwarcie=(maska_otwarcie, 0, 0), maska_zamkniecie=(maska_zamkniecie, 0, 0), drzwi_auta_otwarcie=(lambda: drzwi_auta(0), 0, 0), drzwi_auta_zamkniecie=(lambda: drzwi_auta(1), 0, 0), klucz_metal=(klucz_metal, 2, 0),
+            rozrusznik_nie=(rozrusznik_nie, 0, 0), rozrusznik_tak=(rozrusznik_tak, 0, 0), silnik=(silnik, 0, 1), odjazd=(odjazd, 0, 0), jazda=(jazda, 0, 1), stukanie=(stukanie, 0, 1), syk_pary=(syk_pary, 0, 0), przelacznik_auta=(przelacznik_auta, 0, 0), bagaznik_otwarcie=(bagaznik_otwarcie, 0, 0), bagaznik_zamkniecie=(bagaznik_zamkniecie, 0, 0), gasnie=(gasnie, 0, 0), przejazd_tory=(przejazd_tory, 0, 0), maska_otwarcie=(maska_otwarcie, 0, 0), maska_zamkniecie=(maska_zamkniecie, 0, 0), drzwi_auta_otwarcie=(lambda: drzwi_auta(0), 0, 0), drzwi_auta_zamkniecie=(lambda: drzwi_auta(1), 0, 0), klucz_metal=(klucz_metal, 2, 0),
             menu_ruch=(menu_ruch, 0, 0), menu_wybor=(menu_wybor, 0, 0), kartka=(kartka, 2, 0), podnies=(podnies, 2, 0), zegar_tik=(zegar_tik, 0, 0), oddech_szybki=(oddech_szybki, 0, 1), stekniecie=(stekniecie, 3, 0),
             muz_menu=(muz_menu, 0, 1), muz_wieczor=(muz_wieczor, 0, 1), muz_szturm=(muz_szturm, 0, 1), muz_swit=(muz_swit, 0, 0), muz_koniec=(muz_koniec, 0, 0))
 GLOSNOSC = dict(muz_menu=-20, muz_wieczor=-22, muz_szturm=-15, muz_swit=-19, muz_koniec=-19)      # muzyka: LUFS; reszta: szczyt -1 dBFS

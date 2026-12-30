@@ -191,7 +191,7 @@ namespace Domaniewice
             foreach (var g in stos) if (g) Destroy(g);
             stos.Clear();
             lopataWSieni.SetActive(true);
-            auto.Maska(false, true); auto.cewka.SetActive(false);
+            auto.Zeruj(); auto.cewka.SetActive(false);
             foreach (var s in dom.skrzydla.lista) s.drga = 0;
             dom.skrzydla.Krok(0, true);
             ekran.Pokaz(false); ekran.Kartka(null); ekran.Praca(null);

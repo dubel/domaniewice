@@ -51,7 +51,7 @@ namespace Domaniewice
             (tr.mapa, ma.tryby) = (ma, tr);
             (tr.dom, tr.spacer, tr.menu, tr.glowne, we.tryby) = (dom, sp, me, mg, tr);
             tr.gameObject.SetActive(false); // włącza Wejscie, gdy to nie tryb narzędzi
-            Fabula_(dom, sp, me, Auto_(), tr);
+            Fabula_(dom, sp, me, Auto_(dom, sp), tr);
             foreach (var x in new UnityEngine.Object[] { dz, we }) EditorUtility.SetDirty(x);
         }
 

@@ -2,7 +2,7 @@
 
     CZAS=600 narzedzia/lim.sh blender -b --python narzedzia/thalia.py -- <Thalia.glb>
 
-Skaluje do 4,26 m (prawdziwe 4,17 ustawia Edytor/DodatkiAuto.cs, bo komora silnika jest wymierzona w tej skali), wydziela otwieraną maskę i koła, dorabia komorę silnika z cewką zapłonową, ramki i tablice rejestracyjne,
+Skaluje do 4,26 m (prawdziwe 4,17 ustawia Edytor/DodatkiAuto.cs, bo komora silnika jest wymierzona w tej skali), wydziela otwieraną maskę, klapę bagażnika i koła, dorabia komorę silnika z cewką zapłonową, bagażnik z zawartością, żarniki lamp, ramki i tablice rejestracyjne,
 liczy zasłonięcie na wierzchołkach i cień pod autem. Wynik w build/thalia/ (poza gitem), wczytuje go Edytor/Dodatki.cs."""
 import math
 import os
@@ -54,6 +54,10 @@ for o in list(ob):
         continue
     if "Lanterna" in (o.data.materials[0].name if o.data.materials else "") and o.data.vertices[0].co.y < 0:
         o.data.materials[0] = material("klosz")  # klosze przednie są bezbarwne, tekstura należy do tylnych
+    elif o.name.startswith(("Mesh40_Carro_Metal_V", "Mesh77_Carro_Metal_V", "Mesh42_Carro_Metal_V", "Mesh79_Carro_Metal_V")):
+        o.data.materials[0] = material("lampa_stop")  # wkłady świateł hamowania za czerwonym kloszem
+    elif "Vermelho" in o.name and "Vermelho_1" not in o.name:
+        o.data.materials[0] = material("lampa_tyl")
 
 # ---------- maska: blacha dostaje grubość i żebra od spodu
 maska = next(o for o in ob if o.name.startswith("Mesh6_Carro_Pintura"))
@@ -68,6 +72,65 @@ for v in spod.vertices:
     c.x *= 0.955
     c.y = -1.54 + (c.y + 1.54) * 0.95
 dodaj(spod, "mata", "maska", False)
+
+# ---------- klapa bagażnika: blacha, znaczek i chromowana listwa, od spodu wykładzina
+ZAWIAS_TYL = (0.0, 1.61, 1.03)
+klapa = next(o for o in ob if o.name.startswith("Mesh10_Carro_Pintura"))
+listwa = next(o for o in ob if o.name.startswith("Mesh11_Carro_Cromado"))
+b = bmesh.new()
+b.from_mesh(listwa.data)
+tyl = b.copy()
+bmesh.ops.delete(tyl, geom=[f for f in tyl.faces if f.calc_center_median().y < 1.5], context="FACES")
+bmesh.ops.delete(b, geom=[f for f in b.faces if f.calc_center_median().y > 1.5], context="FACES")
+me = listwa.data.copy()
+tyl.to_mesh(me)
+b.to_mesh(listwa.data)
+tyl.free()
+b.free()
+na_klapie = [bpy.data.objects.new("listwa_tyl", me)]
+bpy.context.scene.collection.objects.link(na_klapie[0])
+for o in list(ob):
+    if o is klapa or o.name.startswith(("Mesh20_Carro_Plastico", "pCube1", "polySurface115", "polySurface116", "polySurface117")):
+        ob.remove(o)
+        na_klapie.append(o)
+for o in na_klapie:
+    o["czesc"] = "klapa"
+    nowe.append(o)
+spod = klapa.data.copy()
+for v in spod.vertices:
+    c = v.co
+    c.x *= 0.955
+    c.y -= 0.026
+    c.z = 0.83 + (c.z - 0.83) * 0.94 - 0.012
+dodaj(spod, "mata", "klapa", False)
+
+# ---------- bagażnik: wykładzina, nadkola, koło zapasowe pod podłogą i to, co wozi się latami
+BY0, BY1, BZ = 1.02, 1.93, 0.40
+pudelko((0, (BY0 + BY1) / 2, BZ - 0.01), (1.16, BY1 - BY0, 0.02), "wykladzina", 0)
+pudelko((0, BY0, 0.70), (1.16, 0.02, 0.62), "wykladzina", 0)
+pudelko((0, BY1 + 0.005, 0.52), (1.16, 0.03, 0.24), "plastik", 0.004)
+for s in (-1, 1):
+    pudelko((s * 0.58, (BY0 + BY1) / 2, 0.66), (0.02, BY1 - BY0, 0.54), "wykladzina", 0)
+    walec((s * 0.60, 1.13, 0.36), (s * 0.44, 1.13, 0.36), 0.30, "wykladzina", n=32)  # nadkole
+    waz([(s * 0.50, 1.60, 0.99), (s * 0.50, 1.50, 0.97), (s * 0.50, 1.35, 0.86)], 0.008, "czarny")  # ramię zawiasu
+pudelko((0, 1.945, 0.655), (0.10, 0.02, 0.035), "alu", 0.004)  # rygiel zamka
+# trójkąt ostrzegawczy w pudełku, lewarek, linka holownicza z hakami, kanister
+pudelko((-0.02, 1.87, BZ + 0.025), (0.46, 0.055, 0.05), "czerwony", 0.008)
+pudelko((0.36, 1.50, BZ + 0.055), (0.10, 0.30, 0.11), "zeliwo", 0.01)
+walec((0.36, 1.37, BZ + 0.12), (0.36, 1.66, BZ + 0.12), 0.012, "alu")
+zwoj = []
+for i in range(64):
+    a = i * 0.62
+    zwoj.append((0.12 + (0.115 + 0.012 * math.sin(i * 1.7)) * math.cos(a), 1.62 + (0.09 + 0.010 * math.cos(i * 2.3)) * math.sin(a), BZ + 0.012 + 0.030 * i / 63 + 0.006 * math.sin(i * 0.9)))
+waz(zwoj, 0.0075, "linka", "linka")
+for s in (0, 1):  # haki
+    x, y = 0.10 + 0.16 * s, 1.74 + 0.03 * s
+    waz([(x, y, BZ + 0.03), (x + 0.03, y + 0.01, BZ + 0.035), (x + 0.055, y, BZ + 0.035), (x + 0.05, y - 0.035, BZ + 0.035), (x + 0.02, y - 0.035, BZ + 0.035)], 0.007, "alu", "linka")
+pudelko((-0.35, 1.52, BZ + 0.15), (0.15, 0.31, 0.29), "kanister", 0.03, "kanister")
+for d in (-0.05, 0.05):
+    pudelko((-0.35 + d * 0.8, 1.50, BZ + 0.315), (0.014, 0.16, 0.03), "kanister", 0.006, "kanister")
+walec((-0.35, 1.635, BZ + 0.29), (-0.35, 1.665, BZ + 0.325), 0.026, "plastik", czesc="kanister")
+pudelko((0.02, 1.20, BZ + 0.10), (0.34, 0.20, 0.20), "karton", 0.004, "karton")  # karton z drobiazgami
 
 # ---------- koła: osobne części, żeby się kręciły i skręcały
 def ma(o, *n):
@@ -176,6 +239,15 @@ walec((0.50, -1.785, 0.735), (-0.30, -1.785, 0.735), 0.0045, "plastik")  # podp�
 # podpórka w pozycji podniesionej, pokazuje się razem z otwartą maską
 walec((0.50, -1.785, 0.735), (0.44, -1.62, 1.37), 0.0045, "plastik", czesc="podporka")
 
+# ---------- żarniki: jasne krążki za kloszem, w miejscu odbłyśnika
+przody = siatka.zaslony([o for o in ob if ma(o, "Carro_Metal_Farol") or o.data.materials[0].name == "klosz"])
+for s in (-1, 1):
+    for x, z, r in ((0.655, 0.70, 0.052), (0.535, 0.675, 0.040)):
+        h = przody.ray_cast(Vector((s * x, -3, z)), Vector((0, 1, 0)))[0]
+        y = (h.y if h else -1.80) - 0.012
+        print("[thalia] żarnik", s * x, round(y, 3), z)
+        walec((s * x, y, z), (s * x, y - 0.006, z), r, "lampa_przod", n=28)
+
 # ---------- tablice: ramka, blacha, przetłoczenie daje tekstura
 drzewo = siatka.zaslony([o for o in ob if "Vidro" not in o.data.materials[0].name])
 
@@ -216,13 +288,15 @@ tablica(0.42, 1, "tył")
 
 # ---------- zapis
 kadlub = [o for o in ob if len(o.data.polygons)] + [o for o in nowe if o["czesc"] == "kadlub"]
-pelne = [o for o in kadlub + [maska] + [k for _, l in kola.values() for k in l] if not any(x in o.data.materials[0].name for x in ("Vidro", "zbiorniczek"))]
-bez_maski = siatka.zaslony([o for o in pelne if o is not maska], 0.0)
+pelne = [o for o in kadlub + [maska] + na_klapie + [k for _, l in kola.values() for k in l] if not any(x in o.data.materials[0].name for x in ("Vidro", "zbiorniczek"))]
+bez_maski = siatka.zaslony([o for o in pelne if o is not maska and o not in na_klapie], 0.0)
 wszystko = siatka.zaslony(pelne, 0.0)
-# Pod zamkniętą maską i tak nic nie widać, więc komora liczy się przy otwartej
+# Pod zamkniętą maską i klapą i tak nic nie widać, więc komora i bagażnik liczą się przy otwartych
 siatka.zapisz(os.path.join(CEL, "thalia"), [
     ("kadlub", (0, 0, 0), kadlub),
     ("maska", ZAWIAS, [o for o in nowe if o["czesc"] == "maska"]),
+    ("klapa", ZAWIAS_TYL, [o for o in nowe if o["czesc"] == "klapa"]),
+    *[(n, (0, 0, 0), [o for o in nowe if o["czesc"] == n]) for n in ("linka", "kanister", "karton")],
     ("podporka", (0, 0, 0), [o for o in nowe if o["czesc"] == "podporka"]),
     *((n, tuple(float(x) for x in s), l) for n, (s, l) in kola.items()),
 ], bez_maski, 36)

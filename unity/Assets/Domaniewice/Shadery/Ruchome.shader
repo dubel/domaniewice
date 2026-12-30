@@ -18,6 +18,8 @@ Shader "Domaniewice/Ruchome"
         _Trafienie ("Błysk trafienia", Float) = 0
         _Kruchosc ("Rozmiar płatów spalania [1/m]", Float) = 9
         _WDloni ("W dłoni: głębia tuż przed kamerą, więc nie wchodzi w ściany", Float) = 0
+        _Os ("Oś części w układzie auta: brud układa się wzdłuż całego nadwozia", Vector) = (0,0,0,0)
+        _Odbija ("Odbija własne otoczenie auta (Potok/Reflektory)", Float) = 0
         [HideInInspector] _Cull ("", Float) = 2
         [HideInInspector] _Zapis ("", Float) = 1
         [HideInInspector] _Zr ("", Float) = 1
@@ -31,8 +33,8 @@ Shader "Domaniewice/Ruchome"
     Texture2D _Mapa, _MapaNormalna, _MapaORM; SamplerState sampler_Mapa;
     cbuffer UnityPerMaterial
     {
-        float4 _Kolor, _Swiecenie;
-        float _Metal, _Szorstkosc, _SilaNormalnej, _Lakier, _Brud, _Zar, _Trafienie, _Kruchosc, _WDloni;
+        float4 _Kolor, _Swiecenie, _Os;
+        float _Metal, _Szorstkosc, _SilaNormalnej, _Lakier, _Brud, _Zar, _Trafienie, _Kruchosc, _WDloni, _Odbija;
     };
     #pragma shader_feature_local _SKORA
     struct Wierzcholek
@@ -45,6 +47,21 @@ Shader "Domaniewice/Ruchome"
     float4 rzut(float3 poz) { return mul(unity_MatrixVP, float4(mul(unity_ObjectToWorld, float4(poz, 1.0)).xyz, 1.0)); }
     // Płonąca postać znika płatami; brzeg płata żarzy się
     float plat(float3 lokalnie) { return szum3(lokalnie * _Kruchosc) * 0.65 + szum3(lokalnie * _Kruchosc * 3.1 + 7.0) * 0.35; }
+
+    // Otoczenie auta zdjęte z jego środka w sześć stron (Potok/Reflektory.cs); poprawka na to, że odbija blacha, a nie środek auta
+    Texture2DArray<float4> _AutoOdbicie; float4 _AutoSrodek; float _AutoOdbicieWl; // w = wysokość środka nad gruntem
+    float3 otoczenieAuta(float3 p, float3 r, float szorstkosc) // układ Unity
+    {
+        const float R = 6.0; float3 q = p - _AutoSrodek.xyz;
+        float b = dot(q, r), t = -b + sqrt(max(b * b - dot(q, q) + R * R, 0.0));
+        if (r.y < -0.02) t = min(t, max(-(q.y + _AutoSrodek.w) / r.y, 0.05));
+        float3 d = q + r * t, m = abs(d), f, g = float3(0, 1, 0); float strona;
+        if (m.x >= m.y && m.x >= m.z) { f = float3(sign(d.x), 0, 0); strona = d.x > 0.0 ? 0.0 : 1.0; }
+        else if (m.y >= m.z) { f = float3(0, sign(d.y), 0); g = float3(0, 0, 1); strona = d.y > 0.0 ? 2.0 : 3.0; }
+        else { f = float3(0, 0, sign(d.z)); strona = d.z > 0.0 ? 4.0 : 5.0; }
+        float2 uv = float2(dot(d, cross(g, f)), dot(d, g)) / (dot(d, f) * 1.02) * 0.5 + 0.5;
+        return _AutoOdbicie.SampleLevel(s_linear_clamp_sampler, float3(uv, strona), 9.0 * szorstkosc * (2.0 - szorstkosc)).rgb;
+    }
     ENDHLSL
 
     SubShader
@@ -116,22 +133,24 @@ Shader "Domaniewice/Ruchome"
                 float brud = 0.0, lakier = _Lakier;
                 [branch] if (_Brud > 0.0)
                 {
-                    float3 l = i.lok; float sz = szum3(l * 7.0) * 0.5 + szum3(l * 23.0) * 0.3 + szum3(l * 71.0) * 0.2;
+                    float3 l = i.lok + _Os.xyz; float sz = szum3(l * 7.0) * 0.5 + szum3(l * 23.0) * 0.3 + szum3(l * 71.0) * 0.2;
                     float dol = smoothstep(0.62, 0.12, l.y + 0.35 * (sz - 0.5)), prysk = smoothstep(0.66, 0.80, szum3(l * 420.0) * 0.7 + szum3(l * 170.0) * 0.3 + 0.28 * smoothstep(0.75, 0.2, l.y) - 0.12);
                     float gora = saturate(nG.y) * (0.05 + 0.08 * sz), smuga = smoothstep(0.55, 0.9, szum(float2((l.x + l.z) * 34.0, l.y * 2.2))) * saturate(1.0 - abs(nG.y)) * 0.035; // zacieki po deszczu
                     brud = saturate(dol * (0.30 + 0.75 * sz) + 0.40 * prysk * smoothstep(0.85, 0.25, l.y) + gora + smuga) * _Brud;
                 }
-                k.rgb = lerp(k.rgb, float3(0.105, 0.082, 0.060), brud); metal *= 1.0 - brud; szorstkosc = lerp(szorstkosc, 0.93, brud); lakier *= 1.0 - brud;
+                k.rgb = lerp(k.rgb, float3(0.105, 0.082, 0.060), brud); metal *= 1.0 - brud; szorstkosc = lerp(szorstkosc, 0.93, brud); lakier *= 1.0 - brud * brud; // cienki kurz przygasza bazę, a lakier pod nim dalej lśni
 
                 // Odcięcie szorstkością tam, gdzie wypukłość jest mniejsza od piksela: inaczej lakier iskrzy
                 float3 dn = max(abs(ddx(nG)), abs(ddy(nG))); szorstkosc = min(1.0, sqrt(szorstkosc * szorstkosc + min(0.18, dot(dn, dn) * 0.5)));
                 Material_ mat; mat.barwa = k.rgb; mat.metal = metal; mat.szorstkosc = max(szorstkosc, 0.045); mat.ziarno = ziarnoPiksela(i.sv.xy, _Klatka); mat.cienLatarki = _WDloni > 0.0 ? 0.10 : 1.0;
                 float3 irr = swiatloSond(p + nG * 0.12, n) * ao * przyciemnienieSieni(p), rozproszone, polysk;
+                if (_Odbija * _AutoOdbicieWl > 0.0) wlasneOdbicie = float4(otoczenieAuta(naThree(p), naThree(reflect(-v, n)), mat.szorstkosc), 1.0);
                 oswietl(mat, p, n, v, irr, rozproszone, polysk);
                 polysk *= lerp(1.0, saturate(ao * 1.6), 0.8);
                 [branch] if (lakier > 0.0) // gładka warstwa na metalicznej bazie: odbija niebo i dom, a bazie zabiera tyle samo
                 {
-                    Material_ cc = mat; cc.barwa = 0.0; cc.metal = 0.0; cc.szorstkosc = 0.07; float3 zero, odbicie;
+                    Material_ cc = mat; cc.barwa = 0.0; cc.metal = 0.0; cc.szorstkosc = 0.05; float3 zero, odbicie;
+                    if (_Odbija * _AutoOdbicieWl > 0.0) wlasneOdbicie = float4(otoczenieAuta(naThree(p), naThree(reflect(-v, nG)), 0.0), 1.0);
                     oswietl(cc, p, nG, v, irr, zero, odbicie);
                     float fr = 0.04 + 0.96 * pow(1.0 - saturate(dot(nG, v)), 5.0);
                     rozproszone *= 1.0 - lakier * fr; polysk = polysk * (1.0 - lakier * fr) + lakier * odbicie * saturate(ao * 1.6);

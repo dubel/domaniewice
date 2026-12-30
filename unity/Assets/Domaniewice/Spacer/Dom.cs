@@ -24,6 +24,8 @@ namespace Domaniewice
         [NonSerialized] public Func<Skrzydla.Skrzydlo, bool> przechwyc;
         /// <summary>Użycie rzeczy, którą trzeba przytrzymać</summary>
         [NonSerialized] public Action<Celownik.Rzecz> praca;
+        /// <summary>Thalia na podwórku, jeśli jest w scenie</summary>
+        [NonSerialized] public Auto auto;
         /// <summary>Krótki napis dla gracza</summary>
         public event Action<string> komunikat;
 
@@ -134,6 +136,9 @@ namespace Domaniewice
             else if (c?.rzecz != null) { if (c.rzecz.trzymaj > 0 && praca != null) praca(c.rzecz); else c.rzecz.uzyj(); }
             else if (c != null && przechwyc?.Invoke(c.skrzydlo) != true) Przelacz(c.skrzydlo);
         }
+
+        /// <summary>Światła auta, gdy stoi się przy nim</summary>
+        public void PrzelaczAuto() { if (auto && auto.Obok(kamera.transform.position)) auto.Przelacz(); }
 
         public void Przelacz(Skrzydla.Skrzydlo s)
         {

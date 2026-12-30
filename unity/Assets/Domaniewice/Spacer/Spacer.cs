@@ -6,8 +6,8 @@ namespace Domaniewice
 {
     /// <summary>
     /// Chodzenie z pierwszej osoby i sterowanie (parametry z web/walk.js, klawisze jak na stronie).
-    /// WASD i mysz, Shift bieg, C kucanie, E użyj, L żarówka w izbie, G latarka, T pora dnia, P pogoda, M dźwięk, Tab mapa (Mapa.cs), Esc menu.
-    /// Pad: gałki, LT albo L3 bieg, B kucanie, A użyj, X żarówka, Y pora, RB pogoda, LB dźwięk, krzyżak w dół latarka, View mapa, Menu.
+    /// WASD i mysz, Shift bieg, C kucanie, E użyj, L żarówka w izbie, G latarka, H światła auta, T pora dnia, P pogoda, M dźwięk, Tab mapa (Mapa.cs), Esc menu.
+    /// Pad: gałki, LT albo L3 bieg, B kucanie, A użyj, X żarówka, Y pora, RB pogoda, LB dźwięk, krzyżak w dół latarka, w lewo światła auta, View mapa, Menu.
     /// </summary>
     [RequireComponent(typeof(CharacterController))]
     public class Spacer : MonoBehaviour
@@ -94,6 +94,7 @@ namespace Domaniewice
                     if (k.cKey.wasPressedThisFrame) kucanie = !kucanie;
                     if (k.eKey.wasPressedThisFrame) dom.Uzyj();
                     if (k.lKey.wasPressedThisFrame) dom.PrzelaczLampe();
+                    if (k.hKey.wasPressedThisFrame) dom.PrzelaczAuto();
                     if (k.mKey.wasPressedThisFrame) dom.PrzelaczDzwiek();
                     if (k.gKey.wasPressedThisFrame && (!fabula || maLatarke)) dom.efekty.PrzelaczLatarke();
                     if (!fabula)
@@ -127,6 +128,7 @@ namespace Domaniewice
                     if (p.buttonSouth.wasPressedThisFrame) dom.Uzyj();
                     if (p.buttonWest.wasPressedThisFrame) dom.PrzelaczLampe();
                     if (p.dpad.down.wasPressedThisFrame && (!fabula || maLatarke)) dom.efekty.PrzelaczLatarke();
+                    if (p.dpad.left.wasPressedThisFrame) dom.PrzelaczAuto();
                     if (!fabula) // w fabule barki i spusty należą do łopaty i krzyża
                     {
                         if (p.buttonNorth.wasPressedThisFrame) dom.NastepnaPora();

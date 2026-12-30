@@ -354,5 +354,31 @@ Shader "Domaniewice/Obraz"
             }
             ENDHLSL
         }
+        Pass // to samo dla reflektorów auta: próbki tylko tam, gdzie promień oka przechodzi przez pudło wiązki
+        {
+            Name "SnopAuta"
+            Blend One One, Zero One
+            HLSLPROGRAM
+            #pragma vertex w
+            #include "Latarka.hlsl"
+            Texture2D<float> _Glebia; float4x4 _Odwrotna; float3 _Oko; float _Klatka, _AutoGestosc;
+            float4 f(P i) : SV_Target
+            {
+                const int KROKI = 14; const float3 LO = float3(-9.0, -1.2, 0.0), HI = float3(9.0, 3.6, 26.0);
+                float4 s = mul(_Odwrotna, float4(i.uv * 2.0 - 1.0, _Glebia.Load(int3(i.sv.xy, 0)), 1.0));
+                float3 d = s.xyz / s.w - _Oko, o = _Oko - 0.5 * (_AutoLampy[0].xyz + _AutoLampy[1].xyz); float dl = length(d), ziarno = ziarnoPiksela(i.sv.xy, _Klatka), suma = 0.0; d /= dl;
+                float3x3 A = float3x3(_AutoOsie[0].xyz, _AutoOsie[1].xyz, _AutoOsie[2].xyz);
+                float3 oA = mul(A, o), dA = mul(A, d), a = (LO - oA) / dA, b = (HI - oA) / dA, m = min(a, b), n = max(a, b);
+                float od = max(max(m.x, m.y), max(m.z, 0.0)), doo = min(min(n.x, n.y), min(n.z, dl));
+                if (doo <= od) return 0.0;
+                for (int k = 0; k < KROKI; ++k)
+                {
+                    float3 x; float t = lerp(od, doo, (k + ziarno) / KROKI);
+                    suma += reflektory(_Oko + d * t, 0.0, ziarno, 1, x);
+                }
+                return float4(_AutoKolor * (suma * (doo - od) / KROKI * _AutoGestosc / (4.0 * 3.14159265)), 0.0);
+            }
+            ENDHLSL
+        }
     }
 }

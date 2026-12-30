@@ -177,17 +177,32 @@ float3 odbicieLatarki(float3 p, float3 n, uint izba)
     return _OdbicieKolor * (max(dot(-l, naThree(_OdbicieNormalna)), 0.0) * max(dot(n, l) * 0.9 + 0.1, 0.0) / (r2 + _OdbiciePromien2) + (izba < 3 ? 0.03 : 0.0));
 }
 
+// Tylne lampy auta: czerwona poświata na betonie i trawie za zderzakiem
+float3 swiatloTylu(float3 p, float3 n)
+{
+    [branch] if (_AutoTyl.r <= 0.0) return 0.0;
+    float3 d = naThree(_AutoTylMiejsce) - p; float r2 = dot(d, d); float3 l = d / sqrt(r2 + 1e-6);
+    return _AutoTyl * (max(dot(n, l) * 0.9 + 0.1, 0.0) * saturate(dot(l, naThree(_AutoOsie[2].xyz)) * 1.6 + 0.35) / (r2 + 0.15));
+}
+
+static float4 wlasneOdbicie = 0.0; // rgb: otoczenie odbite w lakierze auta, a: czy jest (Ruchome.shader)
+
 // p, n, v w układzie three; irr: irradiancja wypalona. rozproszone i polysk osobno, bo szyba tłumi tylko pierwsze
 void oswietl(Material_ m, float3 p, float3 n, float3 v, float3 irr, out float3 rozproszone, out float3 polysk)
 {
     uint nr = ktoraIzba(p, v);
-    float3 po = dro(irr) + swiatloLodowki(p, n) + swiatloOgnia(p, n) + swiatloNafty(p, n) + swiatloTelewizora(p, n) + odbicieLatarki(p, n, nr) + swiatloPiekla(p, n, nr) + swiatloPunktu(p, n), latarka = 0.0, dl = 0.0;
+    float3 po = dro(irr) + swiatloLodowki(p, n) + swiatloOgnia(p, n) + swiatloNafty(p, n) + swiatloTelewizora(p, n) + odbicieLatarki(p, n, nr) + swiatloPiekla(p, n, nr) + swiatloPunktu(p, n) + swiatloTylu(p, n), latarka = 0.0, dl = 0.0, auto_ = 0.0, da = 0.0;
     [branch] if (_LatarkaKolor.r > 0.0)
     {
         dl = naThree(_LatarkaMiejsce) - p; float r2 = dot(dl, dl); dl /= sqrt(r2 + 1e-6);
         float nl = dot(n, dl);
         if (nl > 0.0) latarka = _LatarkaKolor * (nl / (r2 + 0.01) * m.cienLatarki * snop(naThree(p + n * (0.004 + 0.003 * sqrt(r2))), m.ziarno, 4));
         po += latarka;
+    }
+    [branch] if (_AutoKolor.r > 0.0 && nr == 3)
+    {
+        auto_ = _AutoKolor * reflektory(naThree(p + n * 0.03), naThree(n), m.ziarno, 4, da); da = naThree(da);
+        po += auto_;
     }
     float2 dfg = _Dfg.SampleLevel(s_linear_clamp_sampler, float2(m.szorstkosc, saturate(dot(n, v))), 0).rg;
     float ess = dfg.x + dfg.y;
@@ -202,9 +217,11 @@ void oswietl(Material_ m, float3 p, float3 n, float3 v, float3 irr, out float3 r
     float3 blask = _Odbicia.SampleLevel(s_linear_clamp_sampler, float4(d, nr), MAKS_LOD * m.szorstkosc * (2.0 - m.szorstkosc)).rgb;
     float otoczenie = PI * luminancja(_Odbicia.SampleLevel(s_linear_clamp_sampler, float4(n, nr), MAKS_LOD).rgb);
     blask *= saturate(luminancja(irr) / max(otoczenie, 1e-4)); // okluzja: mapa zdjęta jest w otwartym miejscu
+    if (wlasneOdbicie.a > 0.0) blask = wlasneOdbicie.rgb; // zdjęte przy samym aucie, więc bez poprawki na okluzję
     polysk = blask * lerp(fss, m.barwa * dfg.x + dfg.y, m.metal);
 
     if (latarka.r > 0.0) polysk += latarka * ggx(dl, v, n, lerp(F0, m.barwa, m.metal), m.szorstkosc);
+    if (auto_.r > 0.0) polysk += auto_ * ggx(da, v, n, lerp(F0, m.barwa, m.metal), max(m.szorstkosc, 0.12));
     if (nr < 2 && _ZarowkaMoc[nr].r > 0.0) // odblask żarówki; w cieniu lightmapa jest ciemniejsza, niż dałaby sama żarówka
     {
         float3 z = ZAROWKA[nr] - p; float d2 = dot(z, z); float3 l = z / sqrt(d2);
