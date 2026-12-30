@@ -118,6 +118,17 @@ Stacja kolejowa (`blender/stacja.py`) ma własny układ: s wzdłuż torów, t w 
 
 Powtarzalność łamie `web/materialy.js: odmiana`: zmiana odcienia i jasności w skali metrów, kurz na poziomych płaszczyznach, wytarte ścieżki na podłodze. Kosztuje kilka działań w shaderze, bez nowych tekstur.
 
+## Prawdziwa okolica (tylko lokalnie)
+
+Prawdziwe położenie stacji względem domu zdradzałoby, gdzie dom stał, dlatego w repo jest sam kod, a układ leży w `build/okolica/`, poza gitem. Bez niego wszystko działa jak dotąd.
+
+- `uklad.json` (zmienna `OKOLICA` przy `blender/dom.py`), osie Blendera, metry: `stacja {S, O, pas}`, `siatka_pola {zachod, wschod, poludnie, polnoc}` (odcinki `[od, do, ile]`), `srodek` (ku niemu patrzy ściana lasu), `drogi [{rodzaj: asfalt|polna|sciezka, szer, p}]`, `przejazd {s, droga}`, `budynki [{rodzaj, x, y, kat, l, w, ziarno}]`, `ploty`, `slupy`, `drzewa [{gatunek, x, y, skala, ziarno}]`, `kapliczka [x, y, kąt]`, `wierzba [x, y]`, `las [{p, h, w}]`.
+- `swiat.json` dla Unity (`Spacer/Swiat.cs`): `S, O` torów, `trasa` auta co 2 m do postoju, `granice` świata, `nazwy` i `miejsca` (gdzie stanąć i na co patrzeć), `mapa` (okno mapy w prawdziwych osiach), `polnoc` (obrót osi gry względem północy), `ramka` (dopisuje ją generator mapy).
+- `mapa.json`: dane dla `narzedzia/mapa_samochodowa.py`, które rysuje `mapa.png` w stylu atlasu samochodowego z lat 90.
+- Tekstury: `narzedzia/okolica_tekstury.py`, scena: `blender/okolica.py`. Bake: `SCENA=` i `BAKE=` dla `bake.sh`, `warianty.sh`, `podmien.sh`; wynik w `build/okolica/bake`. Gdy tam jest, `unity_dane.mjs`, `Import.cs` i `make unity` biorą go zamiast `build/bake/dom`. Strona zawsze powstaje z `build/bake/dom`.
+
+Buildu Unity z okolicą nie publikować: zawiera `swiat.json` i mapę. Budynki mają z mapy tylko obrys, elewacje i dachy są zmyślone.
+
 ## Parametry i klawisze
 
 Parametry URL są opisane na początku `web/main.js`. Klawisze: WASD lub strzałki, Shift bieg, C kucanie, F obraz filmowy lub surowy, K kamera z 2013, E drzwi, okna, włączniki i ogień w piecu, L światło w izbie, T pora dnia, P pogoda, M dźwięk, H panel techniczny, Q skala renderowania, `[` `]` ekspozycja, 1–3 tryby podglądu światła, Esc koniec.

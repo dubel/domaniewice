@@ -56,6 +56,7 @@ Kształt pochodzi z rekonstrukcji SfM klatek nagrań (model frontu 108 klatek, t
 - Wymiary budynku i układ torów zmierzone ze współczesnych zdjęć na wolnej licencji, OpenStreetMap i ortofotomapy (błąd dopasowania: mediana 2,9 px).
 - Stan jest mieszany: dzisiejsza cegła, zamurowane okna skrzydła i perony, bez graffiti, plakatów, krat i anten. W 2013 stacja mogła mieć inne perony.
 - Bok i tył od placu są na zdjęciach częściowo zasłonięte; układ okien tylnej ściany to po części domysł.
+- W lokalnej wersji Unity stacja stoi na swoim prawdziwym miejscu, z drogą, zabudową, kapliczką i wierzbą; dane leżą poza repo (docs/POTOK.md, „Prawdziwa okolica”). Obrysy domów i drogi są z OpenStreetMap, wygląd budynków, kapliczka i wierzba są zmyślone.
 - Dwa wagony na bocznicy, skrzynka pocztowa i ławki to rekwizyty. Nastawni nie ma, bo nie znam jej wyglądu.
 
 ## Pytania do rodziny

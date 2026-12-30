@@ -67,7 +67,7 @@ Budynek jest zbudowany od zera w `blender/stacja.py`, a tekstury cegły powstaj�
 | Źródło | Licencja | Do czego |
 | --- | --- | --- |
 | Zdjęcia stacji Domaniewice, Grzegorz W. Tężycki, [Wikimedia Commons](https://commons.wikimedia.org/wiki/Category:Domaniewice_train_station_in_Kr%C4%99pa) | CC BY-SA 4.0, jedno CC BY 4.0 | wymiary elewacji, kolory, detal |
-| [OpenStreetMap](https://www.openstreetmap.org/copyright), © autorzy OpenStreetMap | ODbL | przebieg torów, perony, rozjazdy |
+| [OpenStreetMap](https://www.openstreetmap.org/copyright), © autorzy OpenStreetMap | ODbL | przebieg torów, perony, rozjazdy; w lokalnej wersji Unity także drogi, obrysy budynków i mapa okolicy |
 | [Geoportal](https://www.geoportal.gov.pl) (GUGiK): numeryczny model terenu, ortofotomapa | dane otwarte | wysokość terenu, plac i drzewa |
 
 ## Muzyka trailera

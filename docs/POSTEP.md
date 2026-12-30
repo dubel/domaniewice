@@ -31,6 +31,7 @@ Plik do wznowienia pracy po utracie kontekstu. Potok: docs/POTOK.md, założenia
 - [x] Unity: spokojniejszy wiatr w koronach, sztywne zaschłe pnącza.
 - [x] Unity: animowany ekran tytułowy z opcjami i trybami, Thalia na podwórku.
 - [x] Unity: tryb fabularny „16:10” (docs/FABULA.md); 258 prób na Linuksie, próby fabuły i menu także na buildzie dla Windows.
+- [x] Unity: prawdziwa okolica z prywatnego układu (droga, tory, stacja, domy, kapliczka, wierzba), dojście na stację pieszo, mapa samochodowa z szybką podróżą, pomijalna czołówka z awarią auta. Opis w docs/FABULA.md i docs/POTOK.md.
 - [ ] Tryb fabularny: odsłuchać dźwięki i głos (nikt ich jeszcze nie słyszał), przejść całość ręcznie, ewentualnie podmienić model zombie.
 - [ ] Mgła na stronie zasłania sąsiednią izbę widzianą przez drzwi; w Unity poprawione (`Obraz.shader`, przejście Mgla), w `web/post.js` jeszcze nie.
 - [ ] Dalej: punkt 7 w docs/RAPORT.md (zdjęcia z bliska), kałuże i krople na szybach.

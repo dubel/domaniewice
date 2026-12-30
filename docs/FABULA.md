@@ -13,6 +13,20 @@ i istnieje tylko tak długo, jak ktoś do niego wraca. Oni nie chcą się włama
 
 Dlatego wszyscy przeciwnicy to jeden model, a rękawy bohatera w pierwszej osobie są z tej samej kurtki.
 
+## Czołówka
+
+Około minuty w siedmiu ujęciach: przejazd kolejowy, droga między polami, kapliczka, stacja, wierzba, podjazd i podwórko. Spacja, Enter, E, Esc albo A na padzie
+pomijają ją w każdej chwili. Bohater mówi z offu, po co jedzie: przyszedł list, że dom dziadków idzie do rozbiórki i do końca tygodnia można zabrać, co zostało.
+Przy wierzbie auto zaczyna stukać, spod maski idzie dym, pod domem silnik gaśnie. Dopiero wtedy bohater patrzy na datę: list ma dwanaście lat, a dom stoi.
+Kod: `Intro.cs`; położenie auta i kamery zależy tylko od czasu ujęcia, auto jedzie po `Swiat.trasa`.
+
+## Okolica i mapa
+
+Z prywatnym układem okolicy (docs/POTOK.md) świat jest ciągły: droga, tory, stacja, domy, kapliczka i wierzba stoją tam, gdzie naprawdę. Na stację można pójść pieszo albo
+rozłożyć mapę samochodową (Tab, na padzie View) i wybrać cel. Pieszo zegar idzie poza podwórkiem wolniej (0,25 minuty gry na sekundę), a podróż z mapą zabiera czas zależny od odległości,
+więc obie drogi kosztują podobnie. Od 22:40 mapa prowadzi już tylko do domu. Po 23:10, tak samo jak na skraju świata, każda droga kończy się na tym samym podwórku.
+Mapa i miejsca działają też w zwykłym spacerze. Bez układu (wersja publiczna) na stację prowadzi brama i ściemnienie, a czołówki nie ma.
+
 ## Czas
 
 Zegar gry płynie stale (ok. 0,6 minuty gry na sekundę), a cięższe prace i droga na stację zabierają go od razu.
@@ -77,6 +91,7 @@ więc człowiek, który się rusza, powinien wypaść lepiej. Wyniki z 30.12.202
 | Klawisz | Działanie |
 |---|---|
 | E | użyj; dłuższe prace trzeba przytrzymać |
+| Tab | mapa okolicy: wybór miejsca prowadzi do niego od razu |
 | Q | przytrzymany zabija deską okno albo drzwi, przed którymi stoisz |
 | lewy / prawy przycisk myszy | łopata / krzyż |
 | G | latarka |
@@ -85,4 +100,10 @@ więc człowiek, który się rusza, powinien wypaść lepiej. Wyniki z 30.12.202
 
 Kod: `unity/Assets/Domaniewice/Fabula/`, shadery `Rozdarcie`, `Czastki` i `Ruchome`. Zasoby powstają poza repo:
 `narzedzia/zombie/` (postać i ręce), `narzedzia/fabula_*.py` (przedmioty, kartki, dźwięki, głos), `narzedzia/thalia.py` (auto).
-Próby: części `fabula`, `noc`, `konce` i `wycieki`.
+Próby: części `fabula`, `swiat`, `noc`, `konce` i `wycieki`.
+
+### Zmiana głosu bohatera
+
+Głos robi na miejscu Piper z modelem `pl_PL-mc_speech-medium`. Inny polski model z [piper-voices](https://huggingface.co/rhasspy/piper-voices): stała `MODEL` w `narzedzia/fabula_glos.py`, potem
+`CZAS=1800 PAMIEC=8G narzedzia/lim.sh python narzedzia/fabula_glos.py [kwestia...]`. Własne nagranie: plik `build/fabula/glos/<id>.ogg` o nazwie kwestii z `Kwestie.json`. Na koniec
+`narzedzia/unity.sh metoda Domaniewice.Dodatki.Same` i `narzedzia/unity.sh build`. Szepty zombie powstają z tych samych kwestii w `fabula_dzwieki.py`.
