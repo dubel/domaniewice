@@ -116,6 +116,7 @@ Model telewizora (`blender/telewizor.py`) i jego tekstury są własne, narysowan
 | Głos bohatera | [Piper](https://github.com/rhasspy/piper), głos `pl_PL-mc_speech-medium` z [piper-voices](https://huggingface.co/rhasspy/piper-voices), nauczony na The MC Speech Dataset; synteza na miejscu | dane głosu CC0 |
 | Postać i ręce | [MakeHuman / MPFB 2](https://static.makehumancommunity.org/mpfb.html), zasoby systemowe (Data Collection AB, Joel Palmius, Jonas Hauquier), przerobione w `narzedzia/zombie/` | CC0 |
 | Ruch postaci | klipy Adobe Mixamo; plików nie ma w repo | warunki Mixamo: użycie w grze tak, rozpowszechnianie samych plików nie |
+| Pies | [Fox](https://github.com/KhronosGroup/glTF-Sample-Assets/tree/main/Models/Fox) z Khronos glTF Sample Assets: model PixelMannen, szkielet i ruch tomkranis, konwersja do glTF @AsoboStudio i @scurest. Zmiany: proporcje, głowa, sierść i tekstura (`narzedzia/pies.py`) | model CC0 1.0, szkielet, ruch i konwersja CC BY 4.0 |
 | Pismo na kartkach | Caveat | SIL OFL 1.1 |
 | Napisy | Noto Sans | SIL OFL 1.1 |
 

@@ -70,7 +70,7 @@ h0 = np.array(baz.head_local)
 for pb in rig.pose.bones:
     pb.rotation_mode = "QUATERNION"
 rig.animation_data_create()
-LEZACE = ("pada", "wstaje", "pelznie")
+LEZACE = ("pada", "wstaje", "pelznie", "pada_przod", "wstaje_brzuch", "przez_okno2")
 
 
 def akcja(n):

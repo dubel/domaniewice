@@ -20,6 +20,8 @@ namespace Domaniewice
         /// <summary>Napis na ekranie; null, gdy cisza</summary>
         public string napis { get; private set; }
         public readonly List<string> dziennik = new();
+        /// <summary>Milczy: w ujęciach do trailera głos dokłada montaż</summary>
+        public bool niemy;
         public bool Mowi => napis != null || kolejka.Count > 0;
 
         public Narrator(TextAsset kwestie, Dzwiek dzwiek)
@@ -38,6 +40,7 @@ namespace Domaniewice
 
         public void Krok(float dt)
         {
+            if (niemy) kolejka.Clear();
             od += dt;
             if (napis != null && od > koniec) napis = null;
             if (od < koniec + PRZERWA || kolejka.Count == 0) return;

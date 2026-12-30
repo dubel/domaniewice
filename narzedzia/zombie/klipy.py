@@ -352,6 +352,16 @@ class Klip:
                 self.noga(s, cel)
         return self
 
+    def dlonie_nad_ziemia(self, w=1.0):
+        """IK rąk podnosi dłonie, które weszły w ziemię"""
+        for s, zn in (("Left", 1), ("Right", -1)):
+            _, P = self.fk()
+            palce = np.min([P[:, I[f"{s}Hand{f}3"], 2] for f in ("Index", "Middle", "Ring")], 0)
+            br = np.maximum(0, POD + .03 - np.minimum(palce, P[:, I[s + "Hand"], 2]))
+            if br.max() > 1e-3:
+                self.ik(s + "Arm", s + "ForeArm", s + "Hand", P[:, I[s + "Hand"]] + br[:, None] * Z * 1.1, np.array([1. * zn, .3, .6]), np.clip(br / .03, 0, 1) * w)
+        return self
+
     def noga(self, s, cel, w=1.0, biegun=None):
         D, P = self.fk()
         tryb = True if biegun is None else "zawias"
@@ -725,6 +735,108 @@ for s, zn, a, b in (("Left", 1, .12, 1.25), ("Right", -1, .25, 1.5)):
 kk = k.kopia().na_ziemi(dosun=False)
 k.miks(kk, ss((t - 1.6) / .3))
 zapisz("przez_okno", k, False, "parapet: góra 0,80 m, oś 0,55 m przed postacią, głębokość do 0,25 m", k.w_miejscu())
+
+# ---- trafienia z boku i w brzuch ----
+def lustro(k):
+    """lewa ↔ prawa; w osiach świata odbicie względem płaszczyzny YZ"""
+    para = [I[("Right" + n[4:]) if n.startswith("Left") else ("Left" + n[5:]) if n.startswith("Right") else n] for n in K]
+    return Klip(k.L[:, para] * np.array([1, 1, -1, -1.]), k.h * np.array([-1, 1, 1.]))
+
+
+def trafienie(nazwa_, zr, klatki, uwagi, odbij=False):
+    k = zrodlo(zr).czas(klucze(np.arange(24) / 23, [0, .25, 1], klatki))
+    if odbij:
+        k = lustro(k)
+    T = len(k)
+    t = np.arange(T) / (T - 1)
+    k.miks(STOI, 1 - .92 * okno(t, 0, .16, .5, 1), kosci=GORA)
+    k.miks(STOI, 1 - okno(t, 0, .2, .6, 1), kosci=NOGI + ["Hips"])
+    for s in ("Left", "Right"):
+        k.palce(s, .33, 4)
+    k.na_ziemi()
+    k.w_miejscu()
+    zapisz(nazwa_, k, False, uwagi)
+
+
+trafienie("trafiony_l", "SideHit", [0, 8, 29], "tułów złożony w bok, jedna strona")
+trafienie("trafiony_p", "SideHit", [0, 8, 29], "tułów złożony w bok, druga strona", True)
+trafienie("trafiony_brzuch", "BigStomachHit", [0, 12, 42], "zgięty wpół")
+
+# ---- pada_przod: osuwa się na kolana i na twarz ----
+k = zrodlo("DeathFromTheFront").czas(klucze(np.arange(58) / 57, [0, .15, .6, 1], [4, 22, 64, 92]))
+T = len(k)
+t = np.arange(T) / (T - 1)
+k.miks(STOI, .8 * (1 - ss(t / .14)), kosci=GORA)
+for s in ("Left", "Right"):
+    k.palce(s, .3, 5)
+k.na_ziemi(dosun=False).dlonie_nad_ziemia()
+zapisz("pada_przod", k, False, "kończy leżąc na brzuchu", k.w_miejscu())
+LEZY_B = k.poza(-1)
+
+# ---- wstaje_brzuch ----
+k = zrodlo("GettingUpStomach").czas(klucze(np.arange(97) / 96, [0, .25, .8, 1], [58, 88, 160, 190]))
+T = len(k)
+t = np.arange(T) / (T - 1)
+k.h[:, :2] -= k.h[:1, :2] - RP[I["Hips"]][:2]
+k.miks(LEZY_B, 1 - ss(t / .2), biodra=False)
+w = 1 - ss(t / .2)
+k.h[:, 2] = k.h[:, 2] * (1 - w) + LEZY_B.h[0, 2] * w
+k.miks(STOI, ss((t - .62) / .38), kosci=GORA)
+k.miks(STOI, ss((t - .8) / .2), kosci=NOGI)
+wz = ss((t - .8) / .2)
+k.h[:, 2] = k.h[:, 2] * (1 - wz) + STOI.h[0, 2] * wz
+k.L[:, I["Hips"]] = slerp(k.L[:, I["Hips"]], np.repeat(STOI.L[:, I["Hips"]], T, 0), wz)
+for s in ("Left", "Right"):
+    k.palce(s, .3, 5)
+k.na_ziemi(dosun=False).dlonie_nad_ziemia()
+zapisz("wstaje_brzuch", k, False, "zaczyna w pozie końcowej „pada_przod” i „przez_okno2”, kończy w pozie „idle”", k.w_miejscu())
+
+# ---- bark: rzuca się na drzwi całym ciałem, jedno uderzenie na pętlę ----
+T = 43
+t = np.arange(T) / (T - 1)
+b = klucze(t, [0, .22, .42, .50, .58, .80, 1], [.35, 0, .45, 1, .94, .5, .35])  # 0 odchylony … 1 w drzwiach
+k = Klip(np.repeat(STOI.L, T, 0), np.repeat(STOI.h, T, 0))
+k.h[:, 1] += .10 - .34 * b
+k.h[:, 2] -= .03 + .05 * b
+k.dodaj("Hips", Z, 34 + 6 * b)
+k.kregoslup(X, 4 + 16 * b, 8)
+k.dodaj("Spine2", Z, 16)
+k.dodaj("Spine1", Yy, -5 + 12 * b)
+k.glowa(10 + 14 * b, -12 - 8 * b, 24 * (1 - b), .8)
+st = STOI.fk()[1][0]
+for s, zn, dy in (("Left", 1, -.02), ("Right", -1, .30)):
+    k.noga(s, np.repeat((st[I[s + "Foot"]] + np.array([zn * .05, dy, 0]))[None], T, 0))
+rece_w_dol(k, 34, 40, przod=(16, 10), bok=(16, 14), kolys=np.stack([-26 * b + 12, 22 * b - 8], -1))
+k.na_ziemi(dosun=False)
+k.w_miejscu()
+zapisz("bark", k, True, "barkiem w drzwi; uderzenie w t = 0,50 pętli")
+
+# ---- przez_okno2: przewala się brzuchem przez parapet i spada na podłogę ----
+T = 79
+t = np.arange(T) / FPS
+k = Klip(np.repeat(STOI.L, T, 0), np.repeat(STOI.h, T, 0))
+poch = klucze(t, [0, .35, .75, 1.15, 1.55, 1.95, 2.25, 2.6], [0, 22, 62, 88, 122, 112, 92, 90])
+k.dodaj("Hips", X, poch)
+for s, op in (("Left", 0.), ("Right", .12)):  # nogi stoją na ziemi, potem wloką się za tułowiem
+    k.dodaj(s + "UpLeg", X, -poch * (1 - ss((t - .35 - op) / .55)) - 24 * okno(t, 1.35, 1.6, 1.8, 2.15))
+    k.dodaj(s + "Leg", X, 46 * okno(t, .8 + op, 1.15 + op, 1.5 + op, 2.1))
+k.kregoslup(X, 12 * okno(t, .2, .6, .9, 1.3) - 10 * okno(t, 1.6, 1.9, 2.1, 2.5), -34 * okno(t, .5, .9, 1.3, 1.7) + 26 * okno(t, 1.4, 1.7, 1.9, 2.2))
+k.h[:, 1] = klucze(t, [0, .35, .75, 1.15, 1.55, 1.95, 2.25, 2.6], [0, -.06, -.20, -.44, -.72, -1.05, -1.22, -1.25])
+k.h[:, 2] = klucze(t, [0, .35, .75, 1.15, 1.55, 1.85, 2.10, 2.25, 2.6], [hz0, hz0 - .02, .99, .97, .90, .55, .24, .17, LEZY_B.h[0, 2]])
+wz = ss((t - 1.95) / .4)
+k.miks(LEZY_B, wz, biodra=False)
+for s, zn, op in (("Left", 1, 0.), ("Right", -1, .14)):
+    cel = klucze(t, [0, .30 + op, 1.10, 1.42 + op, 1.75, 2.6],
+                 [(zn * .30, PAR_Y + .04, PAR_Z + .035), (zn * .30, PAR_Y + .02, PAR_Z + .035), (zn * .30, PAR_Y - .06, PAR_Z + .035), (zn * .22, -1.20, .35), (zn * .26, -1.42, POD + .035), (zn * .26, -1.62, POD + .035)])
+    k.reka(s, cel, np.array([.9 * zn, .4, .5]), palce=np.array([-.05 * zn, -1, -.2]), dlon=np.array([0, -.1, -1.]), w=okno(t, .08 + op, .32 + op, 1.95, 2.35))
+    k.palce(s, .28, 6)
+k.dlonie_nad_ziemia(ss((t - 1.6) / .25))
+for _ in range(6):  # podparcie i lądowanie przeskakują łokciem między klatkami
+    for i in [I[x] for x in RECE]:
+        q = k.L[:, i]
+        q = q * np.where(np.cumprod(np.concatenate([[1.], np.sign((q[1:] * q[:-1]).sum(-1))]))[:, None] < 0, -1, 1)
+        k.L[1:-1, i] = norm(q[:-2] + 2 * q[1:-1] + q[2:])
+zapisz("przez_okno2", k, False, "parapet jak w „przez_okno”, tylko do środka; kończy leżąc na brzuchu 1,25 m dalej", k.w_miejscu())
 
 # ---- plonie: konwulsje, zasłania twarz ----
 T = 46

@@ -38,6 +38,7 @@ namespace Domaniewice
             if (co == "spacer") StartCoroutine(Spaceruj());
             else if (co == "tytul") StartCoroutine(Tytul());
             else if (co == "fabula") StartCoroutine(Opowiadaj());
+            else if (co == "dalej") StartCoroutine(Opowiadaj(false, true));
             else if (co == "wroc") Pauza(false);
         };
 
@@ -60,7 +61,7 @@ namespace Domaniewice
 
         // ---------- mapa i szybka podróż (Mapa.cs)
 
-        public bool MoznaMape => !przelacza && tryb != Tryb.Tytul && spacer.enabled && !spacer.stoi && !menu.Otwarte;
+        public bool MoznaMape => !przelacza && tryb != Tryb.Tytul && spacer.enabled && !spacer.stoi && !menu.Otwarte && !(tryb == Tryb.Fabula && fabula.WObcym);
         /// <summary>Nad mapą świat czeka</summary>
         public void CzytaMape(bool wl)
         {
@@ -135,7 +136,7 @@ namespace Domaniewice
             menu.Komunikat("Esc: menu, pora dnia i pogoda" + (Swiat.Jest ? "   ·   Tab: mapa okolicy" : ""));
         }
 
-        public IEnumerator Opowiadaj(bool intro = true)
+        public IEnumerator Opowiadaj(bool intro = true, bool dalej = false)
         {
             yield return Zaslon();
             Muzyka(false);
@@ -143,7 +144,7 @@ namespace Domaniewice
             glowne.Pokaz(MenuGlowne.Strona.Brak); glowne.Tlo(0);
             menu.Otwarte = false;
             spacer.enabled = true;
-            fabula.Zacznij(intro);
+            fabula.Zacznij(intro, dalej);
             Mysz(false);
             yield return Odslon();
             fabula.Otworz();

@@ -98,11 +98,11 @@ namespace Domaniewice
             st.kartki[i] = true;
             dom.dzwiek.Odtworz("kartka", null, 0.9f);
             ekran.Kartka(Kartki.Tresc(st.zapiski, Noc));
-            st.zapiski++;
+            st.zapiski++; czyta = "zapis" + st.zapiski;
             spacer.stoi = true; odCzytania = Time.unscaledTime;
             Odswiez();
         }
-        float odCzytania;
+        float odCzytania; string czyta;
         bool Odlozyl()
         {
             if (Time.unscaledTime < odCzytania + 0.5f) return false;
@@ -114,7 +114,7 @@ namespace Domaniewice
             if (!ekran.Czyta) return;
             ekran.Kartka(null); spacer.stoi = false;
             dom.dzwiek.Odtworz("kartka", null, 0.6f, 0.9f);
-            narrator.Raz("zapis" + st.zapiski);
+            narrator.Raz(czyta);
         }
 
         // ---------- auto
@@ -129,10 +129,11 @@ namespace Domaniewice
             });
             if (st.klucz && st.swiece && !st.swieceWymienione) return ("wymień świece  (przytrzymaj)", () => { st.swieceWymienione = true; minuta += 12; Naprawiono(); });
             if (st.cewka && !st.cewkaWkrecona) return ("wkręć cewkę  (przytrzymaj)", () => { st.cewkaWkrecona = true; minuta += 6; Naprawiono(); });
+            if (st.maAkumulator) return ("wymień akumulator  (przytrzymaj)", () => { st.maAkumulator = false; auto.prad = 1; minuta += 8; Naprawiono(); });
             return ("zamknij maskę", () => { auto.Maska(false); dom.dzwiek.Odtworz("maska_zamkniecie", auto.Silnik, 1); rSilnik.trzymaj = 0; });
         }
         // Wymiana trwa, zamykanie nie
-        float Ile() => st.klucz && st.swiece && !st.swieceWymienione ? 4 : st.cewka && !st.cewkaWkrecona ? 3 : 0;
+        float Ile() => st.klucz && st.swiece && !st.swieceWymienione ? 4 : st.cewka && !st.cewkaWkrecona || st.maAkumulator ? 3 : 0;
         void Naprawiono() { dom.dzwiek.Odtworz("klucz_metal", auto.Silnik, 1, 0.9f); Odswiez(); }
 
         string OpisStacyjki() => naStacji ? null : !st.latarka ? "zajrzyj do schowka" : auto.Otwarta && st.Naprawione ? "zamknij najpierw maskę" : "przekręć kluczyk";
@@ -142,6 +143,7 @@ namespace Domaniewice
             if (!st.latarka) { Wez(() => st.latarka = true, "drzwi_auta_otwarcie", "latarka"); return; }
             if (auto.Otwarta && st.Naprawione) return;
             if (!st.Naprawione) { dom.dzwiek.Odtworz("rozrusznik_nie", auto.Silnik, 1, Random.Range(0.94f, 1.02f), 6); if (!narrator.Mowi) narrator.Powiedz("brak"); return; }
+            if (auto.prad < ROZRUCH) { dom.dzwiek.Odtworz("rozrusznik_nie", auto.Silnik, 0.5f, 0.7f, 6); if (!narrator.Mowi) narrator.Powiedz("aku2"); return; }
             StartCoroutine(minuta >= SWIT ? Odjazd() : Petla());
         }
 
@@ -159,6 +161,7 @@ namespace Domaniewice
             narrator.Powiedz("petla1");
             yield return new WaitForSeconds(5);
             minuta = minuta < ZAPIS ? Mathf.Min(minuta + 25, ZAPIS - 1) : minuta + 12;
+            auto.prad = Mathf.Min(1, auto.prad + 0.4f); // w drodze się podładował
             spacer.Postaw(auto.Kierowca + auto.transform.right * -0.75f, new Vector3(5.3f, 1.3f, 0));
             UstawSwiatlo(true);
             (silnik.cel, silnik.czas) = (0, 0.5f);
@@ -212,6 +215,7 @@ namespace Domaniewice
             if (!Swiat.Jest || ++klatkaOkolicy % 20 != 0) return;
             var p = spacer.transform.position; bool nadDomem = Swiat.NaDzialce(p);
             if (!nadDomem && minuta > NAJPOZNIEJ_NA_STACJI) { Zawroc(); return; }
+            if (WObcym) return;
             string gdzie = Swiat.Przy(p);
             if (gdzie == "stacja") narrator.Raz("stacja1");
             else if (gdzie is "kapliczka" or "wierzba") narrator.Raz(gdzie);
@@ -225,6 +229,7 @@ namespace Domaniewice
             wstrzymany++; spacer.stoi = true;
             yield return Czern(1, 0.9f);
             spacer.Postaw(new Vector3(-9, 0.6f, -4), new Vector3(0, 1.4f, 1.2f));
+            Opusc();
             Obraz.ciecie = true;
             yield return new WaitForSeconds(0.7f);
             yield return Czern(0, 1.1f);

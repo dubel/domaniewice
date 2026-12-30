@@ -65,6 +65,9 @@ namespace Domaniewice
             dom.dzwiek.Odtworz("lopata_cialo", null, 0.6f, 0.7f);
         }
 
+        /// <summary>Bandaż w ostatniej chwili</summary>
+        public void Opatrz(float ile) => (hp, bezObrazen) = (ile, 0);
+
         (bool cios, bool krzyz) Przyciski()
         {
             if (sterowanie != null) return sterowanie();
@@ -96,8 +99,8 @@ namespace Domaniewice
             if (!uderzyl && zamach > CIOS)
             {
                 uderzyl = true;
-                Zombie naj = null; float ocena = 9;
-                foreach (var z in szturm.pula)
+                IWrog naj = null; float ocena = 9;
+                foreach (var z in szturm.wrogowie)
                 {
                     if (!z.Napastnik) continue;
                     var d = z.Piers - k.position; float dal = Droga.Plasko(d).magnitude, kat = Vector3.Angle(Droga.Plasko(d), Droga.Plasko(k.forward));
@@ -130,7 +133,7 @@ namespace Domaniewice
             if (swieci)
             {
                 zar = Mathf.Max(0, zar - dt / SWIECI);
-                foreach (var z in szturm.pula)
+                foreach (var z in szturm.wrogowie)
                 {
                     if (!z.Napastnik || z.przy is { deski: >= 2 }) continue; // za dwiema deskami światło go nie dosięga: albo mur, albo ogień
                     var d = z.Piers - oko; float dal = d.magnitude;

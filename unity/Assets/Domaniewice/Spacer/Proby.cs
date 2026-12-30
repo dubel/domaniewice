@@ -41,7 +41,7 @@ namespace Domaniewice
             string czesc = Flagi.Tekst("czesc", "akcje");
             Application.logMessageReceived += (t, _, typ) => { if (typ is LogType.Exception or LogType.Error) Proba("wyjątek", false, t); };
             while (!swiatlo.gotowe) yield return null;
-            var r = czesc switch { "wejscie" => Wejscie_(), "dzwiek" => Dzwiek_(), "efekty" => Efekty_(), "glosy" => Glosy(), "menu" => Menu_(), "fabula" => Fabula_(), "swiat" => Swiat_(), "noc" => Noc_(), "konce" => Konce(), "wycieki" => Wycieki(), "wywazenie" => Wywazenie(), "kadry" => KadryFabuly(), _ => Akcje() };
+            var r = czesc switch { "wejscie" => Wejscie_(), "dzwiek" => Dzwiek_(), "efekty" => Efekty_(), "glosy" => Glosy(), "menu" => Menu_(), "fabula" => Fabula_(), "swiat" => Swiat_(), "noc" => Noc_(), "konce" => Konce(), "grunt" => Grunt_(), "znaleziska" => Znaleziska_(), "dni" => Dni_(), "psy" => Psy_(), "wycieki" => Wycieki(), "wywazenie" => Wywazenie(), "kadry" => KadryFabuly(), "film" => Film_(), _ => Akcje() };
             while (true)
             {
                 bool dalej;

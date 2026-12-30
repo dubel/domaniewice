@@ -185,13 +185,22 @@ float3 swiatloTylu(float3 p, float3 n)
     return _AutoTyl * (max(dot(n, l) * 0.9 + 0.1, 0.0) * saturate(dot(l, naThree(_AutoOsie[2].xyz)) * 1.6 + 0.35) / (r2 + 0.15));
 }
 
+// Mrugająca latarnia przy podwórku: oprawa świeci w dół, w trybie fabularnym (Fabula/FabulaZnaleziska.cs)
+float3 _LatarniaKolor, _LatarniaMiejsce;
+float3 swiatloLatarni(float3 p, float3 n)
+{
+    [branch] if (_LatarniaKolor.r <= 0.0) return 0.0;
+    float3 d = _LatarniaMiejsce - p; float r2 = dot(d, d); float3 l = d / sqrt(r2 + 1e-6);
+    return _LatarniaKolor * (max(dot(n, l) * 0.92 + 0.08, 0.0) * smoothstep(0.02, 0.45, l.y) / (r2 + 0.5));
+}
+
 static float4 wlasneOdbicie = 0.0; // rgb: otoczenie odbite w lakierze auta, a: czy jest (Ruchome.shader)
 
 // p, n, v w układzie three; irr: irradiancja wypalona. rozproszone i polysk osobno, bo szyba tłumi tylko pierwsze
 void oswietl(Material_ m, float3 p, float3 n, float3 v, float3 irr, out float3 rozproszone, out float3 polysk)
 {
     uint nr = ktoraIzba(p, v);
-    float3 po = dro(irr) + swiatloLodowki(p, n) + swiatloOgnia(p, n) + swiatloNafty(p, n) + swiatloTelewizora(p, n) + odbicieLatarki(p, n, nr) + swiatloPiekla(p, n, nr) + swiatloPunktu(p, n) + swiatloTylu(p, n), latarka = 0.0, dl = 0.0, auto_ = 0.0, da = 0.0;
+    float3 po = dro(irr) + swiatloLodowki(p, n) + swiatloOgnia(p, n) + swiatloNafty(p, n) + swiatloTelewizora(p, n) + odbicieLatarki(p, n, nr) + swiatloPiekla(p, n, nr) + swiatloPunktu(p, n) + swiatloTylu(p, n) + (nr == 3 ? swiatloLatarni(p, n) : 0.0), latarka = 0.0, dl = 0.0, auto_ = 0.0, da = 0.0;
     [branch] if (_LatarkaKolor.r > 0.0)
     {
         dl = naThree(_LatarkaMiejsce) - p; float r2 = dot(dl, dl); dl /= sqrt(r2 + 1e-6);

@@ -1,4 +1,4 @@
-"""Przedmioty trybu fabularnego (docs/FABULA.md), własne modele: krzyż, klucz do świec, pudełko świec, młotek z gwoździami, łopata, deska, kartka, latarka.
+"""Przedmioty trybu fabularnego (docs/FABULA.md), własne modele: krzyż, klucz do świec, pudełko świec, młotek z gwoździami, łopata, deska, kartka, latarka, drobiazgi i latarnia uliczna.
 
     narzedzia/lim.sh blender -b --python narzedzia/fabula_rzeczy.py      -> build/fabula/rzeczy.{json,bin}
 
@@ -175,20 +175,106 @@ walec((0, 0.06, 0.016), (0, -0.06, 0.016), 0.0145, "czarny", n=24, czesc="latark
 walec((0, -0.06, 0.016), (0, -0.095, 0.016), 0.0145, "czarny", 0.0205, 24, "latarka")
 walec((0, -0.095, 0.016), (0, -0.099, 0.016), 0.0195, "szklo", n=24, czesc="latarka")
 
+# ---------- pęk kluczy: kółko, trzy klucze, blaszka z numerem
+import numpy as np  # noqa: E402
+
+waz([(0.017 * math.cos(a), 0.017 * math.sin(a), 0.004) for a in np.linspace(0, 6.4, 22)], 0.0013, "stal", "klucze")
+for i, (a, dl) in enumerate(((0.2, 0.058), (0.75, 0.066), (-0.35, 0.050))):
+    k = lambda r, b=0.0: (0.017 + r * math.cos(a) - b * math.sin(a), r * math.sin(a) + b * math.cos(a), 0.003 + 0.0022 * i)
+    toczony([(0.0001, -0.0012), (0.012, -0.0012), (0.012, 0.0012), (0.0001, 0.0012)], "mosiadz" if i == 1 else "stal", "klucze", 20, gdzie=k(0.010))
+    walec(k(0.018), k(0.018 + dl), 0.0030 if i != 1 else 0.0024, "mosiadz" if i == 1 else "stal", n=10, czesc="klucze")
+    for t in (0.75, 0.88, 0.97):
+        pudelko(k(0.018 + dl * t, 0.004), (0.0045, 0.0045, 0.002), "mosiadz" if i == 1 else "stal", 0, "klucze", a)
+pudelko((-0.030, 0.006, 0.003), (0.034, 0.020, 0.0014), "czerwony", 0.0006, "klucze", 0.3)
+
+# ---------- paczka papierosów z wysuniętymi dwoma, obok zapalniczka
+pudelko((0, 0, 0.0115), (0.055, 0.086, 0.023), "paczka", 0.001, "papierosy", 0.2)
+pudelko((0.0012, -0.0195, 0.0118), (0.0556, 0.0445, 0.0236), "bialy", 0.001, "papierosy", 0.2)
+for x, d in ((-0.012, 0.018), (0.002, 0.009)):
+    walec((x + 0.008, 0.03, 0.013), (x + 0.008 - 0.2 * d, 0.043 + d, 0.013), 0.0040, "bialy", n=12, czesc="papierosy")
+pudelko((0.062, -0.01, 0.006), (0.023, 0.062, 0.012), "zapalniczka", 0.004, "papierosy", -0.4)
+pudelko((0.0755, 0.021, 0.006), (0.021, 0.014, 0.011), "stal", 0.002, "papierosy", -0.4)
+
+# ---------- gazeta: złożona na pół, brzegi się nie schodzą
+for i in range(5):
+    b = bmesh.new()
+    bmesh.ops.create_grid(b, x_segments=16, y_segments=16, size=0.5, matrix=Matrix.Diagonal((0.29, 0.205, 1, 1)))
+    for v in b.verts:
+        v.co.z += 0.0016 * i + 0.001 + 0.004 * max(0, noise.noise(v.co * 11 + Vector((0, 0, 0.1 * i)))) + (0.012 + 0.003 * i) * max(0, v.co.y / 0.10 - 0.55) ** 2
+    me = bpy.data.meshes.new("gazeta")
+    b.to_mesh(me)
+    b.free()
+    l = me.uv_layers.new(name="uv")
+    for q in me.loops:
+        c = me.vertices[q.vertex_index].co
+        l.data[q.index].uv = (c.x / 0.29 + 0.5, c.y / 0.205 + 0.5)
+    o = dodaj(me, "gazeta" if i == 4 else "papier", "gazeta")
+    o.data.transform(Matrix.Translation((0.002 * i, -0.0015 * i, 0)) @ Matrix.Rotation(0.012 * (i - 2), 4, "Z"))
+
+# ---------- kiełbasa w papierze śniadaniowym
+waz([(-0.10, 0.015, 0.017), (-0.06, -0.006, 0.019), (0, -0.016, 0.019), (0.06, -0.006, 0.019), (0.10, 0.015, 0.017)], 0.0165, "kielbasa", "kielbasa")
+for s in (-1, 1):
+    walec((s * 0.100, 0.015, 0.017), (s * 0.112, 0.020, 0.016), 0.010, "kielbasa", 0.003, 14, "kielbasa")
+b = bmesh.new()
+bmesh.ops.create_grid(b, x_segments=20, y_segments=14, size=0.5, matrix=Matrix.Diagonal((0.25, 0.15, 1, 1)))
+for v in b.verts:
+    v.co.z = 0.001 + 0.012 * abs(noise.noise(v.co * 28)) * (0.3 + 5 * max(0, abs(v.co.y) - 0.035) / 0.04)
+me = bpy.data.meshes.new("papier")
+b.to_mesh(me)
+b.free()
+dodaj(me, "papier", "kielbasa")
+
+# ---------- termos w kratę z kubkiem
+toczony([(0.043, 0), (0.046, 0.004), (0.046, 0.205), (0.040, 0.222), (0.031, 0.228)], "krata", "termos", 32)
+toczony([(0.031, 0.226), (0.038, 0.232), (0.036, 0.285), (0.031, 0.290), (0.0001, 0.291)], "czerwony", "termos", 32)
+toczony([(0.0465, 0.196), (0.0475, 0.199), (0.0475, 0.206), (0.0465, 0.209)], "alu", "termos", 32)
+
+# ---------- akumulator: skrzynka, bieguny, uchwyt
+pudelko((0, 0, 0.083), (0.242, 0.175, 0.166), "czarny", 0.004, "akumulator")
+pudelko((0, 0, 0.175), (0.246, 0.179, 0.022), "czarny", 0.004, "akumulator")
+pudelko((0, -0.0885, 0.095), (0.15, 0.002, 0.075), "etykieta", 0, "akumulator")
+for x, m_ in ((-0.095, "stal"), (0.095, "stal")):
+    walec((x, 0.055, 0.186), (x, 0.055, 0.204), 0.0095, m_, 0.0085, 16, "akumulator")
+pudelko((0.095, 0.055, 0.1875), (0.034, 0.034, 0.004), "czerwony", 0.001, "akumulator")
+waz([(-0.10, -0.02, 0.186), (-0.09, -0.02, 0.215), (0.09, -0.02, 0.215), (0.10, -0.02, 0.186)], 0.0035, "stal", "akumulator")
+
+# ---------- apteczka
+pudelko((0, 0, 0.055), (0.26, 0.17, 0.11), "bialy", 0.008, "apteczka")
+pudelko((0, 0, 0.1105), (0.085, 0.026, 0.002), "czerwony", 0, "apteczka")
+pudelko((0, 0, 0.1105), (0.026, 0.085, 0.002), "czerwony", 0, "apteczka")
+waz([(-0.05, -0.086, 0.06), (-0.045, -0.108, 0.06), (0.045, -0.108, 0.06), (0.05, -0.086, 0.06)], 0.004, "stal", "apteczka")
+
+# ---------- latarnia: betonowy słup z wysięgnikiem i starą oprawą rtęciową
+b = bmesh.new()
+bmesh.ops.create_cone(b, cap_ends=True, segments=8, radius1=0.155, radius2=0.095, depth=7.6, matrix=Matrix.Translation((0, 0, 3.6)) @ Matrix.Rotation(math.pi / 8, 4, "Z"))
+bmesh.ops.subdivide_edges(b, edges=[e for e in b.edges if abs((e.verts[0].co - e.verts[1].co).z) > 1], cuts=30)
+me = bpy.data.meshes.new("slup")
+b.to_mesh(me)
+b.free()
+zuzyj(dodaj(me, "beton", "latarnia"), 0.004, 9)
+waz([(0, 0, 7.15), (0, -0.25, 7.42), (0, -0.75, 7.62), (0, -1.30, 7.66)], 0.026, "stal", "latarnia")
+for z in (7.0, 7.3):
+    toczony([(0.112, z), (0.116, z), (0.116, z + 0.05), (0.112, z + 0.05)], "stal", "latarnia", 16)
+pudelko((0, -1.52, 7.69), (0.27, 0.56, 0.12), "oprawa", 0.04, "latarnia")
+toczony([(0.0001, 0), (0.05, 0.006), (0.09, 0.03), (0.115, 0.07), (0.118, 0.10)], "zarnik", "latarnia", 20, gdzie=(0, -1.56, 7.55))
+pudelko((0, -0.13, 1.55), (0.20, 0.10, 0.34), "stal", 0.008, "latarnia")
+
 czesci = {}
 for o in nowe:
     czesci.setdefault(o["czesc"], []).append(o)
 lista = [(n, (0, 0, 0), l) for n, l in czesci.items()]
 for i, (n, _, l) in enumerate(lista):  # każdy zasłania sam siebie
     siatka.zapisz(f"{CEL}_{n}", [(n, (0, 0, 0), l)], siatka.zaslony(l), 28, 0.12)
+for o in czesci["latarnia"]:
+    o.hide_render = True
 
 # Podgląd
 for i, (n, _, l) in enumerate(lista):
     for o in l:
-        o.location = (0.35 * (i % 4), 0, -0.45 * (i // 4)) if n != "lopata" and not n.startswith("deska") else (2, 0, -0.5 * i)
-        if n in ("klucz", "swiece", "mlotek", "kartka", "latarka"):
+        o.location = (0.35 * (i % 4), 0, -0.45 * (i // 4)) if n not in ("lopata", "latarnia") and not n.startswith("deska") else (2, 0, -0.5 * i)
+        if n in ("klucz", "swiece", "mlotek", "kartka", "latarka", "klucze", "papierosy", "gazeta", "kielbasa"):
             o.rotation_euler = (1.0, 0, 0)
-BARWY = dict(dab=(0.10, 0.05, 0.025), mosiadz=(0.6, 0.42, 0.14), stal=(0.45, 0.45, 0.46), pudelko=(0.7, 0.5, 0.05), porcelana=(0.9, 0.9, 0.88), trzonek=(0.42, 0.27, 0.14), ostrze=(0.25, 0.2, 0.17), deska=(0.36, 0.25, 0.15), kartka=(0.85, 0.82, 0.72), czarny=(0.04, 0.04, 0.04))
+BARWY = dict(dab=(0.10, 0.05, 0.025), mosiadz=(0.6, 0.42, 0.14), stal=(0.45, 0.45, 0.46), pudelko=(0.7, 0.5, 0.05), porcelana=(0.9, 0.9, 0.88), trzonek=(0.42, 0.27, 0.14), ostrze=(0.25, 0.2, 0.17), deska=(0.36, 0.25, 0.15), kartka=(0.85, 0.82, 0.72), czarny=(0.04, 0.04, 0.04), czerwony=(0.5, 0.03, 0.03), kielbasa=(0.3, 0.08, 0.05), krata=(0.4, 0.05, 0.05), beton=(0.4, 0.4, 0.38))
 for m in bpy.data.materials:
     m.diffuse_color = (*BARWY.get(m.name, (0.5, 0.5, 0.5)), 1)
 sc = bpy.context.scene

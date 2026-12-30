@@ -55,7 +55,7 @@ namespace Domaniewice
             }
         }
 
-        static float Grunt(Vector3 p) => Physics.Raycast(new Vector3(p.x, 3, p.z), Vector3.down, out var h, 8, Skrzydla.PRZESZKODY) ? h.point.y : 0;
+        static float Grunt(Vector3 p) => Swiat.Ziemia(Swiat.Plasko(p)).y;
         Vector3 Punkt(float u, float v) => SRODEK + os * u + bok * v;
 
         /// <summary>Miejsce na brzegu, z którego ktoś wychodzi, i kierunek na zewnątrz</summary>

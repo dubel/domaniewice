@@ -59,6 +59,29 @@ Zegar gry płynie stale (ok. 0,6 minuty gry na sekundę), a cięższe prace i dr
 | krzyż | szafa | artefakt |
 | zapiski (5) | szuflada, lodówka, szafa, stacja, auto | prawda i ukryte zakończenie |
 
+Poza głównym wątkiem (`FabulaZnaleziska.cs`):
+
+| Rzecz | Gdzie | Po co |
+|---|---|---|
+| linka z hakami | bagażnik auta | Q przy zamkniętych drzwiach na dwór: spięte biorą połowę ciosów; otwarcie ją odpina |
+| kanister | bagażnik auta | Q przy tych samych drzwiach: benzyna za progiem zajmuje się od pierwszego, który w nią wejdzie, i płonie 26 s |
+| śruby i haki | bagażnik auta | przybita deska wytrzymuje o 60% więcej |
+| obce klucze | sień | jedne z drzwi w okolicy |
+| apteczka | obcy dom | raz ratuje przed śmiercią |
+| akumulator | otwarty garaż w okolicy | wymiana, gdy światła rozładują stary; bez prądu auto nie odpali |
+| kiełbasa | lodówka | dla psa |
+| papierosy, termos, gazeta | kuchnia, pokój | nic nie dają, są do użycia |
+
+W wersji bez prywatnej okolicy nie ma obcych domów: akumulator leży przy stodole, apteczka w kuchni, kluczy nie ma.
+
+**Światła auta** (H przy aucie albo E przy reflektorach) spowalniają tych, którzy idą w ich snopie, ale zjadają akumulator.
+
+**Psy.** Po podwórku chodzą dwa bezpańskie. Boją się biegnącego, wołany podchodzi, nakarmiony zostaje przy człowieku i ostrzega szczekaniem.
+Po północy tyle nienakarmionych psów, ile minęło dni, zmienia się w ogary: szybsze od zombie, skaczą do gardła, do domu wchodzą tylko przez
+otwarte drzwi i wyłamane okna. Kładzie je łopata, krzyż i ogień, po ponad minucie wracają z rozdarcia.
+
+**Latarnia** za podwórkiem świeci od zmroku do świtu, trzepocze i co jakiś czas gaśnie.
+
 **Krzyż** pali ich światłem, ale tylko rozgrzany: ładuje się przy ogniu w piecu i przy lampie naftowej. Dlatego warto
 napalić, zanim zgaśnie prąd, i dlatego obrona toczy się wokół kuchni.
 
@@ -71,8 +94,16 @@ Ogień w piecu przygasa co półtorej minuty i trzeba go podsycać.
 ## Zakończenia
 
 1. **Odjazd**: o świcie, naprawionym autem. W lusterku nie ma domu, jest łąka.
-2. **Zostajesz**: świt bez sprawnego auta albo świadomie, przy zeszycie. Kolejna kartka, kolejna noc; licznik nocy rośnie.
-3. **Wpuść ich** (ukryte): wszystkie zapiski, obejrzana twarz i otwarte od środka drzwi. Nikt nie atakuje. Wracają do domu.
+2. **Wpuść ich** (ukryte): wszystkie zapiski, obejrzana twarz i otwarte od środka drzwi. Nikt nie atakuje. Wracają do domu.
+
+Kto dotrwa świtu i nie odjedzie, **zostaje**: plansza „DZIEŃ 2”, znowu 16:10 i dom cały. Zostają narzędzia, zapiski, klucze i pies, bagażnik jest znów pełny,
+desek przybywa, akumulator słabnie, a noce są coraz trudniejsze (siła ciosów, liczba naraz, więcej ogarów). Początek każdego dnia się zapisuje;
+w menu pojawia się „KONTYNUUJ: DZIEŃ N”.
+
+## Muzyka
+
+W dzień i wieczorem grają osobne utwory. Od północy muzyka składa się z czterech warstw o wspólnym tempie (dron, puls, smyki, szał), które wchodzą
+i cichną z napięciem: ilu jest blisko, ilu w środku, ile zostało zdrowia (`MuzykaGry.cs`). Głośność i wyłącznik są w menu, w pozycji MUZYKA.
 
 ## Trudność
 
@@ -92,15 +123,16 @@ więc człowiek, który się rusza, powinien wypaść lepiej. Wyniki z 30.12.202
 |---|---|
 | E | użyj; dłuższe prace trzeba przytrzymać |
 | Tab | mapa okolicy: wybór miejsca prowadzi do niego od razu |
-| Q | przytrzymany zabija deską okno albo drzwi, przed którymi stoisz |
+| Q | przytrzymany zabija deską okno albo drzwi, przed którymi stoisz; przy drzwiach na dwór najpierw linka i benzyna |
+| H | światła auta: mijania, drogowe, zgaszone |
 | lewy / prawy przycisk myszy | łopata / krzyż |
 | G | latarka |
 
 ## Kod i zasoby
 
 Kod: `unity/Assets/Domaniewice/Fabula/`, shadery `Rozdarcie`, `Czastki` i `Ruchome`. Zasoby powstają poza repo:
-`narzedzia/zombie/` (postać i ręce), `narzedzia/fabula_*.py` (przedmioty, kartki, dźwięki, głos), `narzedzia/thalia.py` (auto).
-Próby: części `fabula`, `swiat`, `noc`, `konce` i `wycieki`.
+`narzedzia/zombie/` (postać i ręce), `narzedzia/fabula_*.py` (przedmioty, kartki, dźwięki, głos), `narzedzia/thalia.py` (auto), `narzedzia/pies.py` (pies), `narzedzia/wnetrza.py` (izba i garaż), `narzedzia/gazeta.py`.
+Próby: części `fabula`, `znaleziska`, `psy`, `dni`, `swiat`, `noc`, `konce`, `grunt` i `wycieki`.
 
 ### Zmiana głosu bohatera
 

@@ -17,6 +17,13 @@ namespace Domaniewice
         public readonly List<Przejscie> przejscia = new();
         public readonly Droga droga;
         public readonly List<Zombie> pula = new();
+        public readonly List<Pies> psy = new();
+        /// <summary>Zombie i psy razem; wrogiem jest ten, kto jest Napastnikiem</summary>
+        public readonly List<IWrog> wrogowie = new();
+        /// <summary>Ile światła auta pada na punkt, 0..1</summary>
+        public Func<Vector3, float> swiatla = _ => 0;
+        /// <summary>Płonąca benzyna: miejsce i jasność</summary>
+        public (Vector3 p, float jasno)? ognisko;
         /// <summary>Kto dostał gracza</summary>
         public Action<Zombie> trafil = _ => { };
         /// <summary>uderzono, wylamano, wchodzi (oknem)</summary>
@@ -31,7 +38,7 @@ namespace Domaniewice
 
         public Przejscie Dwor => przejscia[0];
 
-        public Szturm(Transform rodzic, Dom dom, Spacer gracz, Czastki czastki, Rozdarcie rozdarcie, GameObject wzor, GameObject[] deski)
+        public Szturm(Transform rodzic, Dom dom, Spacer gracz, Czastki czastki, Rozdarcie rozdarcie, GameObject wzor, GameObject wzorPsa, GameObject[] deski)
         {
             (this.dom, this.gracz, this.czastki, this.rozdarcie) = (dom, gracz, czastki, rozdarcie);
             void P(string n, Vector3 zewn, Vector3 wewn, Vector3 podDeski, bool wzdluzX, float hp, params string[] s) => przejscia.Add(new Przejscie(n, dom, czastki, deski, zewn, wewn, podDeski, wzdluzX, hp, s));
@@ -43,6 +50,8 @@ namespace Domaniewice
             P("okno_W3", new(-0.55f, 0, 1.75f), new(1.45f, 0, 1.25f), new(0.20f, 0, 1.75f), false, 170, "okno_W3_l", "okno_W3_p");
             droga = new Droga(przejscia);
             if (wzor) for (int i = 0; i < MAKS; i++) pula.Add(new Zombie(this, wzor, rodzic));
+            if (wzorPsa) foreach (var (rozmiar, odcien) in new[] { (1, Color.white), (0.86f, new Color(0.62f, 0.55f, 0.50f)), (1.1f, new Color(0.5f, 0.5f, 0.5f)) }) psy.Add(new Pies(this, wzorPsa, rodzic, rozmiar, odcien));
+            wrogowie.AddRange(pula); wrogowie.AddRange(psy);
         }
 
         public int Ilu => pula.Count(z => z.Napastnik);
@@ -65,14 +74,15 @@ namespace Domaniewice
             ciszaJekow -= dt; ciszaAtakow -= dt;
             if (trwa && (nastepny -= dt) < 0 && Ilu < naraz) { nastepny = Random.Range(11f, 19) * (1 - 0.5f * szal); Wypusc(); }
             foreach (var z in pula) z.Krok(dt);
+            foreach (var p in psy) p.Krok(dt, gracz.transform.position);
             foreach (var p in przejscia) p.Krok(dt);
         }
 
-        /// <summary>Najjaśniej płonąca postać; oświetla izbę</summary>
+        /// <summary>Najjaśniejszy ogień: płonąca postać albo benzyna za progiem</summary>
         public bool Pochodnia(out Vector3 p, out float jasno)
         {
-            (p, jasno) = (default, 0);
-            foreach (var z in pula) if (z.Plomien > jasno) (p, jasno) = (z.Piers, z.Plomien);
+            (p, jasno) = ognisko ?? default;
+            foreach (var z in wrogowie) if (z.Plomien > jasno) (p, jasno) = (z.Piers, z.Plomien);
             return jasno > 0;
         }
 
@@ -116,9 +126,11 @@ namespace Domaniewice
         {
             (trwa, szal, naraz, spalonych, nastepny, sila) = (false, 0, 2, 0, 0, 1);
             foreach (var z in pula) z.Zniknij();
+            foreach (var p in psy) p.Zeruj();
+            ognisko = null;
             foreach (var p in przejscia) p.Zeruj();
         }
 
-        public void Zwolnij() { foreach (var z in pula) z.Zwolnij(); }
+        public void Zwolnij() { foreach (var z in pula) z.Zwolnij(); foreach (var p in psy) p.Zwolnij(); }
     }
 }

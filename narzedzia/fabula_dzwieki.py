@@ -405,6 +405,57 @@ def klucz_metal(i):
     return poglos(w, pogloska(.35, los), .15, .3)
 
 
+# ---------- psy, sąsiedzi, drobiazgi ----------
+def psi(f0, d, los, szum=.25, formanty=((620, 3, 1), (1350, 4, .7), (2700, 5, .35)), harm=22):
+    """Psi głos: ton krtaniowy o przebiegu f0 (łamana na długości d) przepuszczony przez pysk."""
+    n = N(d); x = np.linspace(0, 1, n); f = np.interp(x, np.linspace(0, 1, len(f0)), f0) * (1 + .03 * (fala(n, 40, los) - .5)); fi = np.cumsum(f) / SR; a = sum(np.sin(PI2 * h * fi + los.uniform(0, 6)) / h ** .9 * (f * h < 9000) for h in range(1, harm)); a = norm(a) + szum * pasmo(n, 300, 6000, los) * .5
+    return norm(szczyty(np.tanh(1.6 * a), formanty) + .25 * a)
+
+
+def szczek(i):
+    """Jeden, dwa albo trzy szczeknięcia średniego kundla."""
+    los = np.random.default_rng(3500 + i); w = np.zeros(N(1.5)); x = .01; b = los.uniform(.92, 1.1)
+    for k in range((1, 2, 3, 2)[i]):
+        d = los.uniform(.13, .18); a = psi(np.array((330, 560, 500, 300)) * b * los.uniform(.95, 1.06), d, los, .45); m = np.linspace(0, 1, len(a)); dodaj(w, a * np.clip(m / .08, 0, 1) * (1 - m) ** .8, x, los.uniform(.8, 1)); dodaj(w, tapniecie(.1, 190, 110, .02, .03), x, .3); x += los.uniform(.26, .42)
+    return poglos(w, pogloska(.5, los, 3000), .22, .3)
+
+
+def skomlenie(i):
+    los = np.random.default_rng(3520 + i); w = np.zeros(N(1.5)); x = .01
+    for k in range(2 + i): d = los.uniform(.22, .38); a = psi(np.array((820, 1180, 1050, 640)) * los.uniform(.9, 1.1), d, los, .08, ((1100, 3, 1), (2400, 4, .5)), 7); dodaj(w, a * np.sin(np.pi * np.linspace(0, 1, len(a))) ** .7, x, los.uniform(.6, 1)); x += d + los.uniform(.05, .16)
+    return poglos(w, pogloska(.4, los), .15, .2)
+
+
+def warczenie(i):
+    los = np.random.default_rng(3540 + i); d = 1.9 + .4 * i; a = psi(np.array((82, 96, 104, 92, 76)) * (1 - .1 * i), d, los, .7, ((300, 2, 1), (720, 3, .8), (1900, 4, .35)), 40); a = rzez(a, los, (24, 38), .75); return poglos(norm(a) * obwiednia(np.linspace(0, 1, len(a)), 0, 0, .12, .6, .6, 1, 1, 0), pogloska(.35, los, 2600), .15, .2)
+
+
+def wycie(i):
+    los = np.random.default_rng(3560 + i); d = 4.2 + i; k = 1 - .16 * i; a = psi(np.array((210, 330, 455, 470, 462, 440, 380, 250)) * k, d, los, .05, ((480, 4, 1), (980, 5, .5), (2200, 5, .12)), 9); a = a * obwiednia(np.linspace(0, 1, len(a)), 0, 0, .1, .7, .3, 1, .75, .8, 1, 0); return poglos(a, pogloska(3.2, los, 2200), .9, 2.2)
+
+
+def dyszenie():
+    """Zziajany pies: szybkie, płytkie wdechy i wydechy, pętla."""
+    los = np.random.default_rng(3580); T = 2.4; w = np.zeros(N(T))
+    for k in range(8): x = k * T / 8; dodaj(w, wydech(.13, los, ((900, 2, 1), (2300, 3, .8), (4200, 4, .5)), (0, 0, .3, 1, 1, 0)), x, .9 * los.uniform(.8, 1), True); dodaj(w, wydech(.12, los, ((1500, 2, 1), (3300, 3, .8)), (0, 0, .5, 1, 1, 0)), x + .155, .5 * los.uniform(.8, 1), True)
+    return w
+
+
+def pukanie(i): los = np.random.default_rng(3600 + i); w = np.zeros(N(1.6)); [dodaj(w, norm(mody(((172, 1, 34), (318, .8, 44), (560, .5, 60), (1080, .3, 90)), .3, los, .02) + .5 * stuk(.3, 300, 4000, .006, los)), .02 + k * (.23 if i == 0 else .30) + los.uniform(-.01, .01), (.8, 1, .9, .7)[k]) for k in range(3 + i)]; return poglos(w, pogloska(.7, los, 2200), .35, .4)
+def zapalniczka(): los = np.random.default_rng(3620); w = np.zeros(N(.9)); dodaj(w, klik(los), 0, .5); [dodaj(w, stuk(.09, 2500, 11000, .018, los, .002), .09 + .16 * k, (.7, 1)[k]) for k in (0, 1)]; dodaj(w, pasmo(N(.5), 200, 1800, los) * obwiednia(czas(.5), 0, 0, .04, 1, .5, 0), .29, .10); return w
+def wydmuch(): los = np.random.default_rng(3630); w = np.zeros(N(3.2)); dodaj(w, wydech(.9, los, ((1400, 2, 1), (3600, 3, .7)), (0, 0, .6, .7, 1, 0)), .05, .35); dodaj(w, wydech(1.5, los, ((700, 2, 1), (1700, 3, .7), (3000, 3, .4)), (0, 0, .15, 1, .5, .6, 1, 0)), 1.5, 1); return w
+def lanie():
+    """Benzyna z kanistra na beton: bulgot szyjki i plusk."""
+    los = np.random.default_rng(3640); T = 3.; n = N(T); t = czas(T); w = .35 * pasmo(n, 900, 7000, los) * (.5 + .5 * fala(n, 14, los))
+    for x in np.arange(.1, 2.7, .27): dodaj(w, tapniecie(.2, 210 + 90 * x / T, 330 + 160 * x / T, .05, .05), x + los.uniform(-.04, .04), .8)
+    for _ in range(140): f = los.uniform(900, 4200); dodaj(w, tapniecie(.03, f, f * 1.25, .01, .006), los.uniform(.1, 2.8), .25 * los.random() ** 2)
+    return poglos(w * obwiednia(t, 0, 0, .15, 1, 2.6, .9, T, 0), pogloska(.4, los), .2, .2)
+def zajecie(): los = np.random.default_rng(3650); T = 1.8; n = N(T); t = czas(T); return poglos(pasmo(n, 40, 900, los) * obwiednia(t, 0, 0, .10, 1, .35, .6, T, 0) ** 1.4 + .5 * tapniecie(T, 95, 38, .12, .25) + .25 * pasmo(n, 900, 5000, los) * obwiednia(t, 0, 0, .14, 1, .5, .2, T, 0), pogloska(.6, los, 2600), .25, .4)
+def latarnia():
+    """Brzęczenie starej oprawy sodowej, pętla."""
+    los = np.random.default_rng(3660); T = 4.; t = czas(T); return norm(sum(np.sin(PI2 * 100 * h * t + los.uniform(0, 6)) / h ** .8 for h in (1, 2, 3, 4, 5, 7, 9, 12, 16, 22))) * (.7 + .3 * fala(N(T), 6, los)) + .1 * pasmo(N(T), 3000, 9000, los)
+
+
 # ---------- interfejs ----------
 def menu_ruch(): los = np.random.default_rng(2700); return norm(mody(((520, 1, 95), (1240, .7, 130), (2900, .3, 200)), .09, los)) + .5 * stuk(.09, 1500, 7000, .002, los, .0003)
 def menu_wybor():
@@ -493,6 +544,66 @@ def akordy(n, uklad, los, g=1., narost=1.6, **k):
     return w
 
 
+# Warstwy rozgrywki: ta sama długość i tempo co muz_szturm (20 taktów, 48 s), grają równo, a gra ścisza i podgłaśnia je według napięcia (Fabula/MuzykaGry.cs)
+BIT, TAKTY = .6, 20
+def obrzeze(n, los): return szer(pasmo(n, 200, 1500, los), pasmo(n, 200, 1500, los))
+
+
+def muz_gra_dron():
+    """Napięcie bez rytmu: D i Es ocierające się o siebie, oddychające powoli."""
+    los = np.random.default_rng(3210); n = N(48); w = .10 * dwa(n, ((HZ(26), 1), (HZ(38), .8), (HZ(45), .35)), los, .003, 1.15) * (.65 + .35 * fale2(n, .12, los)); w += .040 * dwa(n, ((HZ(39), .8), (HZ(51), .6), (HZ(63), .25)), los, .004, 1.3) * fale2(n, .10, los, 1.8); w += .018 * dwa(n, ((HZ(69), 1), (HZ(70), .8), (HZ(76), .4)), los, .005, 1.5, 8) * fale2(n, .15, los, 2.2)
+    return sala(w + .008 * obrzeze(n, los) * fale2(n, .3, los), los, 3, .35)
+
+
+def muz_gra_puls():
+    """Krótkie, stłumione ósemki na strunach D, co cztery takty krok w górę i z powrotem; pod spodem uderzenie serca."""
+    los = np.random.default_rng(3220); n = N(48); s = np.zeros((n, 2))
+    def szarp(m, g):
+        d = .42; t = czas(d); f = HZ(m); a = sum(np.sin(PI2 * f * h * t * (1 + 1e-4 * h * h) + los.uniform(0, 6)) / h ** 1.1 * np.exp(-t * (7 + 3.2 * h)) for h in range(1, 16)); return (norm(a) + .25 * stuk(d, 200, 2500, .006, los)) * g
+    for takt in range(TAKTY):
+        x = takt * 4 * BIT; dno = (38, 38, 39, 36, 38)[takt // 4]
+        for k, (m, g) in enumerate(((0, 1), (0, .45), (12, .5), (0, .55), (0, .85), (7, .45), (1, .6), (0, .5))): panor(s, szarp(dno + m, g * los.uniform(.9, 1.05)), x + k * BIT / 2 + los.uniform(-.004, .004), .30, .35 * (-1) ** k)
+        for b in (0, .45): panor(s, tapniecie(.8, 74, 40, .04, .16), x + b, .34 * (1 if b == 0 else .7), 0); panor(s, tapniecie(.8, 74, 40, .04, .16), x + 2 * BIT + b, .24 * (1 if b == 0 else .7), 0)
+    return sala(s, los, 1.4, .30, 2600)
+
+
+def muz_gra_smyki():
+    """Tremolo wysokich smyków, klaster rozszerza się przez cztery takty i urywa."""
+    los = np.random.default_rng(3230); n = N(48); t = np.arange(n) / SR; w = np.zeros((n, 2)); drga = lambda hz: .45 + .55 * np.abs(np.sin(np.pi * hz * t + .8 * fala(n, 3, los)))
+    for j, (m, od) in enumerate(((74, 0), (75, 0), (77, .25), (80, .45), (81, .6), (86, .75))):
+        faza = (t % (16 * BIT)) / (16 * BIT); g = np.clip((faza - od) / .18, 0, 1) * np.clip((1 - faza) / .02, 0, 1) * (.4 + .6 * faza); w += .030 * dwa(n, ((HZ(m), 1),), los, .0045, .95, 12) * (g * drga(6.5 + .7 * j))[:, None]
+    s = np.zeros((n, 2))
+    for takt in range(TAKTY):      # wiolonczele szarpią na raz i na „i” przed trójką
+        for b, m in ((0, 50), (1.5, 51), (3, 50), (3.5, 53)):
+            d = .34; q = czas(d); a = norm(sum(np.sin(PI2 * HZ(m) * h * q + los.uniform(0, 6)) / h ** .8 for h in range(1, 20))) * np.clip(q / .012, 0, 1) * (1 - q / d) ** .7 + .12 * stuk(d, 800, 6000, .03, los, .008); panor(s, a, (takt * 4 + b) * BIT, .13, los.choice([-.4, .3]))
+    return sala(w, los, 2.6, .45) + sala(s, los, 1.8, .4)
+
+
+def muz_gra_szal():
+    """Gdy są już w domu: niskie rogi, chór i werbel na wszystkie szesnastki. Motyw rogów to cztery nuty z menu."""
+    los = np.random.default_rng(3240); n = N(48); t = np.arange(n) / SR; s = np.zeros((n, 2)); c = np.zeros((n, 2))
+    def rog(m, d):
+        q = czas(d); f = HZ(m); a = 0; e = np.clip(q / .09, 0, 1) * np.clip((d - q) / .25, 0, 1)
+        for r in (.997, 1.003): a = a + sum(np.sin(PI2 * f * r * h * q + los.uniform(0, 6)) / h ** (1.9 - .9 * e) for h in range(1, 22))
+        return np.tanh(1.5 * norm(a)) * e
+    for cz in range(5):
+        x = cz * 16 * BIT
+        for b, m, d in ((0, 45, 3.4), (4, 41, 3.4), (8, 40, 3.4), (12, 38, 3.6)):
+            for o, g, p in ((0, .17, -.3), (-12, .20, .1), (7, .07, .4)): panor(c, rog(m + o, d * BIT), x + b * BIT, g, p)
+    for takt in range(TAKTY):
+        for k in range(16): panor(s, norm(stuk(.12, 900, 8000, .022, los, .001) + .5 * tapniecie(.12, 260, 190, .01, .03)), (takt * 4 + k / 4) * BIT, (.075 if k % 4 == 0 else .05 if k % 4 == 3 else .028) * los.uniform(.8, 1.1), .25)
+        for b in (0, 1, 2, 3): panor(s, norm(tapniecie(.9, 120, 44, .03, .20) + .4 * stuk(.9, 60, 900, .03, los)), (takt * 4 + b) * BIT, .30, 0)
+    w = .040 * dwa(n, ((HZ(62), 1), (HZ(63), .7), (HZ(69), .6)), los, .006, .35, 26, CHOR) * (.4 + .6 * ((t % (16 * BIT)) / (16 * BIT)))[:, None]
+    return np.tanh(1.1 * (sala(s, los, 1.0, .25, 3000) + sala(c, los, 2.4, .5) + sala(w, los, 3, .5)))
+
+
+def muz_dzien():
+    """Popołudnie: prawie cisza, daleki pad i kilka nut rozstrojonego pianina."""
+    los = np.random.default_rng(3110); D = 72; n = N(D); s = np.zeros((n, 2)); w = akordy(n, ((4, 20, (45, 52, 57)), (22, 38, (41, 48, 57)), (40, 56, (43, 50, 58)), (58, 70, (45, 52, 55))), los, .040, 3.)
+    for x, m, g in ((3, 69, .7), (5.6, 64, .6), (13, 72, .5), (15.4, 71, .55), (24, 69, .65), (26.6, 65, .5), (34, 67, .5), (43, 70, .55), (45.6, 69, .5), (48.2, 62, .6), (60, 64, .6), (62.5, 69, .4)): panor(s, nuta(HZ(m) * los.uniform(.997, 1.003), 6.5, los, g), x + los.uniform(-.06, .06), .22 * g, los.uniform(-.4, .4))
+    return sala(w, los, 3, .4) + sala(s, los, 5, 1., 2600)
+
+
 def muz_swit():
     los = np.random.default_rng(3300); D = 41; n = N(D); t = np.arange(n) / SR; w = akordy(n, ((0, 8, (35, 47, 54, 62)), (8, 16, (31, 47, 55, 62)), (16, 24, (38, 50, 57, 66)), (24, 31, (33, 49, 57, 64)), (31, 41, (38, 50, 57, 62, 66))), los, .085); s = np.zeros((n, 2))
     for x, m, g in ((2, 66, .6), (4, 69, .7), (5, 71, .7), (8.2, 74, .8), (11, 71, .6), (13, 69, .6), (16.2, 66, .75), (19, 69, .6), (21, 64, .6), (24.2, 61, .6), (26, 64, .65), (28, 69, .6), (31.2, 66, .75), (31.25, 50, .5), (34, 62, .5)): panor(s, nuta(HZ(m), 6, los, g, .0025), x + los.uniform(-.04, .04), .15 * g, los.uniform(-.35, .35), False)
@@ -512,9 +623,10 @@ SPIS = dict(jek=(jek, 6, 0), warkot=(warkot, 3, 0), wrzask=(wrzask, 2, 0), szept
             zamach=(zamach, 3, 0), lopata_cialo=(lopata_cialo, 3, 0), lopata_sciana=(lopata_sciana, 2, 0), krzyz_swiatlo=(krzyz_swiatlo, 0, 1), krzyz_zapal=(krzyz_zapal, 0, 0), krzyz_gasnie=(krzyz_gasnie, 0, 0), zar=(zar, 0, 1),
             stinger=(stinger, 3, 0), dudnienie=(dudnienie, 0, 1), rozdarcie=(rozdarcie, 0, 0), pieklo=(pieklo, 0, 1), serce=(serce, 0, 1), dzwon=(dzwon, 0, 0), kroki_strych=(kroki_strych, 3, 0), prad=(prad, 2, 0), cisza_pisk=(cisza_pisk, 0, 0),
             rozrusznik_nie=(rozrusznik_nie, 0, 0), rozrusznik_tak=(rozrusznik_tak, 0, 0), silnik=(silnik, 0, 1), odjazd=(odjazd, 0, 0), jazda=(jazda, 0, 1), stukanie=(stukanie, 0, 1), syk_pary=(syk_pary, 0, 0), przelacznik_auta=(przelacznik_auta, 0, 0), bagaznik_otwarcie=(bagaznik_otwarcie, 0, 0), bagaznik_zamkniecie=(bagaznik_zamkniecie, 0, 0), gasnie=(gasnie, 0, 0), przejazd_tory=(przejazd_tory, 0, 0), maska_otwarcie=(maska_otwarcie, 0, 0), maska_zamkniecie=(maska_zamkniecie, 0, 0), drzwi_auta_otwarcie=(lambda: drzwi_auta(0), 0, 0), drzwi_auta_zamkniecie=(lambda: drzwi_auta(1), 0, 0), klucz_metal=(klucz_metal, 2, 0),
+            szczek=(szczek, 4, 0), skomlenie=(skomlenie, 2, 0), warczenie=(warczenie, 2, 0), wycie=(wycie, 2, 0), dyszenie=(dyszenie, 0, 1), pukanie=(pukanie, 2, 0), zapalniczka=(zapalniczka, 0, 0), wydmuch=(wydmuch, 0, 0), lanie=(lanie, 0, 0), zajecie=(zajecie, 0, 0), latarnia=(latarnia, 0, 1),
             menu_ruch=(menu_ruch, 0, 0), menu_wybor=(menu_wybor, 0, 0), kartka=(kartka, 2, 0), podnies=(podnies, 2, 0), zegar_tik=(zegar_tik, 0, 0), oddech_szybki=(oddech_szybki, 0, 1), stekniecie=(stekniecie, 3, 0),
-            muz_menu=(muz_menu, 0, 1), muz_wieczor=(muz_wieczor, 0, 1), muz_szturm=(muz_szturm, 0, 1), muz_swit=(muz_swit, 0, 0), muz_koniec=(muz_koniec, 0, 0))
-GLOSNOSC = dict(muz_menu=-20, muz_wieczor=-22, muz_szturm=-15, muz_swit=-19, muz_koniec=-19)      # muzyka: LUFS; reszta: szczyt -1 dBFS
+            muz_menu=(muz_menu, 0, 1), muz_wieczor=(muz_wieczor, 0, 1), muz_szturm=(muz_szturm, 0, 1), muz_dzien=(muz_dzien, 0, 1), muz_gra_dron=(muz_gra_dron, 0, 1), muz_gra_puls=(muz_gra_puls, 0, 1), muz_gra_smyki=(muz_gra_smyki, 0, 1), muz_gra_szal=(muz_gra_szal, 0, 1), muz_swit=(muz_swit, 0, 0), muz_koniec=(muz_koniec, 0, 0))
+GLOSNOSC = dict(muz_dzien=-26, muz_gra_dron=-24, muz_gra_puls=-20, muz_gra_smyki=-20, muz_gra_szal=-15, muz_menu=-20, muz_wieczor=-22, muz_szturm=-15, muz_swit=-19, muz_koniec=-19)      # muzyka: LUFS; reszta: szczyt -1 dBFS
 
 
 def wykoncz(nazwa, a, petla):

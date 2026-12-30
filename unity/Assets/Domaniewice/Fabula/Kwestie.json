@@ -299,6 +299,33 @@
   {
    "id": "koniec_wpusc2",
    "tekst": "Wszyscy już są. Można gasić światło."
-  }
- ]
+  },
+  {"id": "pek", "tekst": "Klucze. Nie moje. Na breloczku ktoś napisał: dom przy latarni."},
+  {"id": "latarnia", "tekst": "Jedyna latarnia w okolicy. I ta mruga."},
+  {"id": "obcy1", "tekst": "Stół nakryty. Zupa jeszcze ciepła."},
+  {"id": "obcy2", "tekst": "Kalendarz wisi na dobrej stronie. Tylko rok się nie zgadza."},
+  {"id": "garaz1", "tekst": "Otwarte. Ktoś tu niedawno robił."},
+  {"id": "akumulator", "tekst": "Akumulator. Ciężki, ale naładowany."},
+  {"id": "aku1", "tekst": "Światła zjadają prąd. Rano muszę mieć czym zakręcić."},
+  {"id": "aku2", "tekst": "Cisza. Akumulator padł."},
+  {"id": "linka", "tekst": "Linka z hakami. Zepnę nią drzwi od sieni."},
+  {"id": "kanister", "tekst": "Benzyna. Wyleję za próg i będzie na nich czekać."},
+  {"id": "karton", "tekst": "Śruby i haki. Deski będą trzymać, jak trzeba."},
+  {"id": "zapalniczka", "tekst": "Rzuciłem trzy lata temu. Akurat dzisiaj ktoś zostawił paczkę."},
+  {"id": "termos", "tekst": "Jeszcze gorąca. Kto ją zaparzył?"},
+  {"id": "gazeta", "tekst": "Gazeta z dzisiaj. Czytałem ją już kiedyś."},
+  {"id": "kielbasa", "tekst": "Kiełbasa. Raczej nie dla mnie."},
+  {"id": "pies1", "tekst": "No chodź. Nie bój się."},
+  {"id": "pies2", "tekst": "Dobry pies. Zostań ze mną."},
+  {"id": "pies3", "tekst": "Pies coś słyszy."},
+  {"id": "ogar", "tekst": "To już nie są psy."},
+  {"id": "apteczka", "tekst": "Apteczka. Bandaże, spirytus. Przyda się."},
+  {"id": "bandaz", "tekst": "Trzyma. Jeszcze nie koniec."},
+  {"id": "swiatla1", "tekst": "Nie lubią światła. Zwalniają."},
+  {"id": "ogien1", "tekst": "Pal się. No, pal się."},
+  {"id": "dzien1", "tekst": "Przeżyłem noc. Zasnąłem i obudziłem się za kierownicą."},
+  {"id": "dzien2", "tekst": "Szesnasta dziesięć. Znowu."},
+  {"id": "dzien3", "tekst": "Drzwi całe, szyby całe. Jakby nic się nie stało."},
+  {"id": "dzien4", "tekst": "Tylko zapiski zostały. I zmęczenie."}
+]
 }

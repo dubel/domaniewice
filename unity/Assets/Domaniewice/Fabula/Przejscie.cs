@@ -20,6 +20,8 @@ namespace Domaniewice
         readonly GameObject[] wzory;
         readonly Vector3 podDeski; // środek desek, od środka domu
 
+        /// <summary>Ile razy słabiej działają uderzenia (linka na klamce) i ile wytrzymuje jedna deska (śruby)</summary>
+        public float odpornosc = 1, deska = DESKA;
         public float hp { get; private set; }
         public int deski => belki.Count;
         public bool wylamane { get; private set; }
@@ -46,6 +48,7 @@ namespace Domaniewice
         public bool Uderz(float ile, bool odSrodka = false)
         {
             if (!Zamkniete) return false;
+            ile /= odpornosc;
             var wDom = odSrodka ? Na : -Na;
             dom.dzwiek.Odtworz("lomot", srodek, okno ? 0.9f : 1.25f, Random.Range(0.88f, 1.08f), 4.5f);
             (wstrzas, czas) = (1, 0);
@@ -59,7 +62,7 @@ namespace Domaniewice
                 czastki.Drzazgi(podDeski, Obszar * 0.6f, wDom, 0.25f);
                 if (hpDeski > 0) return false;
                 Object.Destroy(belki[^1]); belki.RemoveAt(belki.Count - 1);
-                hpDeski = DESKA;
+                hpDeski = deska;
                 dom.dzwiek.Odtworz("pekniecie", srodek, 1.1f, 1, 5);
                 czastki.Drzazgi(podDeski, Obszar * 0.7f, wDom, 2.2f);
                 Wstrzas.Dodaj(0.3f, srodek, 3);
@@ -113,7 +116,7 @@ namespace Domaniewice
             o.transform.localScale = new Vector3((wymiar.x + 0.34f) / 1.30f, 1, 1);
             o.SetActive(true);
             belki.Add(o);
-            hpDeski = DESKA;
+            hpDeski = deska;
             if (!wylamane) hp = Mathf.Min(maks, hp + 0.25f * maks);
         }
 

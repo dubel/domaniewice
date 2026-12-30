@@ -33,7 +33,6 @@ namespace Domaniewice
         IEnumerator KadryFabuly()
         {
             yield return Zacznij();
-            Vector3 V(float[] a) => new(a[0], a[1], a[2]);
             string mierz = Flagi.Tekst("mierz"); var wynik = new List<string>(); // -mierz wynik.json: zamiast zrzutu czas karty w rozdzielczości laptopa i skali, którą na nim dobiera Plynnosc
             if (mierz != null) { QualitySettings.vSyncCount = 0; Application.targetFrameRate = -1; Obraz.skala = Flagi.Liczba("skala", 0.875f); dom.kamera.targetTexture = new RenderTexture(2880, 1920, UnityEngine.Experimental.Rendering.GraphicsFormat.R8G8B8A8_SRGB, UnityEngine.Experimental.Rendering.GraphicsFormat.None); }
             foreach (var k in JsonUtility.FromJson<KadryF>(File.ReadAllText(Flagi.Tekst("opis"))).kadry)
@@ -43,40 +42,12 @@ namespace Domaniewice
                     f.Zacznij();
                     f.bohater.sterowanie = () => (k.opcje.Contains("cios"), k.opcje.Contains("krzyz"));
                 }
-                var o = k.opcje.Split(' ', StringSplitOptions.RemoveEmptyEntries).Select(x => x.Split(':')).ToArray();
+                var o = Slowa(k.opcje);
                 oko.position = V(k.pos); oko.LookAt(V(k.na)); var gdzie = oko.position;
                 spacer.transform.position = new Vector3(k.pos[0], k.pos[1] - 1.6f, k.pos[2]);
-                foreach (var x in o)
-                    switch (x[0])
-                    {
-                        case "lopata": f.st.lopata = true; break;
-                        case "krzyz": f.st.krzyz = true; f.bohater.zar = 1; break;
-                        case "maska": f.auto.Maska(true, true); break;
-                        case "bagaznik": f.auto.Klapa(true, true); break;
-                        case "swiatla": f.auto.Swiec(x.Length > 1 ? Auto.Swiatla.Drogowe : Auto.Swiatla.Mijania, true); break;
-                        case "stop": f.auto.hamuje = true; break;
-                        case "stacja": f.PokazStacje(); break;
-                        case "rozdarcie": (f.rozdarcie.cel, f.rozdarcie.tempo) = (1, 99); break;
-                        case "prad0": dom.prad = false; break;
-                        case "ogien": skrzydla.Przelacz(skrzydla.Wez("palenisko"), true); break;
-                        case "nafta": dom.efekty.nafta.Przelacz(true); break;
-                        case "lampy": swiatlo.lampy = new() { "kuchnia", "pokoj" }; break;
-                        case "otworz": { var s = skrzydla.Wez(x[1]); if (!s.Otwarte) skrzydla.Przelacz(s, true); break; }
-                        case "zabij": { var p = f.szturm.przejscia.Find(q => q.nazwa == x[1]); foreach (var s in p.s) if (s.Otwarte) skrzydla.Przelacz(s, true); for (int i = 0; i < 3; i++) p.Zabij(); break; }
-                        case "wylam": { var p = f.szturm.przejscia.Find(q => q.nazwa == x[1]); foreach (var s in p.s) if (s.Otwarte) skrzydla.Przelacz(s, true); p.Wylam(-p.Na); break; }
-                    }
+                foreach (var x in o) Opcja(x);
                 f.Przestaw(k.minuta);
-                foreach (var x in o.Where(x => x[0] == "z"))
-                {
-                    var l = x[2].Split(',').Select(q => float.Parse(q, CultureInfo.InvariantCulture)).ToArray();
-                    var z = f.szturm.Wolny;
-                    if (x[1] == "wylazi") { var (p, d) = f.rozdarcie.Brzeg(l[0], true); z.Wylaz(p, d); continue; }
-                    var m = new Vector3(l[0], 0.2f, l[1]); if (Physics.Raycast(m + Vector3.up * 1.4f, Vector3.down, out var h, 5, 1)) m.y = h.point.y;
-                    z.Postaw(m, oko.position);
-                    if (x[1] == "idzie") z.Napadnij();
-                    if (x[1] == "lezy") { z.Napadnij(); z.Trafiony(200, z.Miejsce - oko.position); }
-                    if (x[1] == "plonie") z.Spal();
-                }
+                foreach (var x in o) Postac(x, oko.position);
                 dom.efekty.latarka.wl = k.opcje.Contains("latarka"); dom.efekty.latarka.skok = true;
                 if (k.opcje.Contains("kartka")) f.ekran.Kartka(Kartki.Tresc(3, 5));
                 yield return Swiatlo_(); (Obraz.wnetrze, Obraz.noc) = Wejscie.Miejsce(gdzie, dom.efekty);
@@ -90,6 +61,74 @@ namespace Domaniewice
             }
             if (mierz != null) File.WriteAllText(mierz, "{" + string.Join(",\n ", wynik) + "}\n");
             f.bohater.sterowanie = null;
+        }
+
+        // ---------- stan świata ze słów: kadry i ujęcia (Film.cs)
+
+        static string[][] Slowa(string s) => s.Split(' ', StringSplitOptions.RemoveEmptyEntries).Select(x => x.Split(':')).ToArray();
+        static float[] Liczby(string s) => s.Split(',').Select(q => float.Parse(q, CultureInfo.InvariantCulture)).ToArray();
+
+        /// <summary>Rzeczy i sprzęty; przed ustawieniem godziny</summary>
+        void Opcja(string[] x)
+        {
+            switch (x[0])
+            {
+                case "lopata": f.st.lopata = true; break;
+                case "krzyz": f.st.krzyz = true; f.bohater.zar = 1; break;
+                case "maska": f.auto.Maska(true, true); break;
+                case "bagaznik": f.auto.Klapa(true, true); break;
+                case "swiatla": f.auto.Swiec(x.Length > 1 ? Auto.Swiatla.Drogowe : Auto.Swiatla.Mijania, true); break;
+                case "stop": f.auto.hamuje = true; break;
+                case "stacja": f.PokazStacje(); break;
+                case "rozdarcie": (f.rozdarcie.cel, f.rozdarcie.tempo) = (1, 99); break;
+                case "izba": f.izba.SetActive(true); break;
+                case "garaz": f.garaz.SetActive(true); break;
+                case "linka": f.st.linka = 2; break;
+                case "gazeta": f.ekran.Gazeta(f.gazeta); break;
+                case "drzwi": Zamknij(x[1]); break;
+                case "zapal": skrzydla.Przelacz(skrzydla.Wez(x[1])); break;
+                case "gasna": dom.prad = false; swiatlo.lampy = new(); swiatlo.Zmien(); break;
+                case "auto0": f.auto.Swiec(Auto.Swiatla.Zgaszone); break;
+                case "dlugie": f.auto.Swiec(Auto.Swiatla.Drogowe); break;
+                case "ma": foreach (var n in x[1].Split(',')) { var p = typeof(Fabula.Stan).GetField(n); p.SetValue(f.st, p.FieldType == typeof(bool) ? true : (object)1); } break;
+                case "st": { var (n, w) = (x[1].Split('=')[0], x[1].Split('=')[1]); typeof(Fabula.Stan).GetField(n).SetValue(f.st, int.Parse(w)); break; }
+                case "peka": (f.rozdarcie.cel, f.rozdarcie.tempo) = (1, 0.24f); dom.dzwiek.Odtworz("rozdarcie", f.rozdarcie.Srodek, 1.6f, 1, 30); break;
+                case "wstrzas": Wstrzas.Dodaj(Liczby(x[1])[0]); break;
+                case "deski": f.st.mlotek = true; f.st.deski = 4; break;
+                case "szturm": f.szturm.trwa = true; f.szturm.naraz = int.Parse(x[1]); break;
+                case "zar": f.bohater.zar = Liczby(x[1])[0]; break;
+                case "tv": dom.efekty.tv.Ustaw(1); break;
+                case "przyjaciel": f.szturm.psy[0].przyjaciel = true; break;
+                case "prad0": dom.prad = false; break;
+                case "ogien": skrzydla.Przelacz(skrzydla.Wez("palenisko"), true); break;
+                case "nafta": dom.efekty.nafta.Przelacz(true); break;
+                case "lampy": swiatlo.lampy = new() { "kuchnia", "pokoj" }; break;
+                case "otworz": { var s = skrzydla.Wez(x[1]); if (!s.Otwarte) skrzydla.Przelacz(s, true); break; }
+                case "zabij": { var p = f.szturm.przejscia.Find(q => q.nazwa == x[1]); foreach (var s in p.s) if (s.Otwarte) skrzydla.Przelacz(s, true); for (int i = 0; i < 3; i++) p.Zabij(); break; }
+                case "wylam": { var p = f.szturm.przejscia.Find(q => q.nazwa == x[1]); foreach (var s in p.s) if (s.Otwarte) skrzydla.Przelacz(s, true); p.Wylam(-p.Na); break; }
+            }
+        }
+
+        /// <summary>Zombie i psy, twarzą do patrzącego; po ustawieniu godziny</summary>
+        void Postac(string[] x, Vector3 patrzy)
+        {
+            if (x[0] == "z")
+            {
+                var l = Liczby(x[2]); var z = f.szturm.Wolny;
+                if (z == null) return;
+                if (x[1] == "wylazi") { var (p, d) = f.rozdarcie.Brzeg(l[0], true); z.Wylaz(p, d); return; }
+                var m = new Vector3(l[0], 0.2f, l[1]); if (Physics.Raycast(m + Vector3.up * 1.4f, Vector3.down, out var h, 5, 1)) m.y = h.point.y;
+                z.Postaw(m, l.Length > 3 ? new Vector3(l[2], 0, l[3]) : patrzy);
+                if (x[1] is "idzie" or "lezy") z.Napadnij();
+                if (x[1] == "lezy") z.Trafiony(200, z.Miejsce - patrzy);
+                if (x[1] == "plonie") z.Spal();
+            }
+            if (x[0] is "pies" or "ogar" or "ogar!")
+            {
+                var l = Liczby(x[1]); var p = f.szturm.psy.Find(q => q.stan is Pies.Stan.Nic or Pies.Stan.Czeka or Pies.Stan.Idzie);
+                if (p == null) return;
+                p.Usiadz(Swiat.Ziemia(new(l[0], l[1])), l.Length > 3 ? new Vector3(l[2], 0, l[3]) : patrzy); if (x[0] == "ogar") p.Przemien();
+            }
         }
 
         // ---------- pomocnicze
@@ -107,7 +146,7 @@ namespace Domaniewice
             float ile = c.rzecz?.trzymaj ?? 0;
             f.trzyma = () => (true, false);
             dom.Uzyj();
-            yield return Az(skutek, ile + 5);
+            yield return Az(skutek, ile + 9);
             f.trzyma = () => (false, false);
             Spoczynek();
             Proba(nazwa, skutek(), c.opis);
@@ -121,7 +160,7 @@ namespace Domaniewice
         {
             var zle = new List<string>();
             if (Obraz.jaskrawosc != 1) zle.Add("jaskrawość"); if (swiatlo.zmierzch != null) zle.Add("zmierzch"); if (!dom.prad) zle.Add("prąd"); if (Time.timeScale != 1) zle.Add("czas"); if (AudioListener.pause) zle.Add("dźwięk");
-            if (f.szturm.pula.Any(z => z.stan != Zombie.Stan.Nic)) zle.Add("postacie"); if (skrzydla.lista.Any(s => s.wyrwane)) zle.Add("wyrwane skrzydła"); if (f.szturm.przejscia.Any(p => p.deski > 0)) zle.Add("deski na oknach");
+            if (f.szturm.pula.Any(z => z.stan != Zombie.Stan.Nic) || f.szturm.psy.Any(p => p.stan != Pies.Stan.Nic)) zle.Add("postacie"); if (f.izba.activeSelf || f.garaz.activeSelf || f.latarnia.activeSelf || f.lezace.Any(g => g.activeSelf)) zle.Add("znaleziska"); if (Shader.GetGlobalVector("_LatarniaKolor").x > 0) zle.Add("latarnia"); if (skrzydla.lista.Any(s => s.wyrwane)) zle.Add("wyrwane skrzydła"); if (f.szturm.przejscia.Any(p => p.deski > 0)) zle.Add("deski na oknach");
             if (f.rozdarcie.t > 0) zle.Add("rozdarcie"); if (GameObject.Find("deska")) zle.Add("stos desek"); if (f.lopata.gameObject.activeSelf || f.krzyz.gameObject.activeSelf) zle.Add("broń w dłoniach"); if (!f.lopataWSieni.activeSelf) zle.Add("łopata w sieni");
             if (spacer.fabula || spacer.stoi) zle.Add("ruch"); if (dom.celownik.rzeczy.Any(r => r.trzymaj > 0)) zle.Add("rzeczy fabuły"); if (f.auto.Otwarta) zle.Add("maska"); if (f.NaStacji && !Swiat.Jest) zle.Add("stacja");
             co = string.Join(", ", zle); return zle.Count == 0;
@@ -463,9 +502,8 @@ namespace Domaniewice
             yield return Az(() => tr.tryb == Tryby.Tryb.Tytul && !tr.przelacza, 10); Time.timeScale = 1; yield return null; Proba("po zakończeniu ekran tytułowy, świat czysty", tr.tryb == Tryby.Tryb.Tytul && Czysto(out _), Czysto(out var b1) ? "" : b1);
 
             // Nie zdążył
-            konczy = false; yield return Od(Fabula.SWIT + 60); f.minuta = Fabula.KONIEC; yield return Az(() => konczy, 60);
-            Proba("zakończenie: zostajesz", konczy && f.zakonczenie == "zostajesz" && Fabula.Noc == noc + 2, f.zakonczenie);
-            yield return Az(() => tr.tryb == Tryby.Tryb.Tytul && !tr.przelacza, 10);
+            konczy = false; yield return Od(Fabula.SWIT + 60); f.minuta = Fabula.KONIEC; yield return Az(() => f.st.dzien == 2 && !spacer.stoi, 60);
+            Proba("kto nie odjechał, budzi się następnego dnia", !konczy && f.zakonczenie == null && f.minuta is >= Fabula.START and < Fabula.START + 5 && Fabula.Noc == noc + 2, f.minuta);
 
             // Wpuść ich
             konczy = false; yield return Od(25 * 60); f.st.zapiski = Kartki.ILE; f.szturm.trwa = true; for (int i = 0; i < 4; i++) Nowy(new(2 + i, 0, -3));
@@ -475,6 +513,201 @@ namespace Domaniewice
             Proba("zakończenie: wpuść ich", konczy && f.zakonczenie == "wpusc" && Fabula.Noc == noc + 3, f.zakonczenie);
             f.koniec -= K; yield return Az(() => tr.tryb == Tryby.Tryb.Tytul && !tr.przelacza, 10); Time.timeScale = 1; yield return null;
             Proba("świat czysty po trzech nocach", Czysto(out var b2), b2);
+        }
+
+        // ---------- nikt nie chodzi po dachach ani nie spada z nieba
+
+        // ---------- znaleziska, obce domy, linka i benzyna
+
+        Vector3 Ziemia(float x, float z) => Swiat.Ziemia(new(x, z)) + Vector3.up * 0.05f;
+        IEnumerator Q(Func<bool> skutek) { f.trzyma = () => (false, true); yield return Az(skutek, 6); f.trzyma = () => (false, false); yield return null; }
+
+        IEnumerator Znaleziska_()
+        {
+            yield return Zacznij();
+            f.trzyma = () => (false, false); f.bohater.sterowanie = () => default; Time.timeScale = SZYBKO; f.st.latarka = true;
+            Vector3 G(string n) => f.lezace.First(g => g.name == n).GetComponentInChildren<Renderer>().bounds.center;
+            if (Swiat.Jest) yield return Zrob("obce klucze w sieni", new(6.2f, -0.2f, 1.7f), G("klucze"), "weź obce klucze", () => f.st.klucze);
+            yield return Zrob("papieros", new(3.1f, 0.05f, 1.5f), G("papierosy"), "zapal papierosa", () => f.st.papierosy == 4);
+            Otworz("lodowka"); yield return Zrob("kiełbasa z lodówki", new(1.6f, 0, 2.2f), G("kielbasa"), "weź kiełbasę", () => f.st.maKielbase);
+            yield return Zrob("herbata z termosu", new(1.5f, 0, 1.4f), G("termos"), "napij się", () => f.st.termos);
+            yield return Zrob("gazeta", new(1.8f, 0.05f, 5.8f), G("gazeta"), "przeczytaj gazetę", () => f.ekran.Czyta); yield return Zrzut("gazeta");
+            f.Odloz(); yield return null; Proba("gazeta odłożona i nie liczy się jako zapisek", !f.ekran.Czyta && f.st.zapiski == 0 && !spacer.stoi);
+
+            var auto = f.auto; var tyl = Swiat.Ziemia(Swiat.Plasko(auto.transform.TransformPoint(new Vector3(0, 0, -2.9f)))) + Vector3.up * 0.05f;
+            Proba("z zamkniętego bagażnika nic nie widać", Celuj(tyl + Vector3.up * Spacer.OKO, auto.kanister.GetComponentInChildren<Renderer>().bounds.center)?.opis is null or "otwórz bagażnik");
+            auto.Klapa(true, true);
+            foreach (var (n, g, opis, ma) in new (string, GameObject, string, Func<bool>)[] { ("linka", auto.linka, "weź linkę", () => f.st.linka == 1), ("kanister", auto.kanister, "weź kanister", () => f.st.kanister == 1), ("śruby", auto.karton, "weź śruby", () => f.st.sruby) })
+                yield return Zrob(n + " z bagażnika", tyl, g.GetComponentInChildren<Renderer>().bounds.center, opis, ma);
+            auto.Klapa(false, true);
+
+            // Obcy dom i garaż: przez najbliższe drzwi, które to udają, i z powrotem na próg
+            if (Swiat.Jest)
+            {
+                foreach (bool dom_ in new[] { true, false })
+                {
+                    var d = Swiat.drzwi.Where(x => (dom_ ? x.Dom : x.Garaz) && Swiat.WGranicach(Swiat.Plasko(x.p + x.n * 1.2f))).OrderBy(x => Droga.Plasko(x.p).magnitude).First();
+                    var prog = Swiat.Ziemia(Swiat.Plasko(d.p + d.n * 1.3f)) + Vector3.up * 0.1f; string co = dom_ ? "dom" : "garaż";
+                    spacer.Postaw(prog, d.p + Vector3.up); yield return Klatki(30);
+                    yield return Zrob($"wejście: {co}", prog, d.p + Vector3.up * 1.2f, dom_ ? "otwórz kluczem" : "wejdź do garażu", () => f.WObcym && !spacer.stoi);
+                    yield return Swiatlo_(); var (g, o) = dom_ ? (f.izba, Fabula.IZBA) : (f.garaz, Fabula.GARAZ);
+                    Proba($"{co}: stoi na podłodze, świeci okno", g.activeSelf && Mathf.Abs(spacer.transform.position.y - o.y) < 0.1f && !Swiat.NaDzialce(spacer.transform.position), spacer.transform.position);
+                    if (dom_) yield return Zrob("apteczka", o + new Vector3(0.7f, 0.05f, -1.1f), G("apteczka"), "weź apteczkę", () => f.st.maApteczke);
+                    else yield return Zrob("akumulator", o + new Vector3(0.3f, 0.05f, 0.9f), G("akumulator"), "weź akumulator", () => f.st.maAkumulator);
+                    yield return Zrob($"wyjście: {co}", o + new Vector3(dom_ ? 0.45f : 0, 0.05f, -1.1f), o + new Vector3(dom_ ? 0.45f : 0, 1.2f, -2.1f), "wyjdź", () => !f.WObcym && !spacer.stoi);
+                    Proba($"{co}: z powrotem na progu", !g.activeSelf && Droga.Plasko(spacer.transform.position - d.p).magnitude < 3, spacer.transform.position);
+                }
+            }
+            else
+            {
+                yield return Zrob("apteczka", new(3.3f, 0.05f, 1.4f), G("apteczka"), "weź apteczkę", () => f.st.maApteczke);
+                yield return Zrob("akumulator", Ziemia(17.4f, -3.4f), G("akumulator"), "weź akumulator", () => f.st.maAkumulator);
+            }
+
+            // Światła zjadają prąd; bez prądu auto milczy, nowy akumulator pomaga
+            auto.Swiec(Auto.Swiatla.Drogowe); float byl = auto.prad; yield return new WaitForSeconds(6); Proba("światła rozładowują akumulator", auto.prad < byl - 0.015f, auto.prad);
+            auto.prad = 0.01f; yield return Az(() => auto.prad == 0, 9); Proba("rozładowany gaśnie i trafia do celów", auto.prad == 0 && f.ekran.Cel.Contains("akumulator"), f.ekran.Cel.Replace("\n", " / ")); auto.Swiec(Auto.Swiatla.Zgaszone);
+            f.st.swieceWymienione = f.st.cewkaWkrecona = true; var kier = Swiat.Ziemia(Swiat.Plasko(auto.Kierowca - auto.transform.right * 0.75f));
+            f.narrator.Pilnie(); f.narrator.Cisza(); f.narrator.dziennik.Clear(); yield return Zrob("rozładowany nie odpala", kier, auto.Kierowca, "przekręć kluczyk", () => f.narrator.dziennik.Contains("aku2")); Proba("i nie rusza", f.zakonczenie == null && !spacer.stoi);
+            var przod = Swiat.Ziemia(Swiat.Plasko(auto.transform.TransformPoint(new Vector3(0, 0, 2.95f)))); auto.Maska(true, true); yield return null;
+            yield return Zrob("wymiana akumulatora", przod, auto.Silnik, "wymień akumulator", () => auto.prad == 1 && !f.st.maAkumulator); auto.Maska(false, true);
+
+            // Linka i benzyna przy drzwiach od dworu, śruby w deskach
+            var dw = f.szturm.Dwor; Zamknij("drzwi_dwor"); Vector3 sien = new(5.32f, -0.2f, 1.5f);
+            void Przed() { spacer.Postaw(sien, dw.srodek); Celuj(sien + Vector3.up * Spacer.OKO, dw.srodek); }
+            Przed(); yield return Q(() => f.st.linka == 2); Proba("linka spina drzwi", f.st.linka == 2 && dw.odpornosc == 2);
+            Przed(); yield return Q(() => f.st.kanister == 2); Proba("benzyna za progiem", f.st.kanister == 2);
+            float hp = dw.hp; dw.Uderz(20); Proba("spięte drzwi biorą połowę ciosu", Mathf.Abs(hp - dw.hp - 10) < 0.01f, hp - dw.hp);
+            var ok = f.szturm.przejscia.Find(p => p.nazwa == "okno_W2"); foreach (var s in ok.s) if (s.Otwarte) skrzydla.Przelacz(s, true); ok.Zabij(); ok.Uderz(170); Proba("deska na śrubach trzyma dłużej", ok.deski == 1); ok.Uderz(10); Proba("ale nie wiecznie", ok.deski == 0);
+            f.Przestaw(Fabula.POLNOC + 30); f.szturm.trwa = true; f.szturm.naraz = 0; Przed();
+            var z = f.szturm.Wolny; z.Postaw(Ziemia(5.32f, -5), spacer.transform.position); z.Napadnij();
+            yield return Az(() => z.stan == Zombie.Stan.Plonie, 25); Proba("kto wejdzie w benzynę, płonie", z.stan == Zombie.Stan.Plonie && f.szturm.ognisko != null, z.stan);
+            oko.position = new(8.5f, 1.4f, -5); oko.LookAt(new Vector3(5.3f, 0.4f, -1)); yield return Zrzut("benzyna");
+            yield return Az(() => f.st.kanister == 3, 35); Proba("benzyna się wypala", f.st.kanister == 3 && f.szturm.ognisko == null);
+            Przed(); Proba("otwarcie drzwi odpina linkę", dom.przechwyc(dw.s[0]) && f.st.linka == 1 && dw.odpornosc == 1);
+
+            // Reflektory spowalniają
+            foreach (var x in f.szturm.pula) x.Zniknij(); foreach (var p in f.szturm.psy) p.Zniknij();
+            float Kawalek(Zombie a, Vector3 od) => Droga.Plasko(a.Miejsce - od).magnitude;
+            var droga = new float[2]; f.szturm.szal = 0;
+            for (int i = 0; i < 2; i++)
+            {
+                auto.Swiec(i == 0 ? Auto.Swiatla.Zgaszone : Auto.Swiatla.Drogowe, true); yield return Klatki(20);
+                var a = f.szturm.Wolny; var start = Swiat.Ziemia(Swiat.Plasko(auto.transform.TransformPoint(new Vector3(0, 0, 11)))); spacer.Postaw(auto.transform.TransformPoint(new Vector3(0, 0.3f, 3)), start); f.bohater.hp = 1e6f;
+                a.Postaw(start, spacer.transform.position); a.Napadnij(); yield return new WaitForSeconds(0.8f); start = a.Miejsce; yield return new WaitForSeconds(2.4f); droga[i] = Kawalek(a, start); a.Zniknij();
+            }
+            Proba("w reflektorach idą wolniej", droga[1] < droga[0] * 0.75f && droga[0] > 1, $"{droga[0]:F2} m, w świetle {droga[1]:F2} m");
+            auto.Swiec(Auto.Swiatla.Zgaszone, true);
+
+            f.st.maApteczke = true; f.bohater.hp = 3; f.szturm.trafil(z); Proba("apteczka ratuje raz", f.bohater.hp == 55 && !f.st.maApteczke && f.bohater.Zyje, f.bohater.hp);
+            Proba("latarnia świeci po zmroku", Shader.GetGlobalVector("_LatarniaKolor").x > 0);
+            f.Sprzataj(); yield return Klatki(2); Proba("świat czysty po znaleziskach", Czysto(out var brud), brud);
+        }
+
+        // ---------- psy i ogary
+
+        IEnumerator Psy_()
+        {
+            yield return Zacznij();
+            f.trzyma = () => (false, false); f.bohater.sterowanie = () => default; Time.timeScale = SZYBKO; f.st.latarka = f.st.lopata = f.st.krzyz = true; f.Przestaw(f.minuta);
+            var psy = f.szturm.psy;
+            Proba("dwa psy na podwórku", psy.Count(p => p.stan != Pies.Stan.Nic) == 2 && psy.All(p => !p.ogar));
+            var gdzie = psy.Select(p => p.Miejsce).ToArray(); float najgorzej = 0;
+            spacer.Postaw(Ziemia(-12, -8), Vector3.zero);
+            for (float t = 0; t < 40; t += Time.deltaTime) { foreach (var p in psy) if (p.stan != Pies.Stan.Nic) najgorzej = Mathf.Max(najgorzej, Mathf.Abs(p.Miejsce.y - Swiat.Ziemia(Swiat.Plasko(p.Miejsce)).y)); yield return null; }
+            Proba("chodzą po podwórku", (psy[0].Miejsce - gdzie[0]).magnitude + (psy[1].Miejsce - gdzie[1]).magnitude > 2, $"{psy[0].Miejsce} {psy[1].Miejsce}");
+            Proba("i po ziemi, najwyżej zeskakując z progu", najgorzej < 0.5f, najgorzej);
+            f.st.maKielbase = true; psy[1].Usiadz(Ziemia(15, 4.5f), Vector3.zero); psy[0].Usiadz(Ziemia(-5, -4), Vector3.zero); spacer.Postaw(Ziemia(-6.2f, -4.8f), psy[0].Piers); yield return Klatki(14);
+            yield return Zrob("kiełbasa dla psa", Ziemia(-6.2f, -4.8f), psy[0].Piers, "daj psu", () => psy[0].przyjaciel && f.st.pies == 1 && !f.st.maKielbase);
+            spacer.Postaw(Ziemia(9, -6), Vector3.zero); yield return Az(() => Droga.Plasko(psy[0].Miejsce - spacer.transform.position).magnitude < 3.5f, 15);
+            Proba("nakarmiony chodzi za człowiekiem", Droga.Plasko(psy[0].Miejsce - spacer.transform.position).magnitude < 3.5f, psy[0].Miejsce);
+            oko.position = psy[0].Miejsce + new Vector3(1.3f, 0.7f, -0.9f); oko.LookAt(psy[0].Piers + Vector3.up * 0.1f); yield return Zrzut("pies");
+
+            // Północ: drugi pies staje się ogarem, nakarmiony nie
+            foreach (var p in f.szturm.przejscia) foreach (var s in p.s) if (s.Otwarte) skrzydla.Przelacz(s, true);
+            Spoczynek(); f.bohater.hp = 1e6f; f.Przestaw(Fabula.POLNOC - 0.5f); spacer.Postaw(Ziemia(-9, -6), new(-3, 1, 0));
+            yield return Az(() => f.szturm.trwa, 30); f.szturm.naraz = 0; yield return Az(() => psy[1].ogar, 25);
+            Proba("po północy bezpański zmienia się w ogara, nakarmiony nie", psy[1].ogar && !psy[0].ogar && !psy[2].ogar, $"{psy[0].stan} {psy[1].stan} {psy[2].stan}, minuta {f.minuta}, szturm {f.szturm.trwa}, {string.Join(" ", f.wydarzylo)}");
+            f.bohater.hp = 100; yield return Az(() => f.bohater.hp < 99 || f.st.dzien > 1, 25); Proba("ogar gryzie", f.bohater.hp < 99, f.bohater.hp);
+            f.bohater.hp = 1e6f; oko.position = spacer.transform.position + Vector3.up * Spacer.OKO; oko.LookAt(psy[1].Piers); yield return Zrzut("ogar");
+            bool cios = false; f.bohater.sterowanie = () => { cios = !cios; return (cios, false); };
+            yield return Az(() => { oko.position = spacer.transform.position + Vector3.up * Spacer.OKO; oko.LookAt(psy[1].Piers); f.bohater.hp = 1e6f; return !psy[1].ogar || psy[1].stan == Pies.Stan.Plonie; }, 40);
+            f.bohater.sterowanie = () => default; Proba("łopata go kładzie", psy[1].stan is Pies.Stan.Plonie or Pies.Stan.Nic, psy[1].stan); yield return Az(() => psy[1].stan == Pies.Stan.Nic, 5);
+
+            // Do zamkniętego domu nie wejdzie, wyłamanym oknem tak
+            spacer.Postaw(new(2.4f, 0.1f, 5.2f), new(0, 1, 4)); psy[1].Usiadz(Ziemia(-5, 3), Vector3.zero); psy[1].Przemien(); yield return new WaitForSeconds(12);
+            Proba("zamkniętego domu nie ruszy", psy[1].ogar && Droga.Strefa(psy[1].Miejsce) == "dwor", psy[1].Miejsce);
+            var ok = f.szturm.przejscia.Find(p => p.nazwa == "okno_W2"); ok.Wylam(-ok.Na); yield return Az(() => Droga.Strefa(psy[1].Miejsce) == "pokoj", 15); Proba("wyłamanym oknem wskakuje", Droga.Strefa(psy[1].Miejsce) == "pokoj", psy[1].Miejsce);
+            f.bohater.zar = 1; f.bohater.sterowanie = () => (false, true); yield return Az(() => { oko.position = spacer.transform.position + Vector3.up * Spacer.OKO; oko.LookAt(psy[1].Piers); f.bohater.hp = 1e6f; f.bohater.zar = 1; return psy[1].stan is Pies.Stan.Plonie or Pies.Stan.Nic; }, 25);
+            f.bohater.sterowanie = () => default; Proba("krzyż go pali", psy[1].stan is Pies.Stan.Plonie or Pies.Stan.Nic, psy[1].stan);
+            f.Sprzataj(); yield return Klatki(2); Proba("świat czysty po psach", Czysto(out var brud), brud);
+        }
+
+        // ---------- kolejne dni, zapis i muzyka
+
+        IEnumerator Dni_()
+        {
+            var tr = FindAnyObjectByType<Tryby>(FindObjectsInactive.Include);
+            yield return Zacznij(); f.trzyma = () => (false, false); f.bohater.sterowanie = () => default; Time.timeScale = SZYBKO;
+            Proba("pierwszy dzień bez zapisu", Fabula.ZapisanyDzien == 0 && f.st.dzien == 1);
+            yield return Az(() => f.muzyka.gra == "muz_dzien", 25); Proba("w dzień gra spokojna muzyka", f.muzyka.gra == "muz_dzien", f.muzyka.gra);
+            foreach (var p in f.szturm.przejscia) foreach (var s in p.s) if (s.Otwarte) skrzydla.Przelacz(s, true);
+            Spoczynek(); f.st.latarka = f.st.lopata = f.st.krzyz = f.st.mlotek = true; f.st.deski = 3; f.st.linka = 2; f.st.kanister = 3; f.st.zapiski = 2; f.st.kartki[0] = f.st.kartki[1] = true; f.st.pies = 1; f.szturm.psy[0].przyjaciel = true;
+            f.Przestaw(Fabula.POLNOC + 20); spacer.Postaw(new(2.2f, 0.1f, 5.2f), new(0, 1.4f, 4)); f.szturm.trwa = true; f.szturm.naraz = 0; f.bohater.hp = 1e6f;
+            yield return new WaitForSeconds(3); float cicho = f.muzyka.napiecie; Proba("w oblężeniu grają warstwy", f.muzyka.Warstwy && f.muzyka.gra == null, cicho);
+            for (int i = 0; i < 5; i++) { var z = f.szturm.Wolny; z.Postaw(new(3.4f - i * 0.4f, 0.02f, 4 + 0.5f * i), spacer.transform.position); z.Napadnij(); }
+            yield return new WaitForSeconds(4); Proba("napięcie rośnie, gdy są w środku", f.muzyka.napiecie > cicho + 0.3f, $"{cicho:F2} {f.muzyka.napiecie:F2}");
+            foreach (var z in f.szturm.pula) z.Zniknij(); yield return new WaitForSeconds(8); Proba("i opada", f.muzyka.napiecie < 0.45f, f.muzyka.napiecie);
+            f.szturm.przejscia[3].Wylam(-f.szturm.przejscia[3].Na); f.minuta = Fabula.KONIEC; f.szturm.trwa = false;
+            yield return Az(() => f.st.dzien == 2 && f.ekran.Plansza?.Contains("DZIEŃ 2") == true, 40); Proba("plansza następnego dnia", f.ekran.Plansza?.Contains("DZIEŃ 2") == true, f.ekran.Plansza); yield return Zrzut("dzien2");
+            yield return Az(() => !spacer.stoi && f.ekran.Plansza == null, 20);
+            Proba("16:10, dom cały, prąd jest", f.minuta < Fabula.START + 5 && f.szturm.przejscia.All(p => !p.wylamane && p.deski == 0) && dom.prad, f.minuta);
+            Proba("narzędzia i zapiski zostają, bagażnik znów pełny", f.st.lopata && f.st.krzyz && f.st.zapiski == 2 && f.st.kartki[1] && f.st.linka == 1 && f.st.kanister == 0 && f.st.stos > 12 && f.st.pies == 1 && f.szturm.psy[0].przyjaciel, f.st.stos);
+            Proba("noc będzie trudniejsza, akumulator słabszy", f.szturm.sila > 1.1f && f.auto.prad < 0.8f, f.auto.prad);
+            yield return Az(() => f.narrator.dziennik.Contains("dzien1"), 6); Proba("głos wita nowy dzień", f.narrator.dziennik.Contains("dzien1"));
+            Proba("zapisane", Fabula.ZapisanyDzien == 2);
+            f.Sprzataj(); f.Zacznij(false, true); f.Otworz(); yield return null; Proba("gra dalej od drugiego dnia", f.st.dzien == 2 && f.st.krzyz && f.st.zapiski == 2, f.st.dzien);
+            f.Zacznij(); yield return null; Proba("nowa gra zaczyna od początku, zapis zostaje", f.st.dzien == 1 && !f.st.krzyz && Fabula.ZapisanyDzien == 2, f.st.dzien);
+            f.Sprzataj(); yield return Klatki(2); Proba("świat czysty po dniach", Czysto(out var brud), brud);
+        }
+
+        IEnumerator Grunt_()
+        {
+            yield return Zacznij();
+            f.trzyma = () => (false, false); f.bohater.sterowanie = () => default; f.st.latarka = true;
+            f.Przestaw(Fabula.POLNOC + 60); f.bohater.hp = 1e6f; f.rozdarcie.cel = 1; f.rozdarcie.tempo = 99;
+            yield return null;
+            var brzeg = new[] { true, false }.SelectMany(s => Enumerable.Range(-6, 13).Select(i => f.rozdarcie.Brzeg(i / 10f, s).p)).Select(p => (p, h: p.y - Swiat.Ziemia(Swiat.Plasko(p)).y)).OrderByDescending(x => Mathf.Abs(x.h)).First();
+            Proba("brzeg rozdarcia leży na ziemi", Mathf.Abs(brzeg.h) < 0.35f, $"{brzeg.p} odchyłka {brzeg.h:F2}");
+            var (nizej, wyzej) = (Vector3.up * 99, Vector3.down * 99);
+            for (float x = -45; x <= 45; x += 0.5f) for (float z = -45; z <= 45; z += 0.5f) { var q = Swiat.Ziemia(new(x, z)); if (q.y < nizej.y) nizej = q; if (q.y > wyzej.y) wyzej = q; }
+            Proba("grunt pod całym podwórkiem to ziemia, nie dachy", nizej.y > -1.6f && wyzej.y < 0.8f, $"od {nizej} do {wyzej}");
+            f.szturm.trwa = true; f.szturm.naraz = 8; Time.timeScale = 4;
+            var najwyzej = new Dictionary<string, (float h, string gdzie)>(); int spada = 0; string gdzieSpada = "";
+            foreach (var g in new[] { new Vector2(24, -4), new(28.5f, 3), new(23, 10), new(17, 3), new(23, 3), new(10, 14), new(-14, -10), new(12, -1), new(8.9f, 2), new(2.2f, 5) })
+            {
+                var stoje = Swiat.Ziemia(g); spacer.Postaw(stoje + Vector3.up * 0.1f, stoje + Vector3.forward); oko.position = stoje + Vector3.up * Spacer.OKO;
+                f.minuta = Fabula.POLNOC + 60; f.bohater.hp = 1e6f;
+                // Krąg wokół gracza: idą na wprost przez to, co stoi po drodze (stodoła, auto, płot, drzewa, dom)
+                foreach (var z in f.szturm.pula) z.Zniknij();
+                for (int i = 0; i < 8; i++) { var z = f.szturm.Wolny; if (z == null) break; float a = i * Mathf.PI / 4; z.Postaw(Swiat.Ziemia(g + new Vector2(Mathf.Cos(a), Mathf.Sin(a)) * 8.5f), stoje); z.Napadnij(); }
+                var byl = new Dictionary<Zombie, float>();
+                for (float t = 0; t < 18; t += Time.deltaTime)
+                {
+                    foreach (var z in f.szturm.pula.Where(z => z.Zyje))
+                    {
+                        float h = z.Miejsce.y - Swiat.Ziemia(Swiat.Plasko(z.Miejsce)).y; string k = z.stan.ToString();
+                        if (!najwyzej.TryGetValue(k, out var n) || h > n.h) najwyzej[k] = (h, $"{z.Miejsce}, gracz {g}");
+                        if (byl.TryGetValue(z, out float y) && y - z.Miejsce.y > 0.45f && z.stan is not (Zombie.Stan.Okno or Zombie.Stan.Wylazi)) { spada++; gdzieSpada = $"{k} {z.Miejsce} o {y - z.Miejsce.y:F2} m"; }
+                        byl[z] = z.Miejsce.y;
+                    }
+                    foreach (var z in f.szturm.pula.Where(z => !z.Zyje)) byl.Remove(z);
+                    yield return null;
+                }
+            }
+            Time.timeScale = 1;
+            foreach (var (k, n) in najwyzej) Proba("na ziemi: " + k, n.h < 0.75f, $"najwyżej {n.h:F2} m: {n.gdzie}");
+            Proba("nikt nie spada", spada == 0, $"{spada} razy, ostatnio {gdzieSpada}");
         }
 
         // ---------- pamięć: kilka nocy pod rząd

@@ -10,8 +10,8 @@ namespace Domaniewice
     /// </summary>
     public class Celownik
     {
-        /// <summary>Sprzęt z własną obsługą: telewizor, lampa naftowa, rzeczy fabuły. Pusty opis: teraz nie ma czego użyć; trzymaj: ile sekund trzeba przytrzymać</summary>
-        public class Rzecz { public Bounds pudlo; public Func<string> opis; public Action uzyj; public float trzymaj; }
+        /// <summary>Sprzęt z własną obsługą: telewizor, lampa naftowa, rzeczy fabuły. Pusty opis: teraz nie ma czego użyć; trzymaj: ile sekund trzeba przytrzymać; wglab: ile metrów może być za ścianką bryły kolizji (bagażnik)</summary>
+        public class Rzecz { public Bounds pudlo; public Func<string> opis; public Action uzyj; public float trzymaj, wglab; }
         public class Cel { public Skrzydla.Skrzydlo skrzydlo; public Rzecz rzecz; public string izba, opis; public float dl; internal Vector3 punkt; internal float ocena, luz; }
 
         public const float ZASIEG = 2.3f;
@@ -48,8 +48,8 @@ namespace Domaniewice
                 cele.Add(new Cel { skrzydlo = wedlugGrupy[h.rigidbody.transform], dl = h.distance, punkt = h.point, ocena = -0.5f });
             foreach (var r in rzeczy)
             {
-                var q = DoPudla(o, k, r.pudlo, Matrix4x4.identity);
-                if (q.dl < ZASIEG && r.opis() != null) cele.Add(new Cel { rzecz = r, dl = q.dl, punkt = q.punkt, ocena = q.kat > 0 ? q.kat + 0.02f * q.dl : -0.4f, luz = 0.25f });
+                var q = DoPudla(o, k, r.pudlo, Matrix4x4.identity); // z pudeł zachodzących na siebie wygrywa mniejsze: linka w bagażniku, nie bagażnik
+                if (q.dl < ZASIEG && r.opis() != null) cele.Add(new Cel { rzecz = r, dl = q.dl, punkt = q.punkt, ocena = q.kat > 0 ? q.kat + 0.02f * q.dl : -0.4f - 0.05f / (1 + 20 * r.pudlo.size.x * r.pudlo.size.y * r.pudlo.size.z), luz = 0.25f });
             }
             // Skrzydło w bieżącej pozie i otwór, który zamyka: po otwarciu drzwi patrzy się w otwór
             foreach (var s in skrzydla.lista)
@@ -60,7 +60,7 @@ namespace Domaniewice
             }
             Cel naj = null;
             cele.Sort((a, b) => a.ocena.CompareTo(b.ocena));
-            foreach (var c in cele) if ((c.ocena < 0 || c.ocena < c.luz) && !Zasloniete(o, c.punkt)) { naj = c; break; } // przez ścianę się nie da
+            foreach (var c in cele) if ((c.ocena < 0 || c.ocena < c.luz) && !Zasloniete(o, c.punkt, c.rzecz?.wglab ?? 0)) { naj = c; break; } // przez ścianę się nie da
             if (naj == null) return null;
             if (naj.izba != null) naj.opis = swiatlo.lampy.Contains(naj.izba) ? "zgaś światło" : "zapal światło";
             else if (naj.rzecz != null) naj.opis = naj.rzecz.opis();
@@ -95,10 +95,10 @@ namespace Domaniewice
             return naj;
         }
 
-        static bool Zasloniete(Vector3 o, Vector3 cel)
+        static bool Zasloniete(Vector3 o, Vector3 cel, float wglab)
         {
             var d = cel - o; float dl = d.magnitude;
-            return dl >= 0.25f && Physics.Raycast(o, d / dl, dl - 0.12f, Skrzydla.PRZESZKODY);
+            return dl >= 0.25f && Physics.Raycast(o, d / dl, dl - 0.12f - wglab, Skrzydla.PRZESZKODY);
         }
     }
 }

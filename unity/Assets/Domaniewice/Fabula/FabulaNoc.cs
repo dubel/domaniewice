@@ -18,9 +18,9 @@ namespace Domaniewice
         Zombie postac;
         float postacSwiatlo, przerwaKwestii;
         bool umiera;
-        Dzwiek.Tlo muzyka, pieklo; string graMuzyka;
+        Dzwiek.Tlo pieklo;
 
-        bool WDomu => Wejscie.Wewnatrz(spacer.transform.position);
+        bool WDomu => !WObcym && Wejscie.Wewnatrz(spacer.transform.position);
         string Izba => Droga.Strefa(spacer.transform.position);
 
         void ZdarzeniaOd(float m)
@@ -40,7 +40,7 @@ namespace Domaniewice
                 Z("zapis", 23, 55, 0, null, () => { narrator.Raz("polnoc0"); Zapisz(); }),
                 Z("polnoc", 24, 0, 0, null, () => StartCoroutine(Polnoc())),
                 Z("swit", 28, 40, 0, null, () => StartCoroutine(Swit())),
-                Z("koniec", 29, 45, 0, null, () => StartCoroutine(Koniec("zostajesz", "ZOSTAJESZ", "koniec_zostan1", "koniec_zostan2"))),
+                Z("koniec", 29, 45, 0, null, () => StartCoroutine(NastepnyDzien())),
             };
             static Zdarzenie Z(string n, int g, int min, float spoznienie, Func<bool> gdy, Action co) => new() { nazwa = n, od = g * 60 + min, najpozniej = g * 60 + min + spoznienie, gdy = gdy, co = co };
             nastepne = 0; wydarzylo.Clear();
@@ -66,8 +66,8 @@ namespace Domaniewice
             if (szturm.trwa)
             {
                 float t = Mathf.InverseLerp(POLNOC, SWIT, minuta);
-                (szturm.szal, szturm.naraz) = (t, 2 + (int)(5.4f * t));
-                if (bohater.swieci && szturm.pula.Any(z => z.Przypiekany)) narrator.Raz("krzyz1");
+                (szturm.szal, szturm.naraz) = (t, Mathf.Min(Szturm.MAKS, 1 + st.dzien + (int)(5.4f * t)));
+                if (bohater.swieci && szturm.wrogowie.Exists(z => z.Przypiekany)) narrator.Raz("krzyz1");
                 if (st.krzyz && bohater.zar <= 0 && st.zar > 0) narrator.Raz("krzyz2");
                 st.zar = bohater.zar;
                 // Ogień trzeba podsycać
@@ -110,8 +110,7 @@ namespace Domaniewice
         {
             postac = szturm.Wolny;
             if (postac == null) return;
-            var p = POSTAC; if (Physics.Raycast(p + Vector3.up * 3, Vector3.down, out var h, 8, 1)) p.y = h.point.y;
-            postac.Postaw(p, spacer.transform.position); postacSwiatlo = 0;
+            postac.Postaw(POSTAC, spacer.transform.position); postacSwiatlo = 0;
         }
 
         void PilnujPostaci(float dt)
@@ -151,6 +150,7 @@ namespace Domaniewice
             yield return new WaitForSeconds(3.5f);
             szturm.trwa = true;
             narrator.Powiedz("polnoc3");
+            StartCoroutine(Ogary());
         }
 
         /// <summary>Dwanaście uderzeń, zachodzących na siebie</summary>
@@ -183,7 +183,14 @@ namespace Domaniewice
         void Oberwal(Zombie z)
         {
             if (umiera || zakonczenie != null) return;
-            bohater.Obrazenia(Random.Range(12f, 17) * (1 + 0.25f * szturm.szal), z.Miejsce);
+            Rana(Random.Range(12f, 17) * (1 + 0.25f * szturm.szal), z.Miejsce);
+        }
+
+        /// <summary>Apteczka ratuje raz, wtedy, gdy byłoby już po wszystkim</summary>
+        void Rana(float ile, Vector3 skad)
+        {
+            bohater.Obrazenia(ile, skad);
+            if (!bohater.Zyje && st.maApteczke) { st.maApteczke = false; bohater.Opatrz(55); narrator.Pilnie("bandaz"); przerwaKwestii = 16; return; }
             if (przerwaKwestii < 0) { przerwaKwestii = 16; narrator.Pilnie(Random.value < 0.5f ? "trafiony1" : "trafiony2"); }
         }
 
@@ -199,6 +206,7 @@ namespace Domaniewice
         {
             var p = szturm.przejscia.Find(x => x.s.Contains(s));
             if (p == null) return false;
+            if (p == szturm.Dwor && st.linka == 2 && WDomu) { st.linka = 1; dom.dzwiek.Odtworz("klucz_metal", p.srodek, 0.8f); Odswiez(); return true; }
             if (p.deski > 0)
             {
                 p.Odbij(); st.deski++;
@@ -214,7 +222,7 @@ namespace Domaniewice
         void Zapisz()
         {
             zapis = st.Kopia();
-            (zapis.zabite, zapis.zar) = (szturm.przejscia.Select(p => p.deski).ToArray(), bohater.zar);
+            (zapis.zabite, zapis.zar, zapis.prad) = (szturm.przejscia.Select(p => p.deski).ToArray(), bohater.zar, auto.prad);
             (zapis.ogien, zapis.nafta) = (dom.skrzydla.Wez("palenisko").Otwarte, dom.efekty.nafta.wl);
         }
 
@@ -226,7 +234,7 @@ namespace Domaniewice
             for (float t = 0; t < 1; t += Time.deltaTime / 0.7f) { spacer.oko = Mathf.Lerp(spacer.oko, 0.35f, Time.deltaTime * 6); yield return null; }
             narrator.Pilnie();
             yield return ekran.Napis_("16:10", 0.7f);
-            Tla(null);
+            muzyka.Zeruj();
             yield return new WaitForSeconds(2.6f);
             umiera = false;
             yield return Cofnij();
@@ -245,7 +253,7 @@ namespace Domaniewice
             if (polnoc) minuta = ZAPIS;
             st = z;
             for (int i = 0; z.zabite != null && i < z.zabite.Length; i++) szturm.przejscia[i].Przywroc(z.zabite[i]);
-            Odswiez();
+            Odswiez(); RozstawPsy(); (plonieProg, auto.prad, szturm.sila) = (0, polnoc ? z.prad : auto.prad, 1 + 0.2f * (st.dzien - 1));
             bohater.zar = z.zar; spacer.oko = Spacer.OKO; spacer.kucanie = false;
             dom.prad = true;
             var pal = dom.skrzydla.Wez("palenisko"); if (pal.Otwarte != z.ogien) dom.skrzydla.Przelacz(pal, true);
@@ -266,7 +274,7 @@ namespace Domaniewice
         IEnumerator Swit()
         {
             szturm.trwa = false;
-            foreach (var z in szturm.pula.Where(z => z.Napastnik).ToArray()) { z.Spal(); yield return new WaitForSeconds(0.35f); }
+            foreach (var z in szturm.wrogowie.Where(z => z.Napastnik).ToArray()) { z.Spal(); yield return new WaitForSeconds(0.35f); }
             (rozdarcie.tempo, rozdarcie.cel) = (0.05f, 0);
             if (pieklo != null) (pieklo.cel, pieklo.czas) = (0, 9);
             pieklo = null;
@@ -288,7 +296,8 @@ namespace Domaniewice
         {
             zakonczenie = "wpusc"; wstrzymany++; spacer.stoi = true; szturm.trwa = false;
             foreach (var z in szturm.pula) z.Uspokoj();
-            Tla("muz_koniec");
+            foreach (var p in szturm.psy) if (!p.przyjaciel) p.Zniknij();
+            muzyka.Tlo("muz_koniec");
             narrator.Pilnie("wpusc1", "wpusc2");
             yield return new WaitForSeconds(3.7f);
             yield return Czern(1, 0.8f);
@@ -302,7 +311,7 @@ namespace Domaniewice
             int n = 0;
             foreach (var z in szturm.pula)
             {
-                var p = new Vector3(5.32f + (n % 2 * 2 - 1) * 0.22f, 0, -1.6f - n * 1.05f); if (Physics.Raycast(p + Vector3.up * 2, Vector3.down, out var h, 5, 1)) p.y = h.point.y;
+                var p = new Vector3(5.32f + (n % 2 * 2 - 1) * 0.22f, 0, -1.6f - n * 1.05f);
                 z.Postaw(p, new Vector3(5.32f, 0, 1)); n++;
             }
             Obraz.ciecie = true;
@@ -327,8 +336,8 @@ namespace Domaniewice
         IEnumerator Koniec(string ktore, string tytul, params string[] kwestia)
         {
             zakonczenie = ktore; wstrzymany++; spacer.stoi = true;
-            Noc++;
-            Tla(ktore == "zostajesz" ? "muz_wieczor" : "muz_koniec");
+            Noc++; Zapisane = "";
+            muzyka.Tlo("muz_koniec");
             yield return ekran.Napis_("", 2.2f);
             yield return new WaitForSeconds(0.8f);
             narrator.Pilnie(kwestia);
@@ -336,24 +345,33 @@ namespace Domaniewice
             while (narrator.Mowi) yield return null;
             ekran.Tekst($"{tytul}\n\nnoc {Noc}");
             yield return new WaitForSeconds(5);
-            Tla(null);
+            muzyka.Tlo(null);
             koniec?.Invoke();
         }
 
         // ---------- muzyka
 
-        void Tla(string nazwa, float glosnosc = 0.6f)
+        /// <summary>W dzień i wieczorem jedno nagranie, przed północą cisza, a w oblężeniu warstwy według tego, jak jest źle</summary>
+        void Muzyka(float dt)
         {
-            if (graMuzyka == nazwa) return;
-            graMuzyka = nazwa;
-            if (muzyka != null) (muzyka.cel, muzyka.czas) = (0, 2.5f);
-            muzyka = nazwa == null ? null : dom.dzwiek.Rozpocznij(nazwa, glosnosc, 3, true);
+            if (umiera || zakonczenie != null || stop) return;
+            if (szturm.trwa) { muzyka.Graj(Napiecie(), dt); return; }
+            if (minuta >= SWIT) muzyka.Tlo("muz_swit", 0.45f);
+            else if (minuta is > START + 6 and < 1130) muzyka.Tlo("muz_dzien", 0.32f);
+            else if (minuta is > 1165 and < 1410) muzyka.Tlo("muz_wieczor", 0.45f);
+            else muzyka.Tlo(null);
         }
 
-        void Muzyka()
+        float Napiecie()
         {
-            if (umiera || zakonczenie != null) return;
-            Tla(minuta >= SWIT ? "muz_swit" : szturm.trwa ? "muz_szturm" : minuta is > 1165 and < 1410 ? "muz_wieczor" : null, szturm.trwa ? 0.55f : 0.45f);
+            float n = 0.12f + 0.22f * szturm.szal, blisko = 99; int ilu = 0; bool wSrodku = false; var g = spacer.transform.position;
+            foreach (var z in szturm.wrogowie)
+            {
+                if (!z.Napastnik) continue;
+                ilu++; blisko = Mathf.Min(blisko, Droga.Plasko(z.Miejsce - g).magnitude);
+                wSrodku |= Droga.Strefa(z.Miejsce) != "dwor";
+            }
+            return Mathf.Clamp01(n + 0.05f * ilu + 0.26f * Mathf.InverseLerp(11, 2.5f, blisko) + (wSrodku ? 0.22f : 0) + 0.25f * Mathf.InverseLerp(55, 15, bohater.hp));
         }
     }
 }

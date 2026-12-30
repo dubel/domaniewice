@@ -324,7 +324,7 @@ namespace Domaniewice
         static (string podloze, string material) Podloze(Vector3 stopy)
         {
             if (!Physics.Raycast(stopy + Vector3.up * 0.25f, Vector3.down, out var h, 1, Skrzydla.CHODZENIE)) return ("trawa", "");
-            string m = h.collider.TryGetComponent<MeshRenderer>(out var r) ? r.sharedMaterial.name : "";
+            string m = h.collider.TryGetComponent<MeshRenderer>(out var r) ? r.sharedMaterial.name : h.collider.name; // podłogi obcych domów to same bryły
             if (m is "klepisko" or "st_tluczen" or "st_podklad") return ("klepisko", m);
             if (new[] { "podl_", "chodnik", "deski", "drzwi_biale", "orzech" }.Any(m.StartsWith)) return ("drewno", m);
             if (new[] { "beton", "schodek", "plyt", "asfalt", "trelinka" }.Any(m.Contains) || m == "grunt" && NaPodjezdzie(h.point)) return ("beton", m);

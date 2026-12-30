@@ -1,0 +1,659 @@
+{
+"ujecia": [
+{
+"nazwa": "g1_auto",
+"czas": 5.5,
+"minuta": 972,
+"ekran": true,
+"opcje": "",
+"gracz": [
+{
+"t": 0,
+"gdzie": [
+13.4,
+1.2
+],
+"na": [],
+"patrz": "auto"
+},
+{
+"t": 0.6,
+"gdzie": [
+12.4,
+0.35
+],
+"na": [
+12.2,
+0.45,
+-0.75
+],
+"patrz": ""
+},
+{
+"t": 2.4,
+"gdzie": [
+14.6,
+0.6
+],
+"na": [
+14.0,
+0.4,
+-1.3
+],
+"patrz": ""
+},
+{
+"t": 3.2,
+"gdzie": [
+15.2,
+-1.0
+],
+"na": [
+13.8,
+0.35,
+-1.3
+],
+"patrz": ""
+}
+],
+"dzieje": [
+{
+"t": 1.5,
+"co": "E:1"
+},
+{
+"t": 4.1,
+"co": "E:1"
+}
+]
+},
+{
+"nazwa": "g2_sien",
+"czas": 5.5,
+"minuta": 1000,
+"ekran": true,
+"gracz": [
+{
+"t": 0,
+"gdzie": [
+5.1,
+-3.6
+],
+"na": [
+5.5,
+1.1,
+2
+],
+"patrz": ""
+},
+{
+"t": 0.1,
+"gdzie": [
+5.4,
+-0.2,
+0.9
+],
+"na": [
+5.8,
+1.0,
+2.6
+],
+"patrz": ""
+},
+{
+"t": 2.4,
+"gdzie": [
+6.2,
+-0.2,
+1.6
+],
+"na": [
+6.9,
+0.9,
+1.95
+],
+"patrz": ""
+}
+],
+"dzieje": [
+{
+"t": 4.1,
+"co": "E:.6"
+}
+]
+},
+{
+"nazwa": "g3_kredens",
+"czas": 5,
+"minuta": 1010,
+"ekran": true,
+"gracz": [
+{
+"t": 0,
+"gdzie": [
+2.0,
+0,
+1.5
+],
+"na": [
+3.4,
+1.2,
+0.5
+],
+"patrz": ""
+},
+{
+"t": 0.2,
+"gdzie": [
+2.75,
+0,
+1.4
+],
+"na": [
+3.1,
+1.75,
+0.45
+],
+"patrz": ""
+}
+],
+"dzieje": [
+{
+"t": 1.6,
+"co": "E:.2"
+},
+{
+"t": 3.2,
+"co": "E:.6"
+}
+]
+},
+{
+"nazwa": "g4_pies",
+"czas": 5,
+"minuta": 1015,
+"ekran": true,
+"opcje": "ma:kielbasa,maKielbase pies:-5,-4,-9,-5",
+"gracz": [
+{
+"t": 0,
+"gdzie": [
+-8.6,
+-5.6
+],
+"na": [],
+"patrz": "pies:0"
+},
+{
+"t": 0.3,
+"gdzie": [
+-6.4,
+-4.8
+],
+"na": [],
+"patrz": "pies:0"
+}
+],
+"dzieje": [
+{
+"t": 2.3,
+"co": "E:.3"
+}
+]
+},
+{
+"nazwa": "g5_bagaznik",
+"czas": 6,
+"minuta": 1135,
+"ekran": true,
+"gracz": [
+{
+"t": 0,
+"gdzie": [
+7.2,
+-3.0
+],
+"na": [],
+"patrz": "auto"
+},
+{
+"t": 0.2,
+"gdzie": [
+9.2,
+-1.95
+],
+"na": [
+10.3,
+0.35,
+-1.8
+],
+"patrz": ""
+}
+],
+"dzieje": [
+{
+"t": 1.5,
+"co": "E:.2"
+},
+{
+"t": 3.1,
+"co": "E:.4"
+},
+{
+"t": 4.6,
+"co": "E:.4"
+}
+]
+},
+{
+"nazwa": "g6_deski",
+"czas": 5.5,
+"minuta": 1295,
+"ekran": true,
+"opcje": "deski lampy",
+"gracz": [
+{
+"t": 0,
+"gdzie": [
+2.3,
+0.1,
+4.3
+],
+"na": [
+0.1,
+1.4,
+3.9
+],
+"patrz": ""
+},
+{
+"t": 0.2,
+"gdzie": [
+1.5,
+0.1,
+3.9
+],
+"na": [
+0.1,
+1.35,
+3.9
+],
+"patrz": ""
+}
+],
+"dzieje": [
+{
+"t": 0.7,
+"co": "Q:4.6"
+}
+]
+},
+{
+"nazwa": "g7_piec",
+"czas": 5,
+"minuta": 1405,
+"ekran": true,
+"opcje": "ma:krzyz zar:.35 st:papierosy=5",
+"gracz": [
+{
+"t": 0,
+"gdzie": [
+2.2,
+0.1,
+1.0
+],
+"na": [
+3.2,
+0.6,
+2.3
+],
+"patrz": ""
+},
+{
+"t": 0.2,
+"gdzie": [
+2.9,
+0.1,
+1.25
+],
+"na": [
+3.2,
+0.55,
+2.3
+],
+"patrz": ""
+}
+],
+"dzieje": [
+{
+"t": 1.2,
+"co": "E:.2"
+}
+]
+},
+{
+"nazwa": "g8_peka",
+"czas": 6,
+"minuta": 1442,
+"ekran": true,
+"opcje": "ma:lopata latarka",
+"przed": 1.0,
+"pole": 68,
+"gracz": [
+{
+"t": 0,
+"gdzie": [
+-3.0,
+-3.8
+],
+"na": [
+-6.6,
+0.3,
+2.0
+],
+"patrz": ""
+},
+{
+"t": 3.2,
+"gdzie": [
+-2.2,
+-5.2
+],
+"na": [
+-7.4,
+0.4,
+2.4
+],
+"patrz": ""
+}
+],
+"dzieje": [
+{
+"t": 0.0,
+"co": "peka gasna wstrzas:.7"
+},
+{
+"t": 0.5,
+"co": "wstrzas:.6"
+},
+{
+"t": 1.1,
+"co": "wstrzas:.7"
+},
+{
+"t": 1.8,
+"co": "wstrzas:.5"
+},
+{
+"t": 2.4,
+"co": "wstrzas:.5 z:wylazi:0.1,1"
+},
+{
+"t": 3.0,
+"co": "z:wylazi:-0.35,1"
+},
+{
+"t": 3.4,
+"co": "z:wylazi:0.4,1"
+}
+]
+},
+{
+"nazwa": "g9_drzwi",
+"czas": 4,
+"minuta": 1475,
+"ekran": true,
+"opcje": "ma:lopata latarka drzwi:drzwi_dwor st:linka=2 rozdarcie z:idzie:5.2,-1.6 z:idzie:5.7,-2.4",
+"przed": 3.0,
+"gracz": [
+{
+"t": 0,
+"gdzie": [
+5.3,
+-0.2,
+2.3
+],
+"na": [
+5.35,
+1.1,
+0
+],
+"patrz": ""
+},
+{
+"t": 1.5,
+"gdzie": [
+5.2,
+-0.2,
+2.5
+],
+"na": [
+5.35,
+1.1,
+0
+],
+"patrz": ""
+}
+]
+},
+{
+"nazwa": "g10_okno",
+"czas": 6.5,
+"minuta": 1500,
+"ekran": true,
+"opcje": "ma:lopata latarka wylam:okno_W2 rozdarcie z:idzie:-1.7,3.9",
+"przed": 0.2,
+"gracz": [
+{
+"t": 0,
+"gdzie": [
+2.7,
+0.1,
+4.6
+],
+"na": [
+0.2,
+1.1,
+3.9
+],
+"patrz": ""
+},
+{
+"t": 1.2,
+"gdzie": [
+2.5,
+0.1,
+4.6
+],
+"na": [],
+"patrz": "wrog"
+}
+],
+"dzieje": [
+{
+"t": 2.3,
+"co": "cios"
+},
+{
+"t": 2.92,
+"co": "cios"
+},
+{
+"t": 3.54,
+"co": "cios"
+},
+{
+"t": 4.16,
+"co": "cios"
+},
+{
+"t": 4.779999999999999,
+"co": "cios"
+},
+{
+"t": 5.4,
+"co": "cios"
+},
+{
+"t": 6.02,
+"co": "cios"
+}
+]
+},
+{
+"nazwa": "g11_benzyna",
+"czas": 5,
+"minuta": 1500,
+"ekran": true,
+"opcje": "ma:lopata st:kanister=2 drzwi:drzwi_dwor rozdarcie z:idzie:4.6,-5.2 z:idzie:6.4,-4.4 szturm:1",
+"przed": 1.2,
+"pole": 62,
+"gracz": [
+{
+"t": 0,
+"gdzie": [
+9.6,
+-3.6
+],
+"na": [
+5.4,
+0.5,
+-1.2
+],
+"patrz": ""
+},
+{
+"t": 0.5,
+"gdzie": [
+9.9,
+-3.9
+],
+"na": [
+5.4,
+0.5,
+-1.2
+],
+"patrz": ""
+}
+]
+},
+{
+"nazwa": "g12_swiatla",
+"czas": 5.5,
+"minuta": 1510,
+"ekran": true,
+"opcje": "ma:lopata rozdarcie z:idzie:22,-2.4 z:idzie:24,.2 z:idzie:21.4,1.0",
+"przed": 0.6,
+"gracz": [
+{
+"t": 0,
+"gdzie": [
+13.0,
+1.4
+],
+"na": [
+21,
+0.9,
+-0.2
+],
+"patrz": ""
+},
+{
+"t": 2.0,
+"gdzie": [
+13.0,
+1.1
+],
+"na": [
+20,
+0.9,
+-0.4
+],
+"patrz": ""
+}
+],
+"dzieje": [
+{
+"t": 0.9,
+"co": "dlugie"
+}
+]
+},
+{
+"nazwa": "g13_krzyz",
+"czas": 5,
+"minuta": 1530,
+"ekran": true,
+"opcje": "ma:lopata,krzyz zar:1 wylam:drzwi_dwor rozdarcie z:idzie:5.3,1.6 z:idzie:5.6,.3",
+"przed": 0.3,
+"gracz": [
+{
+"t": 0,
+"gdzie": [
+1.6,
+0.1,
+1.3
+],
+"na": [
+4.4,
+1.3,
+1.5
+],
+"patrz": "wrog"
+}
+],
+"dzieje": [
+{
+"t": 0.9,
+"co": "krzyz!:4"
+}
+]
+},
+{
+"nazwa": "g14_ogar",
+"czas": 7,
+"minuta": 1450,
+"ekran": true,
+"opcje": "ma:lopata latarka rozdarcie pies:-5,-3.6",
+"przed": 0.5,
+"gracz": [
+{
+"t": 0,
+"gdzie": [
+-9.6,
+-6.2
+],
+"na": [],
+"patrz": "pies:0"
+},
+{
+"t": 5.2,
+"gdzie": [
+-10.4,
+-7.0
+],
+"na": [],
+"patrz": "wrog"
+}
+],
+"dzieje": [
+{
+"t": 0.2,
+"co": "przemien:0"
+},
+{
+"t": 5.0,
+"co": "cios"
+},
+{
+"t": 5.7,
+"co": "cios"
+},
+{
+"t": 6.4,
+"co": "cios"
+}
+]
+}
+]
+}

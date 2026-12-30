@@ -64,6 +64,7 @@ namespace Domaniewice
             switch (s)
             {
                 case Strona.Tytul:
+                    if (Fabula.ZapisanyDzien > 0) Pozycja($"KONTYNUUJ: DZIEŃ {Fabula.ZapisanyDzien}", () => wybrano?.Invoke("dalej"));
                     Pozycja("TRYB FABULARNY", () => wybrano?.Invoke("fabula"));
                     Pozycja("SPACER", () => wybrano?.Invoke("spacer"));
                     Pozycja("OPCJE", () => Pokaz(Strona.Opcje));
@@ -77,7 +78,7 @@ namespace Domaniewice
                 case Strona.Opcje:
                     static string Proc(float v) => $"{Mathf.RoundToInt(v * 100)}%";
                     Wartosc("GŁOŚNOŚĆ", () => Proc(Opcje.Glosnosc), k => Opcje.Glosnosc += 0.1f * k);
-                    Wartosc("MUZYKA", () => Proc(Opcje.Muzyka), k => Opcje.Muzyka += 0.1f * k);
+                    Wartosc("MUZYKA", () => Opcje.Muzyka < 0.05f ? "NIE" : Proc(Opcje.Muzyka), k => Opcje.Muzyka += 0.1f * k);
                     Wartosc("CZUŁOŚĆ MYSZY", () => Proc(Opcje.Mysz), k => Opcje.Mysz += 0.1f * k);
                     Wartosc("POLE WIDZENIA", () => $"{Opcje.Pole:F0}°", k => Opcje.Pole += 5 * k);
                     Wartosc("JASNOŚĆ", () => Opcje.Jasnosc.ToString("+0.00;-0.00;0"), k => Opcje.Jasnosc += 0.25f * k);

@@ -11,7 +11,7 @@ namespace Domaniewice
     /// </summary>
     public static class Swiat
     {
-        [Serializable] class Dane { public float[] S, O, trasa, granice, miejsca, mapa, ramka; public float polnoc; public string[] nazwy; }
+        [Serializable] class Dane { public float[] S, O, trasa, granice, miejsca, mapa, ramka, drzwi; public float polnoc; public string[] nazwy; }
         /// <summary>Miejsce na mapie: gdzie się staje i na co się patrzy</summary>
         public class Miejsce { public string nazwa; public Vector2 nogi, na; }
 
@@ -34,6 +34,16 @@ namespace Domaniewice
         public static readonly Miejsce[] miejsca = Jest ? d.nazwy.Select((n, i) => new Miejsce { nazwa = n, nogi = new(d.miejsca[i * 4], d.miejsca[i * 4 + 1]), na = new(d.miejsca[i * 4 + 2], d.miejsca[i * 4 + 3]) }).ToArray() : new Miejsce[0];
         public static Miejsce Wez(string nazwa) => miejsca.First(m => m.nazwa == nazwa);
 
+        /// <summary>Drzwi sąsiadów: próg, kierunek na zewnątrz i rodzaj z narzędzia układu okolicy</summary>
+        public readonly struct Drzwi
+        {
+            public readonly Vector3 p, n; readonly int rodzaj;
+            public Drzwi(Vector3 p, Vector3 n, int rodzaj) => (this.p, this.n, this.rodzaj) = (p, n, rodzaj);
+            public bool Dom => rodzaj is 8 or 9 or 10;
+            public bool Garaz => rodzaj == 12;
+        }
+        public static readonly Drzwi[] drzwi = d?.drzwi == null ? new Drzwi[0] : Enumerable.Range(0, d.drzwi.Length / 6).Select(i => new Drzwi(new(d.drzwi[i * 6], d.drzwi[i * 6 + 1], d.drzwi[i * 6 + 2]), new Vector3(d.drzwi[i * 6 + 3], 0, d.drzwi[i * 6 + 4]).normalized, (int)d.drzwi[i * 6 + 5])).ToArray();
+
         /// <summary>Punkt w układzie stacji: s wzdłuż torów, t w poprzek, w górę od poziomu peronu</summary>
         public static Vector3 Tory(float s, float t, float w = 0) => new(d.O[0] + s * d.S[0] - t * d.S[1], d.O[2] + w, d.O[1] + s * d.S[1] + t * d.S[0]);
 
@@ -52,14 +62,14 @@ namespace Domaniewice
         public static Vector3 Ziemia(Vector2 p)
         {
             int n = Physics.RaycastNonAlloc(new Vector3(p.x, 30, p.y), Vector3.down, trafienia, 60, Skrzydla.CHODZENIE);
-            float dol = float.MaxValue, y = 0;
+            float dol = float.MaxValue, y = float.MinValue;
             for (int i = 0; i < n; i++) dol = Mathf.Min(dol, trafienia[i].point.y);
-            for (int i = 0; i < n; i++) if (trafienia[i].point.y < dol + 0.6f) y = i == 0 || y < trafienia[i].point.y ? trafienia[i].point.y : y;
-            return new Vector3(p.x, n > 0 ? Mathf.Clamp(y, dol, dol + 0.6f) : 0, p.y);
+            for (int i = 0; i < n; i++) if (trafienia[i].point.y < dol + 0.6f) y = Mathf.Max(y, trafienia[i].point.y);
+            return new Vector3(p.x, n > 0 ? y : 0, p.y);
         }
 
         /// <summary>Podwórko z podjazdem: tu zegar fabuły idzie zwykłym tempem i tu trwa oblężenie</summary>
-        public static bool NaDzialce(Vector3 p) => new Vector2(p.x, p.z).magnitude < 46;
+        public static bool NaDzialce(Vector3 p) => p.y > -20 && new Vector2(p.x, p.z).magnitude < 46;
 
         /// <summary>Korekta ekspozycji [EV]: na drodze między polami niebo zajmuje pół kadru i pomiar uśredniony przyciemnia całą resztę</summary>
         public static float OtwartePole(Vector3 oko) => Jest ? 0.7f * Mathf.InverseLerp(30, 90, new Vector2(oko.x, oko.z).magnitude) * (1 - Obraz.noc) : 0;

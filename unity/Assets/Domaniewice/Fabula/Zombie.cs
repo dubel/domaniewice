@@ -8,9 +8,9 @@ namespace Domaniewice
     /// Jeden z tych, którzy chcą wejść. Wszyscy mają tę samą twarz. Łopata przewraca go na chwilę, krzyż pali na dobre.
     /// Ruch postaci w klipach jest w miejscu, przesuwa ją ten kod.
     /// </summary>
-    public class Zombie
+    public class Zombie : IWrog
     {
-        public enum Stan { Nic, Wylazi, Idzie, Wali, Atak, Trafiony, Pada, Lezy, Wstaje, Okno, Plonie, Stoi, Wchodzi }
+        public enum Stan { Nic, Wylazi, Idzie, Wali, Atak, Trafiony, Pada, Lezy, Wstaje, Okno, Plonie, Stoi, Wchodzi, Wpada }
         const float ZASIEG = 1.05f, PROMIEN = 0.24f;
         static readonly int ZAR = Shader.PropertyToID("_Zar"), TRAFIENIE = Shader.PropertyToID("_Trafienie");
 
@@ -34,7 +34,7 @@ namespace Domaniewice
         float t, hp, zar, przypieka, blysk, nowaDroga, jek, stoi, lezyDo, predkosc, fazaWalenia, spadek;
         Vector3 cel, od, dokad, byl, odrzut;
         string chod;
-        bool trafil, duch;
+        bool trafil, duch, naBrzuchu, barkiem;
         int siatka = -1;
         public readonly Dictionary<Przejscie, float> upodobanie = new();
 
@@ -99,7 +99,7 @@ namespace Domaniewice
         }
 
         /// <summary>Stoi i patrzy (za płotem, w zakończeniu)</summary>
-        public void Postaw(Vector3 p, Vector3 naCo) { Pojaw(p, naCo - p); stan = Stan.Stoi; Graj("stoi_spokojnie", 0); }
+        public void Postaw(Vector3 p, Vector3 naCo) { Pojaw(p, naCo - p); NaZiemi(1); stan = Stan.Stoi; Graj("stoi_spokojnie", 0); }
         /// <summary>Spokojnie idzie w to miejsce</summary>
         public void Wejdz(Vector3 dokad) { if (!Zyje) return; (stan, cel, chod, predkosc) = (Stan.Wchodzi, dokad, "chod1", 0.95f); cc.enabled = false; }
         public void Uspokoj() { if (Zyje) { stan = Stan.Stoi; cc.enabled = false; Graj("stoi_spokojnie", 1.2f); } }
@@ -120,14 +120,25 @@ namespace Domaniewice
             hp -= ile;
             odrzut = Droga.Plasko(kierunek) * 2.4f;
             przy = null;
-            if (hp > 0) { (stan, t) = (Stan.Trafiony, 0); OdNowa("trafiony", 0.06f); return false; }
+            if (hp > 0) { (stan, t) = (Stan.Trafiony, 0); OdNowa(ZTrafien(kierunek), 0.06f); return false; }
+            // Najczęściej leci tam, gdzie pchnął go cios; czasem nogi się pod nim łamią i pada na twarz
+            naBrzuchu = Random.value < 0.35f || Vector3.Dot(g.transform.forward, kierunek) > 0.3f;
             (stan, t, od, lezyDo) = (Stan.Pada, 0, g.transform.position, Random.Range(17f, 25));
             cc.enabled = false;
-            g.transform.rotation = Quaternion.LookRotation(-GdziePasc(Droga.Plasko(kierunek).normalized));
-            OdNowa("pada", 0.08f);
+            var k = GdziePasc(Droga.Plasko(naBrzuchu ? g.transform.forward : kierunek).normalized);
+            g.transform.rotation = Quaternion.LookRotation(naBrzuchu ? k : -k);
+            OdNowa(naBrzuchu ? "pada_przod" : "pada", 0.08f);
             sz.dom.dzwiek.Odtworz("wrzask", Piers, 0.7f, 0.9f, 5);
             sz.dom.dzwiek.Odtworz("pada_cialo", Miejsce, 1, 1, 5, 0.75f);
             return true;
+        }
+
+        /// <summary>Klip trafienia: z boku, gdy cios szedł w poprzek, inaczej w głowę albo w brzuch</summary>
+        string ZTrafien(Vector3 kierunek)
+        {
+            float bok = Vector3.Dot(g.transform.right, Droga.Plasko(kierunek).normalized);
+            if (Mathf.Abs(bok) < 0.35f && Random.value < 0.3f) bok = Random.value < 0.5f ? -1 : 1;
+            return bok > 0.35f ? "trafiony_p" : bok < -0.35f ? "trafiony_l" : Random.value < 0.5f ? "trafiony" : "trafiony_brzuch";
         }
 
         /// <summary>Leżący ma blisko dwa metry: pada tam, gdzie nie przejdzie przez ścianę ani drzwi, najchętniej w stronę ciosu</summary>
@@ -174,17 +185,19 @@ namespace Domaniewice
             if (dokad.sqrMagnitude > 1e-4f) g.transform.rotation = Quaternion.Slerp(g.transform.rotation, Quaternion.LookRotation(dokad), 1 - Mathf.Exp(-dt * tempo));
         }
 
-        void NaZiemi() { var p = g.transform.position; if (Physics.Raycast(p + Vector3.up * 0.7f, Vector3.down, out var h, 2, 1)) { p.y = Mathf.Lerp(p.y, h.point.y, 0.3f); g.transform.position = p; } }
+        /// <summary>Stopy na tym, po czym się chodzi. Szuka od dołu, więc nikt nie wejdzie na dach, auto ani na mebel, przez który akurat przenika</summary>
+        void NaZiemi(float jak = 0.3f) { var p = g.transform.position; p.y = Mathf.Lerp(p.y, Swiat.Ziemia(Swiat.Plasko(p)).y, jak); g.transform.position = p; }
 
         void Przesun(Vector3 v, float dt)
         {
             if (duch || !cc.enabled) { g.transform.position += v * dt; NaZiemi(); return; }
             spadek = cc.isGrounded ? -1 : spadek - 9.8f * dt;
             cc.Move((v + Vector3.up * spadek) * dt);
+            if (g.transform.position.y > Swiat.Ziemia(Swiat.Plasko(g.transform.position)).y + 0.3f) { duch = true; stoi = -0.8f; } // wdrapał się na coś: schodzi, przenikając przez to
         }
 
         static float Klucze(float[] k, float t) { for (int i = 2; i < k.Length; i += 2) if (t <= k[i]) return Mathf.Lerp(k[i - 1], k[i + 1], (t - k[i - 2]) / (k[i] - k[i - 2])); return k[^1]; }
-        static readonly float[] WYLAZI = { 0, 0, 0.8f, 0.057f, 1.7f, 0.333f, 2.6f, 0.722f, 3.4f, 0.78f }, OKNO = { 0, 0, 0.5f, 0.189f, 1.1f, 0.752f, 1.7f, 1.13f, 2.2f, 1.2f };
+        static readonly float[] WYLAZI = { 0, 0, 0.8f, 0.057f, 1.7f, 0.333f, 2.6f, 0.722f, 3.4f, 0.78f }, OKNO = { 0, 0, 0.5f, 0.189f, 1.1f, 0.752f, 1.7f, 1.13f, 2.2f, 1.2f }, OKNO2 = { 0, 0, 0.35f, 0.06f, 0.75f, 0.20f, 1.15f, 0.44f, 1.55f, 0.72f, 1.95f, 1.05f, 2.25f, 1.22f, 2.6f, 1.25f };
 
         public void Krok(float dt)
         {
@@ -211,6 +224,15 @@ namespace Domaniewice
                     break;
                 case Stan.Okno:
                     // Klip przewiduje parapet 0,55 m przed postacią; reszta drogi to zejście w głąb izby
+                    if (naBrzuchu)
+                    {
+                        // Przewala się przez parapet głową w dół i ląduje na brzuchu
+                        g.transform.position = Vector3.Lerp(od, dokad, Klucze(OKNO2, t) / 1.25f) + Vector3.up * ((t < 1.4f ? Mathf.Lerp(od.y, 0.04f, t / 0.7f) : Mathf.Lerp(0.04f, dokad.y, (t - 1.4f) / 0.8f)) - Mathf.Lerp(od.y, dokad.y, Klucze(OKNO2, t) / 1.25f));
+                        Obroc(dokad - od, dt, 12);
+                        if (!trafil && t > 2.0f) { trafil = true; sz.dom.dzwiek.Odtworz("pada_cialo", Miejsce, 1, 1, 6); sz.czastki.Pyl(Miejsce + Vector3.up * 0.1f, new(0.6f, 0.1f, 0.6f), Vector3.up, 1.5f); }
+                        if (t > Dlugosc("przez_okno2")) (stan, t, lezyDo, hp) = (Stan.Lezy, 0, Random.Range(0.1f, 0.6f), hp);
+                        break;
+                    }
                     float o = Klucze(OKNO, t), k = Mathf.Clamp01(t / 2.2f);
                     var q = Vector3.Lerp(od, dokad, Mathf.Clamp01(o / 1.2f));
                     q.y = t < 1.2f ? Mathf.Lerp(od.y, 0.04f, Mathf.Clamp01(t / 0.45f)) : Mathf.Lerp(0.04f, dokad.y, Mathf.Clamp01((t - 1.2f) / 0.7f)); // parapet jest 0,84 m nad podłogą domu
@@ -223,15 +245,15 @@ namespace Domaniewice
                     if (t > 0.65f) Idz();
                     break;
                 case Stan.Pada:
-                    g.transform.position = od + g.transform.rotation * new Vector3(0, 0, -0.887f * Mathf.SmoothStep(0, 1, (t - 0.45f) / 0.8f)); NaZiemi();
-                    if (t > Dlugosc("pada")) (stan, t) = (Stan.Lezy, 0);
+                    g.transform.position = od + g.transform.rotation * new Vector3(0, 0, (naBrzuchu ? 0.977f : -0.887f) * Mathf.SmoothStep(0, 1, (t - (naBrzuchu ? 0.7f : 0.45f)) / 0.8f)); NaZiemi();
+                    if (t > Dlugosc(naBrzuchu ? "pada_przod" : "pada")) (stan, t) = (Stan.Lezy, 0);
                     break;
                 case Stan.Lezy:
-                    if (t > lezyDo) { (stan, t, od, hp) = (Stan.Wstaje, 0, g.transform.position, 60); OdNowa("wstaje", 0.1f); sz.dom.dzwiek.Odtworz("warkot", Miejsce, 0.9f, 0.9f, 4); }
+                    if (t > lezyDo) { (stan, t, od, hp) = (Stan.Wstaje, 0, g.transform.position, Mathf.Clamp(hp, 60, 100)); OdNowa(naBrzuchu ? "wstaje_brzuch" : "wstaje", 0.1f); sz.dom.dzwiek.Odtworz("warkot", Miejsce, 0.9f, 0.9f, 4); }
                     break;
                 case Stan.Wstaje:
-                    g.transform.position = od + g.transform.rotation * new Vector3(0, 0, 0.659f * Mathf.SmoothStep(0, 1, (t - 0.7f) / 1.9f)); NaZiemi();
-                    if (t > Dlugosc("wstaje")) Idz();
+                    g.transform.position = od + g.transform.rotation * new Vector3(0, 0, (naBrzuchu ? -0.267f : 0.659f) * Mathf.SmoothStep(0, 1, (t - 0.7f) / 1.9f)); NaZiemi();
+                    if (t > Dlugosc(naBrzuchu ? "wstaje_brzuch" : "wstaje")) { Idz(); naBrzuchu = false; }
                     break;
                 case Stan.Plonie:
                     float z = Mathf.Clamp01((t - 0.25f) / 1.9f);
@@ -245,13 +267,27 @@ namespace Domaniewice
                     if (t > 1.0f) Idz();
                     break;
                 case Stan.Wali:
-                    if (przy == null || !przy.Zamkniete) { Idz(); break; }
+                    if (przy == null) { Idz(); break; }
+                    if (!przy.Zamkniete) { if (przy.okno) Idz(); else (stan, t, od) = (Stan.Wpada, 0, g.transform.position); break; }
                     Obroc(cel - Miejsce, dt);
+                    if (barkiem)
+                    {
+                        float f = t / 1.4f; // jedno uderzenie na pętlę, za to całym ciałem
+                        if (Mathf.Floor(f - 0.5f) != Mathf.Floor(fazaWalenia - 0.5f)) { sz.Uderza(this, przy); if (przy != null) sz.Uderza(this, przy); }
+                        fazaWalenia = f;
+                        break;
+                    }
                     float faza = t / 1.2f;
                     // uderzenia w 0,08 i 0,58 pętli
                     if (Mathf.Floor(faza - 0.08f) != Mathf.Floor(fazaWalenia - 0.08f) || Mathf.Floor(faza - 0.58f) != Mathf.Floor(fazaWalenia - 0.58f))
                         sz.Uderza(this, przy);
                     fazaWalenia = faza;
+                    break;
+                case Stan.Wpada:
+                    // Skrzydło puściło pod ciężarem: siłą rozpędu leci w głąb, zgięty wpół
+                    if (t <= dt) { OdNowa("trafiony_brzuch", 0.1f); }
+                    Przesun(g.transform.forward * (2.1f * Mathf.Clamp01(1 - t / 0.62f)), dt);
+                    if (t > 0.72f) Idz();
                     break;
                 case Stan.Stoi: break;
                 case Stan.Wchodzi:
@@ -280,7 +316,7 @@ namespace Domaniewice
             if ((nowaDroga -= dt) < 0)
             {
                 nowaDroga = Random.Range(0.5f, 0.9f);
-                if (!sz.droga.Znajdz(Miejsce, gracz, kroki, x => (x.Zamkniete ? 5 + (x.okno ? 0.009f : 0.014f) * (x.hp + Przejscie.DESKA * x.deski) : 0) + (x.okno ? 2 : 0) + upodobanie[x] + 2.6f * sz.IluPrzy(x, this))) { Graj("idle"); return; }
+                if (!sz.droga.Znajdz(Miejsce, gracz, kroki, x => (x.Zamkniete ? 5 + (x.okno ? 0.009f : 0.014f) * (x.hp * x.odpornosc + x.deska * x.deski) : 0) + (x.okno ? 2 : 0) + upodobanie[x] + 2.6f * sz.IluPrzy(x, this))) { Graj("idle"); return; }
             }
             if (kroki.Count == 0) return;
             var krok = kroki[0];
@@ -288,16 +324,19 @@ namespace Domaniewice
             {
                 if (p.Zamkniete)
                 {
-                    (stan, przy, cel, t, fazaWalenia) = (Stan.Wali, p, p.srodek, Random.Range(0f, 0.5f), 1);
-                    Graj("wali", 0.25f);
+                    barkiem = !p.okno && Random.value < 0.4f;
+                    (stan, przy, cel, t, fazaWalenia) = (Stan.Wali, p, p.srodek, 0, barkiem ? 0 : 1);
+                    OdNowa(barkiem ? "bark" : "wali", 0.25f);
                     return;
                 }
                 if (p.okno)
                 {
                     (stan, t, od) = (Stan.Okno, 0, Droga.Plasko(krok.wchodzi ? p.zewn : p.wewn) + Vector3.up * Miejsce.y);
                     dokad = Droga.Plasko(krok.wchodzi ? p.wewn : p.zewn) + Vector3.up * (krok.wchodzi ? 0.14f : -0.27f);
-                    cc.enabled = false;
-                    OdNowa("przez_okno", 0.15f);
+                    cc.enabled = false; trafil = false;
+                    // W kuchni pod oknem stoi blat, tam trzeba przejść nogami
+                    naBrzuchu = krok.wchodzi && p.nazwa != "okno_W3" && Random.value < 0.6f;
+                    OdNowa(naBrzuchu ? "przez_okno2" : "przez_okno", 0.15f);
                     sz.Wchodzi(p, krok.wchodzi);
                     return;
                 }
@@ -307,7 +346,7 @@ namespace Domaniewice
             if (ostatni) d = Droga.Plasko(gracz - Miejsce);
             if (!ostatni && d.magnitude < (kroki.Count > 1 && kroki[1].przejscie != null ? 0.35f : 0.55f)) { kroki.RemoveAt(0); return; }
             bool biegnie = sz.szal > 0.5f && dal < 7 && widzi;
-            float v = biegnie ? 2.6f : predkosc * (1 + 0.35f * sz.szal);
+            float v = (biegnie ? 2.6f : predkosc * (1 + 0.35f * sz.szal)) * (1 - 0.6f * sz.swiatla(Piers)); // w reflektorach auta zasłania oczy i zwalnia
             if (ostatni && dal < 0.8f) { Graj("idle"); Obroc(d, dt); return; }
             Graj(biegnie ? "bieg" : chod, 0.3f, biegnie ? 1 : 1 + 0.35f * sz.szal);
             Obroc(d, dt, 4);

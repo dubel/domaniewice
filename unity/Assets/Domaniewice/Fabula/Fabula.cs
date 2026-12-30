@@ -60,7 +60,10 @@ namespace Domaniewice
             public int deski, zapiski, stos = 12;
             public bool[] kartki = new bool[Kartki.ILE];
             public int[] zabite;
-            public float zar;
+            public float zar, prad = 1;
+            // Znaleziska: co wzięte i co jeszcze w rękach; linka i kanister: 0 w bagażniku, 1 w rękach, 2 założona albo wylany, 3 wypalony; pies: numer nakarmionego
+            public int dzien = 1, papierosy = 5, linka, kanister, pies;
+            public bool klucze, kielbasa, maKielbase, termos, akumulator, maAkumulator, apteczka, maApteczke, sruby;
             public bool ogien, nafta;
             public Stan Kopia() { var k = (Stan)MemberwiseClone(); k.kartki = (bool[])kartki.Clone(); return k; }
             public bool Naprawione => swieceWymienione && cewkaWkrecona;
@@ -79,13 +82,13 @@ namespace Domaniewice
             narrator = new Narrator(kwestie, dom.dzwiek);
             czastki = new Czastki(transform, klab, drobina, iskra);
             rozdarcie = new Rozdarcie(transform, czelusc, wal, plomien, czastki);
-            szturm = new Szturm(transform, dom, spacer, czastki, rozdarcie, wzorZombie, deski);
-            szturm.trafil = Oberwal;
+            szturm = new Szturm(transform, dom, spacer, czastki, rozdarcie, wzorZombie, wzorPsa, deski) { trafil = Oberwal, swiatla = auto.reflektory.Oswietla };
+            muzyka = new MuzykaGry(dom.dzwiek);
             szturm.zdarzenie += WSzturmie;
             bohater = new Bohater(dom, spacer, czastki, lopata, krzyz);
             foreach (var g in new[] { lezyKlucz, lezySwiece, lezyMlotek, lezyKrzyz, lezyCewka }.Concat(deski).Concat(kartki)) g.SetActive(false);
             stacja = FindObjectsByType<MeshRenderer>(FindObjectsInactive.Include).Where(r => System.Text.RegularExpressions.Regex.IsMatch(r.name, "^stacja_(?!grunt|las)") && !r.enabled).ToArray();
-            Rozstaw();
+            Rozstaw(); RozstawZnaleziska();
         }
 
         void OnDestroy() { if (!gotowa) return; szturm.Zwolnij(); rozdarcie.Zwolnij(); bohater.Zwolnij(); }
@@ -95,19 +98,22 @@ namespace Domaniewice
         public Intro Czolowka => intro;
 
         /// <summary>Nowa noc od 16:10; woła Tryby pod czarną zasłoną</summary>
-        public void Zacznij(bool zIntrem = false)
+        public void Zacznij(bool zIntrem = false, bool dalej = false)
         {
             Przygotuj();
             Sprzataj();
-            st = new Stan(); zapis = null; zakonczenie = null;
+            dalej &= ZapisanyDzien > 0;
+            st = dalej ? JsonUtility.FromJson<Stan>(Zapisane) : new Stan(); zapis = null; zakonczenie = null;
+            witaj = dalej;
+            if (dalej) { auto.prad = st.prad; szturm.sila = 1 + 0.2f * (st.dzien - 1); }
             minuta = START;
             WejdzDoSwiata();
             dom.Ustaw("dzień", "pochmurno", new string[0], new string[0], false, 0);
             PrzyAucie();
             Trwa = true;
-            Odswiez();
+            Odswiez(); RozstawPsy();
             ZdarzeniaOd(minuta);
-            if (!zIntrem || !Swiat.Jest) return;
+            if (dalej || !zIntrem || !Swiat.Jest) return;
             intro = new Intro(this);
             spacer.enabled = false;
             ekran.Pokaz(false); ekran.Film(true);
@@ -142,7 +148,8 @@ namespace Domaniewice
         }
 
         /// <summary>Po odsłonięciu ekranu, gdy nie ma czołówki: auto gaśnie</summary>
-        public void Otworz() { if (intro == null) StartCoroutine(Poczatek(false)); }
+        public void Otworz() { if (witaj) PowitajDzien(); else if (intro == null) StartCoroutine(Poczatek(false)); }
+        bool witaj;
         IEnumerator Poczatek(bool poIntrze)
         {
             wstrzymany++;
@@ -177,8 +184,9 @@ namespace Domaniewice
             (przerwaKwestii, ogienGasnie) = (0, 100);
             Time.timeScale = 1;
             szturm.Zeruj(); rozdarcie.Zeruj(); bohater.Zeruj(); czastki.Zeruj(); narrator.Zapomnij(); Wstrzas.Zeruj();
-            Tla(null); foreach (var t in new[] { pieklo, muzyka }) if (t != null) (t.cel, t.czas) = (0, 0.4f);
-            pieklo = muzyka = null; graMuzyka = null;
+            muzyka.Zeruj(); if (pieklo != null) (pieklo.cel, pieklo.czas) = (0, 0.4f);
+            pieklo = null;
+            SprzatnijZnaleziska();
             dom.przechwyc = null; dom.praca = null; dom.prad = true;
             foreach (var r in rzeczy) dom.celownik.rzeczy.Remove(r);
             (spacer.fabula, spacer.maLatarke, spacer.stoi, spacer.tempo) = (false, false, false, 1);
@@ -206,6 +214,7 @@ namespace Domaniewice
             auto.cewka.SetActive(st.cewkaWkrecona);
             spacer.maLatarke = st.latarka;
             (bohater.maLopate, bohater.maKrzyz) = (st.lopata, st.krzyz);
+            OdswiezZnaleziska();
             while (stos.Count > st.stos) { Destroy(stos[^1]); stos.RemoveAt(stos.Count - 1); }
             for (int i = stos.Count; i < st.stos; i++)
             {
@@ -264,9 +273,9 @@ namespace Domaniewice
         {
             if (praca == null)
             {
-                string opis = null; var p = ekran.Czyta || spacer.stoi ? null : DoZabicia(out opis);
-                ekran.Praca(p == null ? null : (spacer.pad ? "Y  " : "Q  ") + opis);
-                if (p != null && Klawisze().q) praca = new Praca { opis = opis, trwa = minuta < POLNOC ? 1.8f : 2.4f, odglos = "mlotek", dzwiekCo = 0.5f, zrob = () => Zabij(p), wciaz = () => Klawisze().q && DoZabicia(out _) == p };
+                var q = ekran.Czyta || spacer.stoi ? null : PrzyPrzejsciu();
+                ekran.Praca(q == null ? null : (spacer.pad ? "Y  " : "Q  ") + q.opis);
+                if (q != null && Klawisze().q) praca = q;
                 return;
             }
             if (!praca.wciaz()) { praca = null; ekran.Praca(null); return; }
@@ -277,11 +286,33 @@ namespace Domaniewice
             var z = praca.zrob; praca = null; ekran.Praca(null); z();
         }
 
-        /// <summary>Drzwi albo okno, przy którym stoi z młotkiem i na które patrzy</summary>
+        /// <summary>Co da się zrobić z oknem albo drzwiami, na które patrzy: linka i benzyna tylko przy drzwiach na dwór, deski wszędzie</summary>
+        Praca PrzyPrzejsciu()
+        {
+            var p = Patrzy();
+            if (p == null) return null;
+            Praca Q(string opis, float trwa, string odglos, Action zrob) => new() { opis = opis, trwa = trwa, odglos = odglos, dzwiekCo = odglos == "mlotek" ? 0.5f : 9, zrob = zrob, wciaz = () => Klawisze().q && Patrzy() == p };
+            if (p == szturm.Dwor && p.Zamkniete && !p.wylamane && WDomu)
+            {
+                if (st.linka == 1) return Q("zepnij drzwi linką  (przytrzymaj)", 2, "klucz_metal", () => { st.linka = 2; Odswiez(); });
+                if (st.kanister == 1) return Q("wylej benzynę za próg  (przytrzymaj)", 2.2f, "lanie", () => st.kanister = 2);
+            }
+            return DoZabicia(out var opis) == p ? Q(opis, minuta < POLNOC ? 1.8f : 2.4f, "mlotek", () => Zabij(p)) : null;
+        }
+
+        /// <summary>Drzwi albo okno, które da się teraz zabić deską</summary>
         public Przejscie DoZabicia(out string opis)
         {
-            opis = null;
-            if (!st.mlotek) return null;
+            var p = Patrzy();
+            bool da = st.mlotek && p != null && p.deski < Przejscie.MAKS_DESEK && st.deski > 0;
+            opis = da ? $"zabij {(p.okno ? "okno" : "drzwi")} deską  (przytrzymaj, zostało {st.deski})" : null;
+            return da ? p : null;
+        }
+
+        /// <summary>Zamknięte albo wyłamane przejście, przy którym stoi od środka i na które patrzy</summary>
+        Przejscie Patrzy()
+        {
+            if (WObcym) return null;
             Vector3 o = spacer.kamera.transform.position, k = Droga.Plasko(spacer.kamera.transform.forward);
             Przejscie naj = null; float ocena = 42; string strefa = Droga.Strefa(o);
             foreach (var p in szturm.przejscia)
@@ -291,10 +322,7 @@ namespace Domaniewice
                 if (d.magnitude > 2.1f || kat > ocena) continue;
                 (naj, ocena) = (p, kat);
             }
-            if (naj == null || !naj.wylamane && naj.s[0].Otwarte) return null;
-            string co = naj.okno ? "okno" : "drzwi";
-            if (naj.deski < Przejscie.MAKS_DESEK && st.deski > 0) { opis = $"zabij {co} deską  (przytrzymaj, zostało {st.deski})"; return naj; }
-            return null;
+            return naj == null || !naj.wylamane && naj.s[0].Otwarte ? null : naj;
         }
 
         void Zabij(Przejscie p)
@@ -322,7 +350,7 @@ namespace Domaniewice
             }
             if (ekran.Czyta && Odlozyl()) Odloz();
             if (!stop) { minuta += dt * (Swiat.Jest && !Swiat.NaDzialce(spacer.transform.position) ? W_DRODZE : TEMPO); Zdarzenia(); }
-            WOkolicy();
+            WOkolicy(); KrokZnalezisk(dt);
             if (naStacji && !stop && minuta > NAJPOZNIEJ_NA_STACJI) StartCoroutine(IdzNaStacje(false)); // północ zastaje go w domu
             UstawSwiatlo();
             narrator.Krok(dt);
@@ -331,11 +359,11 @@ namespace Domaniewice
             postac?.Krok(dt);
             bohater.Krok(dt, szturm, !ekran.Czyta && !spacer.stoi && praca == null);
             Pracuj(dt);
-            Muzyka();
+            Muzyka(dt);
             if (bohater.Zatrzymaj > 0) { float z = bohater.Zatrzymaj; bohater.Zatrzymaj = 0; StartCoroutine(Zatrzymaj(z)); }
             if (!bohater.Zyje && zakonczenie == null && !umiera) StartCoroutine(Smierc());
             int g = (int)minuta / 60 % 24, m = (int)minuta % 60;
-            ekran.Stan(narrator.napis, $"{g:00}:{m:00}", Cel(), Rzeczy(), st.krzyz ? bohater.zar : -1, bohater.grzejeSie, bohater.bol, bohater.hp, minuta >= POLNOC && minuta < SWIT);
+            ekran.Stan(narrator.napis, (st.dzien > 1 ? $"DZIEŃ {st.dzien}   " : "") + $"{g:00}:{m:00}", Cel(), Rzeczy(), st.krzyz ? bohater.zar : -1, bohater.grzejeSie, bohater.bol, bohater.hp, minuta >= POLNOC && minuta < SWIT);
         }
 
         static IEnumerator Zatrzymaj(float ile) { float bylo = Time.timeScale; Time.timeScale = 0.06f; yield return new WaitForSecondsRealtime(ile); if (Time.timeScale > 0) Time.timeScale = bylo; }
@@ -353,6 +381,7 @@ namespace Domaniewice
                 if (!st.cewkaWkrecona) l.Add(st.cewka ? "wkręć cewkę" : Swiat.Jest ? "cewka: stacja kolejowa  (Tab: mapa)" : "cewka: stacja kolejowa, za bramą");
             }
             else if (!petlaBrak) l.Add("Spróbuj odpalić");
+            if (auto.prad < ROZRUCH) l.Add(st.maAkumulator ? "wymień akumulator" : Swiat.Jest ? "akumulator padł: poszukaj po garażach" : "akumulator padł: poszukaj koło stodoły");
             if (st.zapiski >= 2 && !st.mlotek) l.Add("deski i młotek: koło stodoły");
             if (st.zapiski >= 3 && !st.krzyz) l.Add("krzyż: szafa w pokoju");
             if (st.zapiski >= 2 && minuta > 1290) l.Add("napal w piecu, zanim siądzie prąd");
@@ -365,6 +394,8 @@ namespace Domaniewice
             var l = new List<string>();
             if (st.lopata) l.Add("łopata"); if (st.krzyz) l.Add("krzyż"); if (st.mlotek) l.Add($"młotek, deski: {st.deski}");
             if (st.klucz && !st.swieceWymienione) l.Add("klucz do świec"); if (st.swiece && !st.swieceWymienione) l.Add("świece"); if (st.cewka && !st.cewkaWkrecona) l.Add("cewka");
+            if (st.linka == 1) l.Add("linka z hakami"); if (st.kanister == 1) l.Add("kanister"); if (st.sruby) l.Add("śruby"); if (st.klucze) l.Add("obce klucze");
+            if (st.maKielbase) l.Add("kiełbasa"); if (st.maAkumulator) l.Add("akumulator"); if (st.maApteczke) l.Add("apteczka");
             if (st.zapiski > 0) l.Add($"zapiski: {st.zapiski}/{Kartki.ILE}");
             return string.Join("   ·   ", l);
         }

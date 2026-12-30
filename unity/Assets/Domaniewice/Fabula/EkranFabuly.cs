@@ -91,9 +91,14 @@ namespace Domaniewice
             wypelnienie.style.width = Length.Percent(100 * Mathf.Clamp01(ile));
         }
 
+        /// <summary>Gazeta zamiast kartki z zeszytu; odkłada ją Kartka(null)</summary>
+        public void Gazeta(Texture2D obraz) { Kartka(""); kartka.EnableInClassList("f-gazeta", true); kartka.style.backgroundImage = obraz; }
+
         public void Kartka(string tekst)
         {
             Czyta = tekst != null;
+            kartka.EnableInClassList("f-gazeta", false);
+            if (papier) kartka.style.backgroundImage = papier;
             kartka.style.display = wskazowka.style.display = Czyta ? DisplayStyle.Flex : DisplayStyle.None;
             if (Czyta) tresc.text = tekst;
         }

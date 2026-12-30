@@ -62,6 +62,20 @@ Shader "Domaniewice/Ruchome"
         float2 uv = float2(dot(d, cross(g, f)), dot(d, g)) / (dot(d, f) * 1.02) * 0.5 + 0.5;
         return _AutoOdbicie.SampleLevel(s_linear_clamp_sampler, float3(uv, strona), 9.0 * szorstkosc * (2.0 - szorstkosc)).rgb;
     }
+    // Obce wnętrza (Fabula/FabulaZnaleziska.cs) leżą pod ziemią, poza siatką sond. Jedyne światło to okno w ścianie z = +2,1:
+    // jasność nieba bierze się z sondy na dworze, więc zmierzch przychodzi tam razem z dworem
+    static const float3 POKOJ_OKNO = float3(2.3, 1.5, -7.30);
+    float3 zaOknem() { return swiatloSond(float3(-6.0, 2.5, -4.0), float3(0, 1, 0)); }
+    float3 swiatloPokoju(float3 p, float3 n)
+    {
+        float3 q = float3(p.x, p.y + (p.y < -65.0 ? 70.0 : 60.0), p.z), e = zaOknem(), suma = 0.0;
+        for (int i = 0; i < 4; ++i) // cztery części szyby: bliska ściana nie dostaje jednego jasnego punktu
+        {
+            float3 d = POKOJ_OKNO + float3((i & 1) ? 0.3 : -0.3, (i & 2) ? 0.27 : -0.27, 0.0) - q; float r2 = dot(d, d); float3 l = d / sqrt(r2);
+            suma += e * (0.33 * 0.32 * max(dot(n, l) * 0.94 + 0.06, 0.0) * saturate(-l.z) / (r2 + 0.10));
+        }
+        return suma + e * (0.026 + 0.012 * saturate(-n.z + 0.3) + 0.010 * saturate(-n.y));
+    }
     ENDHLSL
 
     SubShader
@@ -143,7 +157,8 @@ Shader "Domaniewice/Ruchome"
                 // Odcięcie szorstkością tam, gdzie wypukłość jest mniejsza od piksela: inaczej lakier iskrzy
                 float3 dn = max(abs(ddx(nG)), abs(ddy(nG))); szorstkosc = min(1.0, sqrt(szorstkosc * szorstkosc + min(0.18, dot(dn, dn) * 0.5)));
                 Material_ mat; mat.barwa = k.rgb; mat.metal = metal; mat.szorstkosc = max(szorstkosc, 0.045); mat.ziarno = ziarnoPiksela(i.sv.xy, _Klatka); mat.cienLatarki = _WDloni > 0.0 ? 0.10 : 1.0;
-                float3 irr = swiatloSond(p + nG * 0.12, n) * ao * przyciemnienieSieni(p), rozproszone, polysk;
+                bool obce = p.y < -40.0;
+                float3 irr = (obce ? swiatloPokoju(p, n) : swiatloSond(p + nG * 0.12, n) * przyciemnienieSieni(p)) * ao, rozproszone, polysk;
                 if (_Odbija * _AutoOdbicieWl > 0.0) wlasneOdbicie = float4(otoczenieAuta(naThree(p), naThree(reflect(-v, n)), mat.szorstkosc), 1.0);
                 oswietl(mat, p, n, v, irr, rozproszone, polysk);
                 polysk *= lerp(1.0, saturate(ao * 1.6), 0.8);
@@ -155,7 +170,7 @@ Shader "Domaniewice/Ruchome"
                     float fr = 0.04 + 0.96 * pow(1.0 - saturate(dot(nG, v)), 5.0);
                     rozproszone *= 1.0 - lakier * fr; polysk = polysk * (1.0 - lakier * fr) + lakier * odbicie * saturate(ao * 1.6);
                 }
-                float3 swieci = _Swiecenie.rgb;
+                float3 swieci = _Swiecenie.w > 0.0 ? _Swiecenie.rgb * zaOknem() : _Swiecenie.rgb; // w: szyba, za którą widać dwór
                 [branch] if (_WDloni > 0.0) swieci *= 0.25 + 1.5 * smoothstep(0.35, 0.75, szum3(i.lok * float3(170.0, 26.0, 170.0)) * 0.6 + szum3(i.lok * 60.0) * 0.4) + 0.5 * pow(1.0 - saturate(dot(n, v)), 2.0); // rozżarzone słoje drewna
                 polysk += swieci + zar * float3(5.0, 1.1, 0.12) * _Jaskrawosc + _Trafienie * float3(1.0, 0.75, 0.4) * _Jaskrawosc * pow(1.0 - saturate(dot(n, v)), 2.0);
             #if defined(_SZKLO)

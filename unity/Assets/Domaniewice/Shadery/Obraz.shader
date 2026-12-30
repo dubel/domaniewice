@@ -29,7 +29,7 @@ Shader "Domaniewice/Obraz"
             Name "Mgla"
             HLSLPROGRAM
             #pragma vertex w
-            Texture2D<float> _Glebia; float4x4 _Odwrotna; float4 _Mgla; float3 _Oko;
+            Texture2D<float> _Glebia; float4x4 _Odwrotna; float4 _Mgla; float3 _Oko, _LatarniaKolor, _LatarniaMiejsce;
             float odcinek(float3 o, float3 d, float3 lo, float3 hi) // jaka część odcinka o..o+d leży w pudle (układ Unity)
             {
                 d = abs(d) < 1e-5 ? 1e-5 : d;
@@ -39,10 +39,16 @@ Shader "Domaniewice/Obraz"
             float4 f(P i) : SV_Target
             {
                 int3 q = int3(i.sv.xy, 0); float4 c = _Zrodlo.Load(q), s = mul(_Odwrotna, float4(i.uv * 2.0 - 1.0, _Glebia.Load(q), 1.0));
+                if (_Oko.y < -20.0) return c; // obce wnętrza
                 float3 d = s.xyz / s.w - _Oko; float dl = length(d);
                 // W domu i przybudówce mgły nie ma: odcinek promienia pod dachem się nie liczy
                 float pod = odcinek(_Oko, d, float3(0.0, -0.4, 0.0), float3(4.6, 2.3, 7.45)) + odcinek(_Oko, d, float3(4.6, -0.4, 0.0), float3(7.3, 2.3, 2.75));
                 c.rgb = lerp(_Mgla.rgb * 0.9, c.rgb, exp(-_Mgla.a * max(dl * (1.0 - pod) - 4.0, 0.0)));
+                [branch] if (_LatarniaKolor.r > 0.0) // poświata latarni: światło rozproszone na całej długości promienia
+                {
+                    float3 k = d / dl, l = float3(_LatarniaMiejsce.xy, -_LatarniaMiejsce.z) - _Oko; float t = dot(l, k), h = sqrt(max(dot(l, l) - t * t, 0.09));
+                    c.rgb += _LatarniaKolor * (_Mgla.a * 0.10 * (1.0 - pod) * (atan((dl - t) / h) + atan(t / h)) / h);
+                }
                 return c;
             }
             ENDHLSL
