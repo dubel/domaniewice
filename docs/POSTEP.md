@@ -2,7 +2,7 @@
 
 Plik do wznowienia pracy po utracie kontekstu. Potok: docs/POTOK.md, założenia: docs/ZALOZENIA.md.
 
-## Stan (29.12.2026)
+## Stan (30.12.2026)
 - [x] Etap 1: kamery z SfM (14 z zewnątrz, 10 z wnętrza), bryła domu. Zgodność mierzy `narzedzia/blad_kamer.py`.
 - [x] Etap 2: potok Blender → bake → spacer na prawdziwym domu, trasa podjazd → sień → kuchnia → pokój.
 - [x] Etap 3: wzorcowe fragmenty; kadry `w_front_5m`, `w_front_50cm`, `w_kilim_50cm` w `build/porownania/wlasne/`. Z 50 cm słoje na froncie są rozmyte (rozdzielczość nagrania).
@@ -29,6 +29,9 @@ Plik do wznowienia pracy po utracie kontekstu. Potok: docs/POTOK.md, założenia
 - [x] Unity: wiatr w drzewach, pnączach i trawie, z wektorami ruchu dla TAA; 155 prób na Linuksie i na buildzie dla Windows. Dalsze pomysły w docs/REALIZM.md.
 - [x] Unity: wiatr ze sprężyn zamiast fali, relief kory, desek, cegieł i ziemi, latarka z cieniami i odbitym światłem (G); 162 próby. Opis w docs/REALIZM.md.
 - [x] Unity: spokojniejszy wiatr w koronach, sztywne zaschłe pnącza.
+- [x] Unity: animowany ekran tytułowy z opcjami i trybami, Thalia na podwórku.
+- [x] Unity: tryb fabularny „16:10” (docs/FABULA.md); 258 prób na Linuksie, próby fabuły i menu także na buildzie dla Windows.
+- [ ] Tryb fabularny: odsłuchać dźwięki i głos (nikt ich jeszcze nie słyszał), przejść całość ręcznie, ewentualnie podmienić model zombie.
 - [ ] Mgła na stronie zasłania sąsiednią izbę widzianą przez drzwi; w Unity poprawione (`Obraz.shader`, przejście Mgla), w `web/post.js` jeszcze nie.
 - [ ] Dalej: punkt 7 w docs/RAPORT.md (zdjęcia z bliska), kałuże i krople na szybach.
 
@@ -39,6 +42,10 @@ Plik do wznowienia pracy po utracie kontekstu. Potok: docs/POTOK.md, założenia
 - Pełna jakość: `npm run bake` (w tle, ok. 53 min; same sondy: `SONDY=1 narzedzia/warianty.sh`, 5 s na wariant), potem `npm run paczka`. Spacer domyślnie czyta `build/bake/paczka`.
 
 ## Wnioski
+- Trudność sprawdzać botami, zanim zagra człowiek: pierwsza wersja szturmu kończyła grę po dwóch minutach nawet z najlepszą bronią, a jedna luźna zasada robiła z niej spacer.
+- Mapy normalnych importować jako BC5. Domyślny format Unity trzyma x w kanale alfa, shader czyta rg i postać ma czarne plamy, które wyglądają jak błąd cieni.
+- Automatyczny dobór gęstości siatki w Unity nie działa na skórowane postacie we własnym potoku; `Zombie.Siatka` robi to z odległości. Najdroższa scena, osiem postaci z latarką, ma ok. 18 ms przy skali 0,875 i ok. 15–16 ms przy 0,75, na którą schodzi `Plynnosc`.
+- Próby porównujące dwa zrzuty okna muszą sprawdzać jego rozmiar: Hyprland zmienia go, gdy zamyka się sąsiednie okno.
 - Ruch roślin oceniać po prędkości, nie po wychyleniu: drżenie kilka razy na sekundę o centymetr widać mocniej niż wolne wychylenie o kilka centymetrów.
 - Dobór skali musi patrzeć też na średni czas klatki, nie tylko na spóźnione: kompozytor oddawał równe 18,5 ms i skala stała, choć było 54 kl./s.
 - Po godzinie testów laptop zbija zegar karty i ta sama scena liczy się półtora raza dłużej. Płynność mierzyć po ostygnięciu, a wersje porównywać na przemian.

@@ -6,7 +6,7 @@
 #   narzedzia/unity.sh metoda NAZWA       dowolna statyczna metoda edytora
 #   narzedzia/unity.sh zrzuty KAMERY.json KATALOG [opcje]    PNG z każdej kamery (opcje: Spacer/Wejscie.cs)
 #   narzedzia/unity.sh pomiar KAMERY.json WYNIK.json [opcje] czas GPU z każdej kamery
-#   narzedzia/unity.sh proby [części]     próby zachowania playera: akcje dzwiek efekty glosy menu fabula noc konce wycieki wejscie (domyślnie wszystkie, po pięć naraz, bez głosu) → build/proby; „wywazenie” z -bot osobno (Fabula/ProbyFabuly.cs)
+#   narzedzia/unity.sh proby [części]     próby zachowania playera: akcje dzwiek efekty glosy menu fabula noc konce wycieki wejscie (domyślnie wszystkie, po pięć naraz, bez głosu) → build/proby; osobno: BOT=krzyz CZAS=200 ... proby wywazenie (Fabula/ProbyFabuly.cs)
 #   narzedzia/unity.sh run [opcje]        spacer
 #   WIN=1 narzedzia/unity.sh zrzuty|pomiar|proby|run ...     to samo na buildzie dla Windows (po build-win), przez Protona
 set -euo pipefail
@@ -46,7 +46,7 @@ case "$co" in
         if [ -n "${WIN:-}" ]; then for p in "${pid[@]}"; do while kill -0 "$p" 2>/dev/null; do sleep 0.5; done; done; else sleep 3; fi # wait zgubiłoby kody wyjścia
       fi
       : > "$d/$c.txt" # po playerze, który nie wystartował, nie może zostać wynik z poprzedniego razu
-      CZAS=150 narzedzia/lim.sh "${PLAYER[@]}" -screen-fullscreen 0 -screen-width 960 -screen-height 540 -logFile "$PROJ/Logs/proby-$c.log" -proby "$d" -czesc "$c" -cicho >/dev/null 2>&1 &
+      CZAS=${CZAS:-150} narzedzia/lim.sh "${PLAYER[@]}" -screen-fullscreen 0 -screen-width 960 -screen-height 540 -logFile "$PROJ/Logs/proby-$c.log" -proby "$d" -czesc "$c" ${BOT:+-bot "$BOT"} -cicho >/dev/null 2>&1 &
       pid[$c]=$!
     done
     for c in "$@"; do

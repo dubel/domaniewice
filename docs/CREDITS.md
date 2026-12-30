@@ -108,3 +108,15 @@ Pobiera je z Wikimedia Commons i przerabia `narzedzia/wideo.sh` (kadr 4:3, czer�
 | II | [Felix the Cat in Astronomeous](https://commons.wikimedia.org/wiki/File:Felix_the_Cat_in_Astronomeous_(1928).webm), 1928 | Pat Sullivan |
 
 Model telewizora (`blender/telewizor.py`) i jego tekstury są własne, narysowane na wzór zdjęć egzemplarzy z aukcji. Tych zdjęć nie ma ani w repo, ani w teksturach.
+
+## Tryb fabularny (Unity)
+
+| Zasób | Źródło | Licencja |
+| --- | --- | --- |
+| Głos bohatera | [Piper](https://github.com/rhasspy/piper), głos `pl_PL-mc_speech-medium` z [piper-voices](https://huggingface.co/rhasspy/piper-voices), nauczony na The MC Speech Dataset; synteza na miejscu | dane głosu CC0 |
+| Postać i ręce | [MakeHuman / MPFB 2](https://static.makehumancommunity.org/mpfb.html), zasoby systemowe (Data Collection AB, Joel Palmius, Jonas Hauquier), przerobione w `narzedzia/zombie/` | CC0 |
+| Ruch postaci | klipy Adobe Mixamo; plików nie ma w repo | warunki Mixamo: użycie w grze tak, rozpowszechnianie samych plików nie |
+| Pismo na kartkach | Caveat | SIL OFL 1.1 |
+| Napisy | Noto Sans | SIL OFL 1.1 |
+
+Dźwięki i muzyka trybu fabularnego są syntezowane w `narzedzia/fabula_dzwieki.py`. Przedmioty, kartki i rozdarcie są własne; auto opisano wyżej.

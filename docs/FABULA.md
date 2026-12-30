@@ -49,7 +49,8 @@ Zegar gry płynie stale (ok. 0,6 minuty gry na sekundę), a cięższe prace i dr
 napalić, zanim zgaśnie prąd, i dlatego obrona toczy się wokół kuchni.
 
 **Drzwi i okna** mają wytrzymałość. Uderzane drżą, sypie się z nich pył, pękają deski, w końcu wypadają. Otwarte nie bronią
-niczego. Zabicie deską kosztuje czas w dzień i sekundy w nocy.
+niczego. Zabicie deską kosztuje czas w dzień i sekundy w nocy. Dwie deski zasłaniają też światło krzyża: albo mur, albo ogień.
+Ogień w piecu przygasa co półtorej minuty i trzeba go podsycać.
 
 **Auto naprawione przed północą** daje się odpalić, ale droga zawodzi z powrotem na to samo podwórko. Wyjechać da się dopiero o świcie.
 
@@ -58,3 +59,30 @@ niczego. Zabicie deską kosztuje czas w dzień i sekundy w nocy.
 1. **Odjazd**: o świcie, naprawionym autem. W lusterku nie ma domu, jest łąka.
 2. **Zostajesz**: świt bez sprawnego auta albo świadomie, przy zeszycie. Kolejna kartka, kolejna noc; licznik nocy rośnie.
 3. **Wpuść ich** (ukryte): wszystkie zapiski, obejrzana twarz i otwarte od środka drzwi. Nikt nie atakuje. Wracają do domu.
+
+## Trudność
+
+Stroi się ją na botach: `BOT=krzyz CZAS=200 narzedzia/unity.sh proby wywazenie` (boty `bierny`, `deski`, `lopata`, `krzyz`; kod w `Fabula/ProbyFabuly.cs`). Bot stoi w miejscu,
+więc człowiek, który się rusza, powinien wypaść lepiej. Wyniki z 30.12.2026, godzina śmierci w kilku przebiegach:
+
+| Bot | Wynik |
+|---|---|
+| siedzi w pokoju i nic nie robi | 0:45–1:00 |
+| zabija okna i drzwi, nie walczy | ok. 1:30 |
+| do tego łopata | ok. 1:25 |
+| do tego krzyż i pilnowanie ognia | dożywa świtu, najmniej zdrowia 31 i 48 |
+
+## Klawisze
+
+| Klawisz | Działanie |
+|---|---|
+| E | użyj; dłuższe prace trzeba przytrzymać |
+| Q | przytrzymany zabija deską okno albo drzwi, przed którymi stoisz |
+| lewy / prawy przycisk myszy | łopata / krzyż |
+| G | latarka |
+
+## Kod i zasoby
+
+Kod: `unity/Assets/Domaniewice/Fabula/`, shadery `Rozdarcie`, `Czastki` i `Ruchome`. Zasoby powstają poza repo:
+`narzedzia/zombie/` (postać i ręce), `narzedzia/fabula_*.py` (przedmioty, kartki, dźwięki, głos), `narzedzia/thalia.py` (auto).
+Próby: części `fabula`, `noc`, `konce` i `wycieki`.
