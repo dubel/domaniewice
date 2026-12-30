@@ -17,7 +17,7 @@ namespace Domaniewice
         {
             var tr = FindAnyObjectByType<Tryby>(FindObjectsInactive.Include);
             f = tr.fabula;
-            yield return tr.Opowiadaj();
+            yield return tr.Opowiadaj(false);
             spacer.enabled = false;
         }
 
@@ -120,8 +120,88 @@ namespace Domaniewice
             if (Obraz.jaskrawosc != 1) zle.Add("jaskrawość"); if (swiatlo.zmierzch != null) zle.Add("zmierzch"); if (!dom.prad) zle.Add("prąd"); if (Time.timeScale != 1) zle.Add("czas"); if (AudioListener.pause) zle.Add("dźwięk");
             if (f.szturm.pula.Any(z => z.stan != Zombie.Stan.Nic)) zle.Add("postacie"); if (skrzydla.lista.Any(s => s.wyrwane)) zle.Add("wyrwane skrzydła"); if (f.szturm.przejscia.Any(p => p.deski > 0)) zle.Add("deski na oknach");
             if (f.rozdarcie.t > 0) zle.Add("rozdarcie"); if (GameObject.Find("deska")) zle.Add("stos desek"); if (f.lopata.gameObject.activeSelf || f.krzyz.gameObject.activeSelf) zle.Add("broń w dłoniach"); if (!f.lopataWSieni.activeSelf) zle.Add("łopata w sieni");
-            if (spacer.fabula || spacer.stoi) zle.Add("ruch"); if (dom.celownik.rzeczy.Any(r => r.trzymaj > 0)) zle.Add("rzeczy fabuły"); if (f.auto.Otwarta) zle.Add("maska"); if (f.NaStacji) zle.Add("stacja");
+            if (spacer.fabula || spacer.stoi) zle.Add("ruch"); if (dom.celownik.rzeczy.Any(r => r.trzymaj > 0)) zle.Add("rzeczy fabuły"); if (f.auto.Otwarta) zle.Add("maska"); if (f.NaStacji && !Swiat.Jest) zle.Add("stacja");
             co = string.Join(", ", zle); return zle.Count == 0;
+        }
+
+        // ---------- okolica: mapa, dojście pieszo, granica świata, czołówka
+
+        IEnumerator Swiat_()
+        {
+            var tr = FindAnyObjectByType<Tryby>(FindObjectsInactive.Include);
+            if (!Swiat.Jest) { Proba("bez prywatnej okolicy nie ma mapy", !tr.mapa.enabled); yield break; }
+            yield return tr.Spaceruj();
+            tr.mapa.Pokaz(true);
+            for (int i = 0; i < 5; i++) yield return null;
+            Proba("mapa: strzałka na arkuszu, przy znaku domu, chodzenie stoi", (tr.mapa.Strzalka - Swiat.NaMapie(Swiat.Wez("dom").nogi)).magnitude < 0.01f && !spacer.enabled && tr.mapa.Opis.StartsWith("Stacja"), $"{tr.mapa.Strzalka} {tr.mapa.Opis}");
+            yield return Zrzut("mapa");
+            tr.mapa.Pokaz(false);
+            Proba("mapa złożona, chodzenie wraca", spacer.enabled && !tr.mapa.Otwarta);
+            foreach (var m in Swiat.miejsca)
+            {
+                if (m.nazwa == "dom") continue;
+                tr.mapa.Pokaz(true); tr.Podroz(m); yield return null; yield return Az(() => !tr.przelacza, 15);
+                var p = spacer.transform.position;
+                Proba("podróż: " + m.nazwa, (Swiat.Plasko(p) - m.nogi).magnitude < 1 && Mathf.Abs(p.y - Swiat.Ziemia(m.nogi).y) < 0.8f && spacer.enabled, p);
+                yield return new WaitForSeconds(1.2f); yield return Zrzut("miejsce_" + m.nazwa);
+            }
+
+            // Pieszo: podjazdem, drogą i przejściem przez tory
+            spacer.enabled = false;
+            Vector2 sta = Swiat.Wez("stacja").nogi;
+            int naj = Enumerable.Range(0, Swiat.trasa.Length).OrderBy(i => (Swiat.trasa[i] - sta).sqrMagnitude).First();
+            var cele = Enumerable.Range(0, Swiat.trasa.Length - 6).Reverse().Where(i => i >= naj && i % 4 == 0).Select(i => Swiat.trasa[i]).Concat(new[] { (8.9f, -45f), (8.9f, -7f) }.Select(x => Swiat.Plasko(Swiat.Tory(x.Item1, x.Item2)))).Append(sta).ToArray(); // przejściem między szynami
+            spacer.Postaw(Swiat.Ziemia(cele[0]) + Vector3.up * 0.3f, new(cele[1].x, 1, cele[1].y));
+            float czas = 0, metry = 0; int krok = 0; Vector2 gdzie = Swiat.Plasko(spacer.transform.position), stoi = default; float odRuchu = 0;
+            foreach (var c in cele)
+                for (float t = 0; t < 40 && (c - Swiat.Plasko(spacer.transform.position)).magnitude > 0.8f && odRuchu < 3; t += 1 / 30f)
+                {
+                    var d = c - Swiat.Plasko(spacer.transform.position); spacer.obrot = Mathf.Atan2(d.x, d.y) * Mathf.Rad2Deg;
+                    spacer.Krok(Vector2.up, false, 1 / 30f); czas += 1 / 30f;
+                    var teraz = Swiat.Plasko(spacer.transform.position); metry += (teraz - gdzie).magnitude; odRuchu = (teraz - gdzie).magnitude < 0.01f ? odRuchu + 1 / 30f : 0; if (odRuchu > 0) stoi = teraz; gdzie = teraz;
+                    if (++krok % 60 == 0) yield return null;
+                }
+            Proba("na stację da się dojść pieszo", (gdzie - sta).magnitude < 1.5f, $"{metry:F0} m, {czas:F0} s, stoi {gdzie}, utknął {stoi}");
+            int razy = 0; spacer.granica += () => razy++;
+            // Z każdego odcinka granicy próba wyjścia na wprost; po drodze może stać płot albo dom
+            int odcinki = Swiat.granice.Length, zatrzymane = 0, wyszly = 0;
+            for (int i = 0; i < odcinki; i++)
+            {
+                Vector2 a = Swiat.granice[i], b = Swiat.granice[(i + 1) % odcinki], n = Vector2.Perpendicular(b - a).normalized;
+                if (Swiat.WGranicach((a + b) / 2 + n)) n = -n;
+                razy = 0; spacer.Postaw(Swiat.Ziemia((a + b) / 2 - n * 4) + Vector3.up * 0.3f, new(b.x + n.x * 999, 1, b.y + n.y * 999)); spacer.obrot = Mathf.Atan2(n.x, n.y) * Mathf.Rad2Deg;
+                for (int k = 0; k < 150; k++) spacer.Krok(Vector2.up, true, 1 / 30f);
+                if (razy > 0) zatrzymane++;
+                if (!Swiat.WGranicach(Swiat.Plasko(spacer.transform.position))) wyszly++;
+                yield return null;
+            }
+            Proba("świat ma granicę", wyszly == 0 && zatrzymane >= odcinki * 0.7f, $"zatrzymane {zatrzymane} z {odcinki}, wyszły {wyszly}");
+
+            // Czołówka
+            f = tr.fabula;
+            yield return tr.Opowiadaj();
+            Proba("czołówka gra, chodzenie i ekran gry czekają", f.Czolowka != null && !spacer.enabled, f.Czolowka?.Numer);
+            foreach (var (nr, chwile) in new[] { (0, new[] { 1.2f, 3.6f }), (1, new[] { 3f }), (2, new[] { 1.2f, 4.5f }), (3, new[] { 2.5f }), (4, new[] { 2f, 6f }), (5, new[] { 4f }), (6, new[] { 1.5f, 8.5f }) })
+                foreach (float t in chwile)
+                {
+                    f.Czolowka.Przewin(nr, t - 0.4f);
+                    yield return new WaitForSeconds(0.4f);
+                    yield return Zrzut($"intro{nr}_{t:F0}");
+                }
+            f.Czolowka.Przewin(Intro.Ile - 1, 12.6f);
+            yield return Az(() => f.Czolowka == null && spacer.enabled && !f.stop, 9);
+            Proba("po czołówce gra zaczyna się o 16:10, auto na postoju", f.Trwa && f.minuta < 972 && spacer.enabled && Vector3.Distance(f.auto.transform.position, spacer.transform.position) < 4, $"{f.minuta} {f.auto.transform.position}");
+            yield return Zrzut("po_intrze");
+            yield return Az(() => f.narrator.dziennik.Contains("start2"), 8); yield return new WaitForSeconds(1);
+            f.Zawroc(); yield return Az(() => f.narrator.dziennik.Contains("granica1"), 8);
+            Proba("skraj świata zawraca na podwórko", f.narrator.dziennik.Contains("granica1") && Swiat.NaDzialce(spacer.transform.position));
+            yield return tr.Opowiadaj();
+            yield return new WaitForSeconds(1.5f);
+            StartCoroutine(f.PoIntrze(true));
+            yield return Az(() => f.narrator.dziennik.Contains("start3"), 14);
+            Proba("pominięta czołówka: gra od razu, powód mówi start3", f.Czolowka == null && spacer.enabled && f.narrator.dziennik.Contains("start3"));
+            yield return tr.Tytul();
+            Proba("po powrocie do tytułu świat czysty", Czysto(out var co), co);
         }
 
         // ---------- dzień: szukanie, naprawa, zapiski, deski, droga
@@ -171,14 +251,21 @@ namespace Domaniewice
 
             // Stacja
             m = f.minuta;
-            yield return Zrob("za bramę, na stację", Grunt(new(25.2f, 0, -4.8f)), new(26.4f, 0.6f, -4.85f), "idź na stację", () => f.NaStacji);
+            var tr = FindAnyObjectByType<Tryby>(FindObjectsInactive.Include);
+            IEnumerator Podroz(string dokad) { tr.mapa.Pokaz(true); tr.Podroz(Swiat.Wez(dokad)); yield return null; yield return Az(() => !tr.przelacza, 12); spacer.enabled = false; }
+            if (Swiat.Jest) { yield return Podroz("stacja"); Proba("mapa prowadzi na stację", Swiat.Przy(spacer.transform.position) == "stacja" && !tr.mapa.Otwarta && Time.timeScale == 1, spacer.transform.position); Time.timeScale = SZYBKO; }
+            else yield return Zrob("za bramę, na stację", Grunt(new(25.2f, 0, -4.8f)), new(26.4f, 0.6f, -4.85f), "idź na stację", () => f.NaStacji);
             yield return Az(() => !spacer.stoi, 12);
-            Proba("droga trwa 35 minut", f.minuta - m is >= 35 and < 42, f.minuta - m);
+            Proba("droga trwa ok. pół godziny", f.minuta - m is >= 25 and < 42, f.minuta - m);
             yield return Zrob("cewka na ławce", Grunt(Fabula.CEWKA.p + new Vector3(1.2f, 0, 0)), Fabula.CEWKA.p, "weź cewkę", () => f.st.cewka);
             yield return Zrob("kartka na ławce", Grunt(Fabula.KARTKI[3].p + new Vector3(1.2f, 0, 0)), Fabula.KARTKI[3].p, "przeczytaj", () => f.ekran.Czyta); f.Odloz();
-            yield return Zrob("powrót do domu", Grunt(Fabula.PERON + new Vector3(1.4f, 0, -3f)), new(Fabula.PERON.x + 1.4f, 0.6f, Fabula.PERON.z - 4.5f), "wróć do domu", () => !f.NaStacji);
-            yield return Az(() => !spacer.stoi, 12);
-            Proba("po powrocie stoi na podwórku", spacer.transform.position.x is > 20 and < 27, spacer.transform.position);
+            if (Swiat.Jest) { yield return Podroz("dom"); Proba("mapa prowadzi do domu", Swiat.NaDzialce(spacer.transform.position), spacer.transform.position); Time.timeScale = SZYBKO; }
+            else
+            {
+                yield return Zrob("powrót do domu", Grunt(Fabula.PERON + new Vector3(1.4f, 0, -3f)), new(Fabula.PERON.x + 1.4f, 0.6f, Fabula.PERON.z - 4.5f), "wróć do domu", () => !f.NaStacji);
+                yield return Az(() => !spacer.stoi, 12);
+                Proba("po powrocie stoi na podwórku", spacer.transform.position.x is > 20 and < 27, spacer.transform.position);
+            }
 
             // Naprawa
             yield return Zrob("maska zamknięta", przod, auto.Silnik, auto.Otwarta ? "wymień świece" : "otwórz maskę", () => f.st.swieceWymienione || auto.Otwarta);
@@ -200,7 +287,6 @@ namespace Domaniewice
             Proba("komplet zapisków", f.st.zapiski == Kartki.ILE, f.st.zapiski);
 
             // Pauza i wyjście
-            var tr = GetComponent<Wejscie>().tryby;
             tr.Pauza(true); m = f.minuta; yield return new WaitForSecondsRealtime(0.6f);
             Proba("pauza zatrzymuje zegar i dźwięk", f.minuta - m < 0.1f && Time.timeScale == 0 && AudioListener.pause && tr.glowne.strona == MenuGlowne.Strona.Pauza);
             tr.Pauza(false); spacer.enabled = false; yield return new WaitForSeconds(0.5f);

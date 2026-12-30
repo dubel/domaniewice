@@ -12,6 +12,7 @@ namespace Domaniewice
         public Menu menu;
         public MenuGlowne glowne;
         public Fabula fabula;
+        public Mapa mapa;
         public Tryb tryb { get; private set; } = Tryb.Spacer;
         /// <summary>Rozgrywka stoi za zasłoną albo w pauzie</summary>
         public bool przelacza { get; private set; }
@@ -44,6 +45,7 @@ namespace Domaniewice
         {
             menu.doTytulu += () => { if (!przelacza) StartCoroutine(Tytul()); };
             spacer.pauza += () => { if (tryb == Tryb.Fabula && !przelacza) Pauza(true); };
+            spacer.granica += () => { if (tryb == Tryb.Fabula) fabula.Zawroc(); else menu.Komunikat("Dalej już tylko pola"); };
             fabula.koniec += () => { if (!przelacza) StartCoroutine(Tytul()); };
         }
 
@@ -55,6 +57,36 @@ namespace Domaniewice
             glowne.Pokaz(wl ? MenuGlowne.Strona.Pauza : MenuGlowne.Strona.Brak);
             Mysz(wl);
         }
+
+        // ---------- mapa i szybka podróż (Mapa.cs)
+
+        public bool MoznaMape => !przelacza && tryb != Tryb.Tytul && spacer.enabled && !spacer.stoi && !menu.Otwarte;
+        /// <summary>Nad mapą świat czeka</summary>
+        public void CzytaMape(bool wl)
+        {
+            spacer.enabled = !wl;
+            menu.Podpowiedz(null);
+            if (tryb == Tryb.Fabula) Time.timeScale = wl ? 0 : 1;
+            Mysz(wl);
+        }
+        float Metry(Swiat.Miejsce m) => (Swiat.Plasko(spacer.transform.position) - m.nogi).magnitude;
+        bool Stoi(Swiat.Miejsce m) => Metry(m) < 12;
+        public string OpisDrogi(Swiat.Miejsce m) => Stoi(m) ? "tu jesteś" : tryb == Tryb.Fabula ? fabula.OpisDrogi(m, Metry(m)) : $"{Mathf.RoundToInt(Metry(m) / 10) * 10} m stąd";
+        public void Podroz(Swiat.Miejsce m)
+        {
+            if (przelacza || Stoi(m) || tryb == Tryb.Fabula && !fabula.Dojdzie(m, Metry(m))) return;
+            StartCoroutine(Idz(m));
+        }
+        IEnumerator Idz(Swiat.Miejsce m)
+        {
+            yield return Zaslon();
+            float ile = Metry(m);
+            mapa.Pokaz(false);
+            spacer.Postaw(Swiat.Ziemia(m.nogi) + Vector3.up * 0.3f, Swiat.Ziemia(m.na) + Vector3.up * 1.5f);
+            if (tryb == Tryb.Fabula) fabula.Doszedl(ile);
+            yield return Odslon();
+        }
+
         Dzwiek.Tlo muzyka;
         void Muzyka(bool wl)
         {
@@ -100,10 +132,10 @@ namespace Domaniewice
             spacer.enabled = true;
             Mysz(false);
             yield return Odslon();
-            menu.Komunikat("Esc: menu, pora dnia i pogoda");
+            menu.Komunikat("Esc: menu, pora dnia i pogoda" + (Swiat.Jest ? "   ·   Tab: mapa okolicy" : ""));
         }
 
-        public IEnumerator Opowiadaj()
+        public IEnumerator Opowiadaj(bool intro = true)
         {
             yield return Zaslon();
             Muzyka(false);
@@ -111,7 +143,7 @@ namespace Domaniewice
             glowne.Pokaz(MenuGlowne.Strona.Brak); glowne.Tlo(0);
             menu.Otwarte = false;
             spacer.enabled = true;
-            fabula.Zacznij();
+            fabula.Zacznij(intro);
             Mysz(false);
             yield return Odslon();
             fabula.Otworz();

@@ -65,6 +65,8 @@ namespace Domaniewice
         public void Cios(Vector3 p, Vector3 dokad) { Seria(drobne, 16, p, Vector3.one * 0.08f, dokad * 2.2f, 1.6f, 0.006f, 0.018f, 0.6f, 1.6f, new(0.24f, 0.05f, 0.04f, 1), new(0.12f, 0.08f, 0.06f, 1)); Seria(pyl, 5, p, Vector3.one * 0.12f, dokad * 0.8f, 0.4f, 0.15f, 0.4f, 0.6f, 1.6f, KURZ, KURZ2); }
         public void Iskry(Vector3 p, Vector3 obszar, Vector3 dokad, int ile, float rozmiar = 1) => Seria(iskry, ile, p, obszar, dokad, 0.6f, 0.004f * rozmiar, 0.010f * rozmiar, 1.0f, 3.4f, new(1, 0.62f, 0.26f, 1), new(1, 0.44f, 0.12f, 1));
         public void Popiol(Vector3 p) { Seria(pyl, 10, p, new(0.3f, 0.8f, 0.3f), Vector3.up * 0.5f, 0.3f, 0.3f, 0.8f, 1.4f, 3, new(0.16f, 0.15f, 0.14f, 0.5f), new(0.1f, 0.1f, 0.1f, 0.4f)); }
+        /// <summary>Para i dym spod maski; im gorzej, tym ciemniejszy</summary>
+        public void Dym(Vector3 p, Vector3 v, float moc) => Seria(pyl, 1, p, Vector3.one * 0.08f, v + Vector3.up * 0.9f, 0.22f, 0.3f, 0.8f + 0.7f * moc, 1.4f, 3.6f, new(0.86f, 0.87f, 0.89f, 0.30f + 0.25f * moc), new(0.42f, 0.42f, 0.44f, 0.25f + 0.35f * moc));
         public void Zeruj() { foreach (var p in new[] { pyl, drobne, iskry }) p.Clear(); }
     }
 }

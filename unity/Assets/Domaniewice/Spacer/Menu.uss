@@ -51,3 +51,10 @@
 .mg-stopka { position: absolute; bottom: 3%; left: 0; right: 0; -unity-text-align: middle-center; font-size: 19px; color: rgba(225, 220, 212, 0.6); }
 .mg-zaslona { position: absolute; left: 0; right: 0; top: 0; bottom: 0; background-color: black; opacity: 0; }
 .mg-licznik { position: absolute; top: 10px; right: 16px; font-size: 20px; color: rgb(190, 235, 170); text-shadow: 0 1px 3px black; }
+.mapa { position: absolute; left: 0; right: 0; top: 0; bottom: 0; align-items: center; justify-content: center; background-color: rgba(6, 6, 8, 0.72); }
+.mapa-arkusz { height: 930px; margin-bottom: 34px; -unity-background-scale-mode: stretch-to-fill; rotate: -0.6deg; }
+.mapa-znak { position: absolute; width: 46px; height: 46px; margin: 0; padding: 0; translate: -50% -50%; background-color: rgba(0, 0, 0, 0); border-width: 4px; border-radius: 23px; border-color: rgba(26, 41, 140, 0.35); }
+.mapa-znak:hover, .mapa-znak:focus { background-color: rgba(200, 30, 30, 0.14); border-color: rgb(200, 30, 30); scale: 1.2; }
+.mapa-strzalka { position: absolute; width: 28px; height: 36px; translate: -50% -50%; }
+.mapa-opis { position: absolute; bottom: 42px; left: 0; right: 0; -unity-text-align: middle-center; font-size: 34px; color: rgb(244, 238, 222); }
+.mapa-stopka { position: absolute; bottom: 14px; left: 0; right: 0; -unity-text-align: middle-center; font-size: 20px; color: rgba(236, 230, 214, 0.6); }

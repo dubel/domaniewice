@@ -64,8 +64,8 @@ namespace Domaniewice
             Rzad("Telewizor", new[] { "program I", "program II" }.Select((x, i) => (x, (Action)(() => e.tv.Ustaw(e.tv.wl && e.tv.program == i ? null : i)), (Func<bool>)(() => e.tv.wl && e.tv.program == i))));
             Rzad("Obraz", new[] { ("filmowy", (Action)dom.PrzelaczFilm, (Func<bool>)(() => Obraz.film > 0)), ("kamera z 2013", dom.PrzelaczAparat, () => Obraz.aparat) });
             Rzad("Dźwięk", new[] { ("włączony", (Action)dom.PrzelaczDzwiek, (Func<bool>)(() => dom.dzwiek.Wlaczony)) });
-            var pomoc = new Label("WASD i mysz, Shift bieg, C kucanie, E drzwi, okna, meble, włączniki, piec, lampa naftowa i telewizor\nL żarówka w izbie, G latarka, T pora dnia, P pogoda, M dźwięk, F obraz filmowy, K kamera z 2013, Esc menu\n" +
-                "Pad: gałki, LT bieg, B kucanie, A użyj, X żarówka, Y pora dnia, RB pogoda, LB dźwięk, krzyżak w górę obraz filmowy, w dół latarka, Menu");
+            var pomoc = new Label("WASD i mysz, Shift bieg, C kucanie, E drzwi, okna, meble, włączniki, piec, lampa naftowa i telewizor\nL żarówka w izbie, G latarka, T pora dnia, P pogoda, M dźwięk, F obraz filmowy, K kamera z 2013, " + (Swiat.Jest ? "Tab mapa, " : "") + "Esc menu\n" +
+                "Pad: gałki, LT bieg, B kucanie, A użyj, X żarówka, Y pora dnia, RB pogoda, LB dźwięk, krzyżak w górę obraz filmowy, w dół latarka, " + (Swiat.Jest ? "View mapa, " : "") + "Menu");
             pomoc.AddToClassList("pomoc");
             panel.Add(pomoc);
             var dol = Rzad("", new (string, Action, Func<bool>)[] { ("Wejdź", () => Otwarte = false, null), ("Menu główne", () => doTytulu?.Invoke(), null), ("Autorzy i licencje", () => Application.OpenURL(AUTORZY), null), ("Zakończ", Application.Quit, null) });

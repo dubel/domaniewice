@@ -16,3 +16,7 @@
 .f-wskazowka { position: absolute; bottom: 4%; left: 0; right: 0; -unity-text-align: middle-center; font-size: 22px; color: rgba(236, 230, 214, 0.85); text-shadow: 0 2px 4px black; -unity-text-outline-width: 1.4px; -unity-text-outline-color: rgba(0, 0, 0, 0.72); }
 .f-plansza { position: absolute; left: 0; right: 0; top: 0; bottom: 0; background-color: black; opacity: 0; align-items: center; justify-content: center; }
 .f-plansza-tekst { font-size: 40px; white-space: normal; max-width: 62%; -unity-text-align: middle-center; color: rgb(226, 220, 206); letter-spacing: 1px; }
+.f-pas-gora { position: absolute; left: 0; right: 0; top: 0; height: 10.5%; background-color: black; }
+.f-pas-dol { position: absolute; left: 0; right: 0; bottom: 0; height: 10.5%; background-color: black; }
+.f-pomin { position: absolute; right: 48px; bottom: 3.6%; font-size: 22px; color: rgba(236, 230, 214, 0.55); }
+.f-napis.f-film { bottom: 12.5%; }

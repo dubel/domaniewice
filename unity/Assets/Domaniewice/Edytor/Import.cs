@@ -15,14 +15,14 @@ namespace Domaniewice
 {
     /// <summary>
     /// Scena z bake'u: siatki, materiały, światło i Dom.unity, wszystko do Assets/Domaniewice/Dane (poza repo).
-    /// Wejście: build/bake/dom (bake.sh, warianty.sh) i build/unity (node narzedzia/unity_dane.mjs).
+    /// Wejście: build/bake/dom (bake.sh, warianty.sh), a gdy jest, prywatny build/okolica/bake z pełną okolicą (docs/POTOK.md), i build/unity (node narzedzia/unity_dane.mjs).
     /// Reguły materiałów są przeniesione z web/main.js i web/materialy.js.
     /// </summary>
     public static class Import
     {
         public const string DANE = "Assets/Domaniewice/Dane", SCENA = DANE + "/Dom.unity";
         static readonly string REPO = Path.GetFullPath(Path.Combine(Application.dataPath, "../.."));
-        static readonly string BAKE = Path.Combine(REPO, "build/bake/dom"), UNITY = Path.Combine(REPO, "build/unity"), TEKSTURY = Path.Combine(REPO, "build/tekstury");
+        static readonly string OKOLICA = Path.Combine(REPO, "build/okolica"), BAKE = Directory.Exists(OKOLICA + "/bake") ? OKOLICA + "/bake" : Path.Combine(REPO, "build/bake/dom"), UNITY = Path.Combine(REPO, "build/unity"), TEKSTURY = Path.Combine(REPO, "build/tekstury");
 
         [Serializable] class Siatka { public string nazwa; public int material, wierzcholkow, indeksow, irr; public long poz, nor, uv, uv1, indeksy; }
         [Serializable] class Opis { public string nazwa, mapa, mr, normalna; public float[] kolor; public float metal, szorstkosc, sila, prog; public bool maska, dwustronny; }
@@ -141,12 +141,12 @@ namespace Domaniewice
         // ---------- materiały
 
         // Pędy, gałązki i źdźbła mają po kilka pikseli: mapy normalnych nie widać
-        static readonly Regex Rosliny = new("^(pnacza|galezie|liscie|zdzbla|zboze|kielki|st_liscie|st_kepy)$"), Siatki = new("^(siatka|firanka)"), Szyby = new("szyba|glass", RegexOptions.IgnoreCase), Firanki = new("^(firanka|zaslona$)"),
-            Mokre = new("^(grunt|ziemia|papa|orto_dach_tyl|beton|slup_beton|schodek|gruz_beton|orto_szczyt|orto_wejscie|orto_front|orto_tyl|cegla|cegla_komin|pustak|blacha|sciolka|kora|stodola|kamien_brama|brama|laka|st_(cegla|cegla_j|beton|papa|asfalt|trelinka|tluczen|podklad|trawa|plyta|tynk|drewno))$");
+        static readonly Regex Rosliny = new("^(pnacza|galezie|liscie|zdzbla|zboze|kielki|st_liscie|st_kepy|ok_wierzba)$"), Siatki = new("^(siatka|firanka)"), Szyby = new("szyba|glass", RegexOptions.IgnoreCase), Firanki = new("^(firanka|zaslona$)"),
+            Mokre = new("^(grunt|ziemia|papa|orto_dach_tyl|beton|slup_beton|schodek|gruz_beton|orto_szczyt|orto_wejscie|orto_front|orto_tyl|cegla|cegla_komin|pustak|blacha|sciolka|kora|stodola|kamien_brama|brama|laka|st_(cegla|cegla_j|beton|papa|asfalt|trelinka|tluczen|podklad|trawa|plyta|tynk|drewno)|ok_(asfalt|polna|kora|tynk_..|silikat|pustak|cegla|deski|eternit|dachowka|dachowka_br|papa|beton))$");
         // Sprzęty bez lightmapy, które mają zatrzymywać (jak SOLID w web/main.js)
-        static readonly Regex Bryly = new("^(emalia|skaj|tv_(politura|ramka|panel|maska)|panterka|pole|laka|st_(cegla|cegla_j|beton|asfalt|trelinka|tluczen|podklad|trawa|tynk|plyta|okno|wagon|czarny))$");
+        static readonly Regex Bryly = new("^(emalia|skaj|tv_(politura|ramka|panel|maska)|panterka|pole|laka|st_(cegla|cegla_j|beton|asfalt|trelinka|tluczen|podklad|trawa|tynk|plyta|okno|wagon|czarny)|ok_(?!wierzba|drut).*)$");
         // Nakładające się karty z alfą: najpierw sama głębia, potem kolor tylko tam, gdzie głębia jest równa
-        static readonly Regex Karty = new("^(liscie|st_liscie|las|zboze|kielki|zdzbla)$");
+        static readonly Regex Karty = new("^(liscie|st_liscie|ok_wierzba|las|zboze|kielki|zdzbla)$");
         // materiał → kafel detalu, płaszczyzna, rozmiar u i v w m, siła jasności i normalnej; orto: rozmiar ortofoto w m
         static readonly Dictionary<string, (string kafel, string plaszczyzna, Vector4 detal, Vector2 orto)> DETAL = new()
         {
@@ -167,8 +167,8 @@ namespace Domaniewice
         static readonly Dictionary<string, string> ODMIANY = new()
         {
             ["meblowe"] = "KURZ", ["orzech"] = "KURZ", ["krem"] = "KURZ", ["stol_okragly"] = "KURZ", ["boazeria"] = "KURZ", ["drzwi_biale"] = "BIALE", ["podl_kuchnia"] = "PODL_KUCHNIA", ["podl_pokoj"] = "PODL_POKOJ",
-            ["sufit"] = "SUFIT", ["tap_kuchnia"] = "TAP_KUCHNIA", ["trzon"] = "TRZON", ["tap_pokoj"] = "TAP_POKOJ", ["liscie"] = "LISCIE", ["zboze"] = "ZBOZE", ["las"] = "LAS", ["st_liscie"] = "ST_LISCIE", ["pnacza"] = "PNACZA",
-            ["kora"] = "KORA", ["laka"] = "LAKA", ["st_trawa"] = "LAKA", ["st_kepy"] = "ST_KEPY", ["tuja"] = "TUJA", ["pole"] = "POLE", ["st_cegla"] = "ST_CEGLA", ["st_cegla_j"] = "ST_CEGLA",
+            ["sufit"] = "SUFIT", ["tap_kuchnia"] = "TAP_KUCHNIA", ["trzon"] = "TRZON", ["tap_pokoj"] = "TAP_POKOJ", ["liscie"] = "LISCIE", ["zboze"] = "ZBOZE", ["las"] = "LAS", ["st_liscie"] = "ST_LISCIE", ["ok_wierzba"] = "ST_LISCIE", ["pnacza"] = "PNACZA",
+            ["kora"] = "KORA", ["ok_kora"] = "KORA", ["laka"] = "LAKA", ["st_trawa"] = "LAKA", ["st_kepy"] = "ST_KEPY", ["tuja"] = "TUJA", ["pole"] = "POLE", ["st_cegla"] = "ST_CEGLA", ["st_cegla_j"] = "ST_CEGLA",
         };
 
         static Material Material_(Opis o, Rodzaj r, string wiatr)
@@ -437,7 +437,7 @@ namespace Domaniewice
             foreach (var (w, l) in siatkiWnek) w.siatki = l.ToArray();
             var kam = new GameObject("Kamera") { tag = "MainCamera" }.AddComponent<Camera>();
             kam.gameObject.AddComponent<AudioListener>();
-            kam.nearClipPlane = 0.05f; kam.farClipPlane = 800; kam.fieldOfView = 65;
+            kam.nearClipPlane = 0.05f; kam.farClipPlane = 1400; kam.fieldOfView = 65;
             kam.transform.SetPositionAndRotation(new Vector3(-9, 1.65f, -4), Quaternion.Euler(0, 60, 0));
             var sw = new GameObject("Swiatlo").AddComponent<Swiatlo>();
             sw.mieszanie = Shader.Find("Domaniewice/Mieszanie");

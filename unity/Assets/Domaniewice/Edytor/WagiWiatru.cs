@@ -25,7 +25,7 @@ namespace Domaniewice
             public byte galazka, fazaGalazki, lisc, fazaLiscia; // siła drżenia i faza
         }
 
-        static readonly Regex DRZEWO = new(@"^(stacja_)?drzewo\d+_"), LISTOWIE = new("^(kora|galezie|liscie|st_liscie)$"), LISCIE = new("^(liscie|st_liscie)$"), TRAWA = new("^(zdzbla|zboze|kielki|st_kepy)$");
+        static readonly Regex DRZEWO = new(@"^(stacja_|okolica_)?drzewo\d+_"), LISTOWIE = new("^(kora|ok_kora|galezie|liscie|st_liscie|ok_wierzba)$"), LISCIE = new("^(liscie|st_liscie|ok_wierzba)$"), KORA = new("^(ok_)?kora$"), TRAWA = new("^(zdzbla|zboze|kielki|st_kepy)$");
         const float KRATKA = 0.4f, OD_SCIANY = 0.03f, DO_SCIANY = 0.33f, KAWALEK_SCIANY = 0.35f;
 
         /// <summary>Rodzice stoją przed dziećmi</summary>
@@ -92,7 +92,7 @@ namespace Domaniewice
         static IEnumerable<Galaz> Galezie(Czesc c)
         {
             bool lisc = LISCIE.IsMatch(c.material);
-            var s = Skladowe(c, c.material == "kora");
+            var s = Skladowe(c, KORA.IsMatch(c.material));
             foreach (var g in Enumerable.Range(0, s.Length).GroupBy(i => s[i]))
             {
                 var w = g.ToArray();
@@ -113,8 +113,8 @@ namespace Domaniewice
         void Drzewo(Czesc[] czesci)
         {
             var l = czesci.SelectMany(Galezie).ToArray();
-            float dol = l.Where(g => g.c.material == "kora").Min(g => g.nasada.y);
-            bool Pien(Galaz g) => g.c.material == "kora" && g.nasada.y < dol + 0.6f;
+            float dol = l.Where(g => KORA.IsMatch(g.c.material)).Min(g => g.nasada.y);
+            bool Pien(Galaz g) => KORA.IsMatch(g.c.material) && g.nasada.y < dol + 0.6f;
             // Punkty osi co ok. 4 cm
             var kratki = new Dictionary<Vector3Int, List<(Vector3 p, Galaz g, float t)>>();
             foreach (var g in l.Where(g => !g.lisc))
@@ -138,7 +138,7 @@ namespace Domaniewice
                     if (kratki.TryGetValue(s + new Vector3Int(x, y, z), out var m)) foreach (var q in m)
                     {
                         // Rodzic jest grubszy, a konar wyrasta tylko z kory; stąd też brak pętli
-                        if (q.g == g || !g.lisc && q.g.promien <= g.promien || g.c.material == "kora" && q.g.c.material != "kora") continue;
+                        if (q.g == g || !g.lisc && q.g.promien <= g.promien || KORA.IsMatch(g.c.material) && !KORA.IsMatch(q.g.c.material)) continue;
                         float o = Vector3.Distance(q.p, g.nasada);
                         if (o < d) (d, g.rodzic, g.naRodzicu) = (o, q.g, q.t);
                     }

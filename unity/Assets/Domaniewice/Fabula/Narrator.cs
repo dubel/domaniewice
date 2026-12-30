@@ -32,6 +32,8 @@ namespace Domaniewice
         /// <summary>Tylko za pierwszym razem w tej nocy</summary>
         public void Raz(params string[] id) { if (bylo.Add(id[0])) Powiedz(id); }
         public void Pilnie(params string[] id) { kolejka.Clear(); Powiedz(id); }
+        /// <summary>Kończy napis; samo nagranie urywa Dzwiek.Urwij</summary>
+        public void Cisza() { napis = null; koniec = 0; }
         public void Zapomnij() { kolejka.Clear(); bylo.Clear(); napis = null; koniec = 0; }
 
         public void Krok(float dt)

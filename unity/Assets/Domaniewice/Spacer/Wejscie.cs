@@ -53,7 +53,7 @@ namespace Domaniewice
             Shader.SetGlobalFloat("_ReliefWl", Flagi.Liczba("relief", 1));
             var ukryj = Flagi.Jest("ukryj") ? new System.Text.RegularExpressions.Regex(Flagi.Tekst("ukryj")) : null;
             foreach (var r in FindObjectsByType<MeshRenderer>(FindObjectsInactive.Include))
-                if (!Flagi.Jest("full") && System.Text.RegularExpressions.Regex.IsMatch(r.name, "^stacja_(?!grunt|las)") || ukryj != null && ukryj.IsMatch(r.sharedMaterial.name))
+                if (!Flagi.Jest("full") && !Swiat.Jest && System.Text.RegularExpressions.Regex.IsMatch(r.name, "^stacja_(?!grunt|las)") || ukryj != null && ukryj.IsMatch(r.sharedMaterial.name))
                 {
                     r.enabled = false;
                     if (r.TryGetComponent<Collider>(out var c)) c.enabled = false;

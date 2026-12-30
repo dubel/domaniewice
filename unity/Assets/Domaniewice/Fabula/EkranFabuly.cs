@@ -13,8 +13,8 @@ namespace Domaniewice
         public StyleSheet styl;
         public Font pismo;
         public Texture2D papier;
-        VisualElement root, hud, pasek, wypelnienie, zarzacy, zar, krew, kartka, plansza;
-        Label napis, zegar, cel, rzeczy, praca, tresc, planszaTekst, wskazowka, celownik;
+        VisualElement root, hud, pasy, pasek, wypelnienie, zarzacy, zar, krew, kartka, plansza;
+        Label napis, zegar, cel, rzeczy, praca, tresc, planszaTekst, wskazowka, celownik, pomin;
         Texture2D winieta;
         public bool Czyta { get; private set; }
         public string Napis => napis.text;
@@ -33,6 +33,8 @@ namespace Domaniewice
             winieta = new Texture2D(64, 64, TextureFormat.RGBA32, false) { wrapMode = TextureWrapMode.Clamp, hideFlags = HideFlags.DontSave };
             for (int y = 0; y < 64; y++) for (int x = 0; x < 64; x++) { float a = new Vector2(x / 31.5f - 1, y / 31.5f - 1).magnitude; winieta.SetPixel(x, y, new Color(0.36f, 0.0f, 0.0f, Mathf.SmoothStep(0, 1, (a - 0.45f) / 0.9f))); }
             winieta.Apply(false, true);
+            pasy = N(new VisualElement(), "f-caly", root);
+            N(new VisualElement(), "f-pas-gora", pasy); N(new VisualElement(), "f-pas-dol", pasy);
             krew = N(new VisualElement(), "f-caly", root);
             krew.style.backgroundImage = winieta;
             hud = N(new VisualElement(), "f-caly", root);
@@ -48,10 +50,11 @@ namespace Domaniewice
             tresc = N(new Label(), "f-tresc", kartka);
             tresc.style.unityFontDefinition = FontDefinition.FromFont(pismo);
             wskazowka = N(new Label("E: odłóż"), "f-wskazowka", root);
+            pomin = N(new Label("Spacja: pomiń"), "f-pomin", root);
             plansza = N(new VisualElement(), "f-plansza", root);
             planszaTekst = N(new Label(), "f-plansza-tekst", plansza);
             napis = N(new Label(), "f-napis", root);
-            Pokaz(false); Kartka(null);
+            Pokaz(false); Kartka(null); Film(false);
         }
 
         void OnDestroy() => Destroy(winieta);
@@ -68,6 +71,15 @@ namespace Domaniewice
             zar.EnableInClassList("f-grzeje", grzeje);
             float zle = Mathf.Clamp01((60 - hp) / 60);
             krew.style.opacity = Mathf.Clamp01(bol * 0.85f + zle * (0.55f + 0.12f * Mathf.Sin(Time.unscaledTime * 5)));
+        }
+
+        /// <summary>Kinowe pasy i podpowiedź, że intro da się pominąć</summary>
+        public void Film(bool wl) { pasy.style.display = pomin.style.display = wl ? DisplayStyle.Flex : DisplayStyle.None; napis.EnableInClassList("f-film", wl); }
+        public void Klatka(string narrator, float czern)
+        {
+            string n = Opcje.Napisy ? narrator ?? "" : "";
+            if (napis.text != n) { napis.text = n; napis.style.display = n == "" ? DisplayStyle.None : DisplayStyle.Flex; }
+            planszaTekst.text = ""; plansza.style.opacity = czern;
         }
 
         /// <summary>Czynność, którą trzeba przytrzymać: sam opis (ile ujemne) albo z paskiem; null chowa</summary>

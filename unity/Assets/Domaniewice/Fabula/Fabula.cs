@@ -17,7 +17,7 @@ namespace Domaniewice
         // Minuty od północy dnia, w którym zgasło auto; po północy liczy dalej
         public const float START = 16 * 60 + 10, ZAPIS = 23 * 60 + 55, POLNOC = 24 * 60, SWIT = 28 * 60 + 40, KONIEC = 29 * 60 + 45;
         /// <summary>Minut gry na sekundę</summary>
-        const float TEMPO = 0.6f;
+        const float TEMPO = 0.6f, W_DRODZE = 0.25f; // poza podwórkiem wolniej, żeby spacer na stację trwał tyle, co w opisie
         public const int NIESIE_DESEK = 6;
 
         public Dom dom;
@@ -90,8 +90,12 @@ namespace Domaniewice
 
         void OnDestroy() { if (!gotowa) return; szturm.Zwolnij(); rozdarcie.Zwolnij(); bohater.Zwolnij(); }
 
+        Intro intro;
+        /// <summary>Trwa czołówka (próby)</summary>
+        public Intro Czolowka => intro;
+
         /// <summary>Nowa noc od 16:10; woła Tryby pod czarną zasłoną</summary>
-        public void Zacznij()
+        public void Zacznij(bool zIntrem = false)
         {
             Przygotuj();
             Sprzataj();
@@ -99,15 +103,47 @@ namespace Domaniewice
             minuta = START;
             WejdzDoSwiata();
             dom.Ustaw("dzień", "pochmurno", new string[0], new string[0], false, 0);
-            spacer.Postaw(auto.Kierowca + auto.transform.right * -0.75f, new Vector3(5.3f, 1.3f, 0));
+            PrzyAucie();
             Trwa = true;
             Odswiez();
             ZdarzeniaOd(minuta);
+            if (!zIntrem || !Swiat.Jest) return;
+            intro = new Intro(this);
+            spacer.enabled = false;
+            ekran.Pokaz(false); ekran.Film(true);
+        }
+        void PrzyAucie() => spacer.Postaw(auto.Kierowca + auto.transform.right * -0.75f, new Vector3(5.3f, 1.3f, 0));
+
+        static bool Pomija()
+        {
+            Keyboard k = Keyboard.current; Gamepad p = Gamepad.current;
+            return k != null && (k.spaceKey.wasPressedThisFrame || k.enterKey.wasPressedThisFrame || k.escapeKey.wasPressedThisFrame || k.eKey.wasPressedThisFrame) || p != null && (p.buttonSouth.wasPressedThisFrame || p.buttonEast.wasPressedThisFrame || p.startButton.wasPressedThisFrame);
         }
 
-        /// <summary>Po odsłonięciu ekranu: auto gaśnie</summary>
-        public void Otworz() => StartCoroutine(Poczatek());
-        IEnumerator Poczatek()
+        /// <summary>Kończy czołówkę, także przed czasem: godzina na czarnym tle i świt przy aucie</summary>
+        public IEnumerator PoIntrze(bool pominiete)
+        {
+            wstrzymany++;
+            ekran.Film(false);
+            narrator.Pilnie(); narrator.Cisza();
+            if (pominiete) dom.dzwiek.Urwij("glos_");
+            intro.Zakoncz(); intro = null;
+            ekran.Klatka(null, 1);
+            ekran.Tekst("16:10");
+            PrzyAucie();
+            Obraz.ciecie = true;
+            yield return new WaitForSeconds(pominiete ? 0.9f : 1.8f);
+            ekran.Pokaz(true);
+            spacer.enabled = true;
+            Obraz.ciecie = true;
+            yield return ekran.Napis_(null, 0.9f);
+            wstrzymany--;
+            yield return Poczatek(!pominiete);
+        }
+
+        /// <summary>Po odsłonięciu ekranu, gdy nie ma czołówki: auto gaśnie</summary>
+        public void Otworz() { if (intro == null) StartCoroutine(Poczatek(false)); }
+        IEnumerator Poczatek(bool poIntrze)
         {
             wstrzymany++;
             dom.dzwiek.Odtworz("rozrusznik_nie", auto.Silnik, 1, 1, 6);
@@ -115,7 +151,8 @@ namespace Domaniewice
             narrator.Powiedz("start1");
             yield return new WaitForSeconds(2.2f);
             dom.dzwiek.Odtworz("rozrusznik_nie", auto.Silnik, 1, 0.94f, 6);
-            narrator.Powiedz("start2", "start3");
+            narrator.Powiedz("start2");
+            if (!poIntrze) narrator.Powiedz("start3"); // czołówka mówi to samo dokładniej
             wstrzymany--;
         }
 
@@ -135,6 +172,7 @@ namespace Domaniewice
         {
             if (!gotowa) return;
             StopAllCoroutines();
+            intro?.Zakoncz(); intro = null; ekran.Film(false);
             (Trwa, umiera, petlaBrak, wstrzymany, praca, spacer.oko) = (false, false, false, 0, null, Spacer.OKO);
             (przerwaKwestii, ogienGasnie) = (0, 100);
             Time.timeScale = 1;
@@ -274,8 +312,17 @@ namespace Domaniewice
         {
             if (!Trwa) return;
             float dt = Mathf.Min(Time.deltaTime, 0.1f);
+            if (intro != null)
+            {
+                intro.Krok(dt); narrator.Krok(dt);
+                ekran.Klatka(narrator.napis, intro.Czern);
+                bool pomija = Pomija();
+                if (pomija || intro.Koniec) StartCoroutine(PoIntrze(pomija));
+                return;
+            }
             if (ekran.Czyta && Odlozyl()) Odloz();
-            if (!stop) { minuta += dt * TEMPO; Zdarzenia(); }
+            if (!stop) { minuta += dt * (Swiat.Jest && !Swiat.NaDzialce(spacer.transform.position) ? W_DRODZE : TEMPO); Zdarzenia(); }
+            WOkolicy();
             if (naStacji && !stop && minuta > NAJPOZNIEJ_NA_STACJI) StartCoroutine(IdzNaStacje(false)); // północ zastaje go w domu
             UstawSwiatlo();
             narrator.Krok(dt);
@@ -303,7 +350,7 @@ namespace Domaniewice
             else if (!st.Naprawione)
             {
                 if (!st.swieceWymienione) { if (!st.klucz) l.Add("klucz do świec: sień"); if (!st.swiece) l.Add("świece: kredens w kuchni"); if (st.klucz && st.swiece) l.Add("wymień świece w aucie"); }
-                if (!st.cewkaWkrecona) l.Add(st.cewka ? "wkręć cewkę" : "cewka: stacja kolejowa, za bramą");
+                if (!st.cewkaWkrecona) l.Add(st.cewka ? "wkręć cewkę" : Swiat.Jest ? "cewka: stacja kolejowa  (Tab: mapa)" : "cewka: stacja kolejowa, za bramą");
             }
             else if (!petlaBrak) l.Add("Spróbuj odpalić");
             if (st.zapiski >= 2 && !st.mlotek) l.Add("deski i młotek: koło stodoły");

@@ -53,7 +53,7 @@ namespace Domaniewice
             while (nastepne < zdarzenia.Length && minuta >= zdarzenia[nastepne].od)
             {
                 var z = zdarzenia[nastepne];
-                bool widac = z.gdy == null || z.gdy() && !naStacji;
+                bool widac = z.gdy == null || z.gdy() && !PozaDomem;
                 if (!widac && minuta < z.najpozniej) break;
                 nastepne++;
                 if (!widac) continue;

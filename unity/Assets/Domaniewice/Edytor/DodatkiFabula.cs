@@ -139,6 +139,7 @@ namespace Domaniewice
                 return g;
             }).ToArray();
             f.deski = new[] { 1, 2, 3 }.Select(i => Przedmiot("deska" + i, t)).ToArray();
+            foreach (var g in new[] { f.lezyKlucz, f.lezySwiece, f.lezyKrzyz, f.lezyMlotek, f.lezyCewka }.Concat(f.kartki).Concat(f.deski)) g.SetActive(false); // w zwykłym spacerze ich nie ma
             f.lopataWSieni = UnityEngine.Object.FindObjectsByType<MeshRenderer>(FindObjectsInactive.Include).First(r => r.name == "sien_lopata").gameObject;
 
             // Cząstki i czeluść: materiały powstają tutaj, żeby ich odmiany shaderów trafiły do playera

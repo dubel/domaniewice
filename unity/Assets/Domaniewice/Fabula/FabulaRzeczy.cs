@@ -13,17 +13,21 @@ namespace Domaniewice
     {
         // Gdzie co leży; używa też Edytor/DodatkiFabula.cs. Piąta kartka jest w układzie auta, za wycieraczką
         public static readonly (Vector3 p, Quaternion q) KLUCZ = (new(7.10f, 0.829f, 2.24f), Quaternion.Euler(0, 97, 0)), SWIECE = (new(2.80f, 1.766f, 0.415f), Quaternion.Euler(0, 190, 0)),
-            KRZYZ = (new(3.70f, 0.78f, 5.45f), Quaternion.Euler(8, 90, 0)), MLOTEK = (new(18.9f, -0.35f, -2.5f), Quaternion.Euler(0, 40, 0)), CEWKA = (new(-253.8f, 0.24f, 137.2f), Quaternion.Euler(0, 30, 90));
-        public static readonly (Vector3 p, Quaternion q)[] KARTKI = { (new(0.42f, 0.45f, 5.27f), Quaternion.identity), (new(0.62f, 0.775f, 2.62f), Quaternion.Euler(0, 100, 0)), (new(3.66f, 0.385f, 5.98f), Quaternion.Euler(4, 80, 3)), (new(-253.8f, 0.195f, 136.8f), Quaternion.Euler(0, 65, 0)), (new(-0.36f, 1.135f, 0.86f), Quaternion.Euler(33, 8, 0)) };
+            KRZYZ = (new(3.70f, 0.78f, 5.45f), Quaternion.Euler(8, 90, 0)), MLOTEK = (new(18.9f, -0.35f, -2.5f), Quaternion.Euler(0, 40, 0));
+        // Na stacji, więc zależą od tego, czy jest prawdziwa okolica; właściwości, bo pól komponentu Unity nie pozwala liczyć z zasobów
+        public static (Vector3 p, Quaternion q) CEWKA => Swiat.NaStacji(new(-253.8f, 0.24f, 137.2f), Quaternion.Euler(0, 30, 90));
+        public static Vector3 PERON => Swiat.NaStacji(new(-250.2f, 0, 137.5f), Quaternion.identity).p;
+        public static (Vector3 p, Quaternion q)[] KARTKI => new[] { (new(0.42f, 0.45f, 5.27f), Quaternion.identity), (new(0.62f, 0.775f, 2.62f), Quaternion.Euler(0, 100, 0)), (new(3.66f, 0.385f, 5.98f), Quaternion.Euler(4, 80, 3)), Swiat.NaStacji(new(-253.8f, 0.195f, 136.8f), Quaternion.Euler(0, 65, 0)), (new(-0.36f, 1.135f, 0.86f), Quaternion.Euler(33, 8, 0)) };
         static readonly Vector3 STOS = new(18.9f, -0.455f, -2.5f);
-        public static readonly Vector3 PERON = new(-250.2f, 0, 137.5f);
         const float KARTKA_AUTO = 22 * 60 + 15, NA_STACJE = 35, NAJPOZNIEJ_NA_STACJI = 23 * 60 + 10;
 
         readonly List<Celownik.Rzecz> rzeczy = new();
         Celownik.Rzecz rSilnik, rTwarz;
         MeshRenderer[] stacja;
         bool naStacji, petlaBrak;
-        public bool NaStacji => naStacji;
+        /// <summary>Stacja jest w zasięgu nóg: po zaciemnieniu albo, w prawdziwej okolicy, zawsze</summary>
+        public bool NaStacji => naStacji || Swiat.Jest;
+        bool PozaDomem => naStacji || Swiat.Jest && !Swiat.NaDzialce(spacer.transform.position);
 
         static Bounds Pudlo(GameObject g, float zapas = 0.03f)
         {
@@ -54,7 +58,7 @@ namespace Domaniewice
             R(Pudlo(lezyKlucz), () => Gdy(!st.klucz, "weź klucz do świec"), () => Wez(() => st.klucz = true, "klucz_metal", "klucz"));
             R(Pudlo(lezySwiece), () => Gdy(!st.swiece && O("kredens_gora0"), "weź świece zapłonowe"), () => Wez(() => st.swiece = true, "podnies", "swiece"));
             R(Pudlo(lezyKrzyz), () => Gdy(!st.krzyz && (O("szafa_srodek") || O("szafa_prawe")), "weź krzyż"), () => Wez(() => st.krzyz = true, "podnies", "krzyz"));
-            R(Pudlo(lezyCewka), () => Gdy(naStacji && !st.cewka, "weź cewkę"), () => Wez(() => st.cewka = true, "klucz_metal", "cewka", "cewka2"));
+            R(Pudlo(lezyCewka), () => Gdy(NaStacji && !st.cewka, "weź cewkę"), () => Wez(() => st.cewka = true, "klucz_metal", "cewka", "cewka2"));
             var lop = lopataWSieni.GetComponent<Renderer>().bounds;
             R(lop, () => Gdy(!st.lopata, "weź łopatę"), () => Wez(() => st.lopata = true, "podnies", "lopata"));
             R(new Bounds(STOS + Vector3.up * 0.12f, new Vector3(0.9f, 0.4f, 1.5f)), () => !st.mlotek ? "weź młotek i deski" : Gdy(st.stos > 0 && st.deski < NIESIE_DESEK, $"weź deski ({st.stos})"), () => Wez(() =>
@@ -67,7 +71,7 @@ namespace Domaniewice
             R(new Bounds(new Vector3(0.44f, 0.42f, 5.27f), new Vector3(0.45f, 0.42f, 0.42f)), () => Gdy(!st.kartki[0], "przeszukaj szufladę"), () => Czytaj(0), 1.1f);
             R(Pudlo(kartki[1]), () => Gdy(!st.kartki[1] && O("lodowka"), "przeczytaj kartkę"), () => Czytaj(1));
             R(Pudlo(kartki[2]), () => Gdy(!st.kartki[2] && (O("szafa_srodek") || O("szafa_prawe")), "przeczytaj kartkę"), () => Czytaj(2));
-            R(Pudlo(kartki[3]), () => Gdy(!st.kartki[3] && naStacji, "przeczytaj kartkę"), () => Czytaj(3));
+            R(Pudlo(kartki[3]), () => Gdy(!st.kartki[3] && NaStacji, "przeczytaj kartkę"), () => Czytaj(3));
             R(Pudlo(kartki[4]), () => Gdy(!st.kartki[4] && minuta >= KARTKA_AUTO, "przeczytaj kartkę zza wycieraczki"), () => Czytaj(4));
 
             // Auto
@@ -76,8 +80,11 @@ namespace Domaniewice
             rSilnik.uzyj = () => OpisMaski().co();
 
             // Droga i odpoczynek
-            R(new Bounds(new Vector3(26.4f, 0.5f, -4.85f), new Vector3(0.6f, 2, 3.2f)), () => Gdy(!naStacji && !st.cewka, minuta < 22 * 60 ? "idź na stację (35 minut drogi)" : "za ciemno, żeby iść na stację"), () => { if (minuta < 22 * 60) StartCoroutine(IdzNaStacje(true)); });
-            R(new Bounds(new Vector3(PERON.x + 1.4f, 0.4f, PERON.z - 4.5f), new Vector3(3.2f, 2.4f, 1)), () => Gdy(naStacji, "wróć do domu (35 minut drogi)"), () => StartCoroutine(IdzNaStacje(false)));
+            if (!Swiat.Jest)
+            {
+                R(new Bounds(new Vector3(26.4f, 0.5f, -4.85f), new Vector3(0.6f, 2, 3.2f)), () => Gdy(!naStacji && !st.cewka, minuta < 22 * 60 ? "idź na stację (35 minut drogi)" : "za ciemno, żeby iść na stację"), () => { if (minuta < 22 * 60) StartCoroutine(IdzNaStacje(true)); });
+                R(new Bounds(new Vector3(PERON.x + 1.4f, 0.4f, PERON.z - 4.5f), new Vector3(3.2f, 2.4f, 1)), () => Gdy(naStacji, "wróć do domu (35 minut drogi)"), () => StartCoroutine(IdzNaStacje(false)));
+            }
             R(new Bounds(new Vector3(1.5f, 0.5f, 0.52f), new Vector3(1.8f, 0.4f, 0.66f)), () => Gdy(minuta > 990 && minuta < ZAPIS - 65, "odpocznij godzinę"), () => StartCoroutine(Odpocznij()), 0.8f);
             rTwarz = R(new Bounds(Vector3.down * 99, Vector3.one), () => Gdy(!st.twarz && DoObejrzenia() != null, "obejrzyj twarz"), () => { st.twarz = true; dom.dzwiek.Odtworz("stinger", null, 0.8f); narrator.Powiedz("twarz1", "twarz2", "twarz3"); }, 1.0f);
         }
@@ -188,6 +195,41 @@ namespace Domaniewice
             yield return Czern(0, 1.1f);
             spacer.stoi = false; wstrzymany--;
             if (tam) narrator.Raz("stacja1"); else if (st.cewka) narrator.Raz("stacja2");
+        }
+
+        // ---------- prawdziwa okolica: pieszo albo z mapą
+
+        const float MINUT_NA_METR = 0.15f;
+        static int Trwa_(float metry) => Mathf.Max(2, Mathf.RoundToInt(metry * MINUT_NA_METR));
+        /// <summary>Do domu da się iść aż do wieczora, gdzie indziej tylko tak, żeby zdążyć przed ostatnią godziną</summary>
+        public bool Dojdzie(Swiat.Miejsce m, float metry) => minuta < NAJPOZNIEJ_NA_STACJI && (m.nazwa == "dom" || minuta + Trwa_(metry) < NAJPOZNIEJ_NA_STACJI - 30);
+        public string OpisDrogi(Swiat.Miejsce m, float metry) => Dojdzie(m, metry) ? $"{Trwa_(metry)} min drogi" : "za ciemno, żeby tam iść";
+        public void Doszedl(float metry) { minuta += Trwa_(metry); UstawSwiatlo(true); }
+
+        int klatkaOkolicy;
+        void WOkolicy()
+        {
+            if (!Swiat.Jest || ++klatkaOkolicy % 20 != 0) return;
+            var p = spacer.transform.position; bool nadDomem = Swiat.NaDzialce(p);
+            if (!nadDomem && minuta > NAJPOZNIEJ_NA_STACJI) { Zawroc(); return; }
+            string gdzie = Swiat.Przy(p);
+            if (gdzie == "stacja") narrator.Raz("stacja1");
+            else if (gdzie is "kapliczka" or "wierzba") narrator.Raz(gdzie);
+            else if (st.cewka && !nadDomem) narrator.Raz("stacja2");
+        }
+
+        /// <summary>Na skraju świata i późnym wieczorem każda droga kończy się na podwórku</summary>
+        public void Zawroc() { if (wstrzymany == 0 && zakonczenie == null) StartCoroutine(ZnowuTutaj()); }
+        IEnumerator ZnowuTutaj()
+        {
+            wstrzymany++; spacer.stoi = true;
+            yield return Czern(1, 0.9f);
+            spacer.Postaw(new Vector3(-9, 0.6f, -4), new Vector3(0, 1.4f, 1.2f));
+            Obraz.ciecie = true;
+            yield return new WaitForSeconds(0.7f);
+            yield return Czern(0, 1.1f);
+            spacer.stoi = false; wstrzymany--;
+            narrator.Raz("granica1");
         }
 
         IEnumerator Odpocznij()

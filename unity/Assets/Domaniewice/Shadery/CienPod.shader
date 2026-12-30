@@ -20,7 +20,7 @@ Shader "Domaniewice/CienPod"
             P w(float3 poz : POSITION, float2 uv : TEXCOORD0) { P o; o.sv = mul(unity_MatrixVP, float4(mul(unity_ObjectToWorld, float4(poz, 1.0)).xyz, 1.0)); o.uv = uv; return o; }
             float4 f(P i) : SV_Target
             {
-                float2 b = min(i.uv, 1.0 - i.uv); float a = _Mapa.Sample(sampler_Mapa, i.uv).r;
+                float2 b = min(i.uv, 1.0 - i.uv); float a = pow(_Mapa.Sample(sampler_Mapa, i.uv).r, 2.2); // potęga: sama widoczność nieba ginie na jasnym betonie i auto wygląda, jakby wisiało
                 return float4(lerp(1.0, 0.04 + 0.96 * a, smoothstep(0.0, 0.06, min(b.x, b.y))).xxx, 1.0);
             }
             ENDHLSL

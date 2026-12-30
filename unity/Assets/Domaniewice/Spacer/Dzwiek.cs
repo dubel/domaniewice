@@ -191,6 +191,12 @@ namespace Domaniewice
             return (glosnosc / (1 + Mathf.Pow(dal / zasieg, 1.6f)) * Mathf.Lerp(0.55f, 1, otw), Mathf.Min(20000, Mathf.Lerp(1100, 20000, otw) / (1 + dal / 40)), dom.Pan(p));
         }
 
+        /// <summary>Urywa nagrania z paczki o nazwie zaczynającej się tak (pominięte intro)</summary>
+        public void Urwij(string poczatek)
+        {
+            foreach (var z in jednorazowe) if (z.a.clip && z.koniec > Teraz && z.a.clip.name.StartsWith(poczatek)) z.cisza = Teraz;
+        }
+
         /// <summary>Stałe tło z paczki (muzyka, dudnienie, silnik); głośność dochodzi do celu w zadanym czasie, przy zerze milknie i się zwalnia</summary>
         public class Tlo { internal Zrodlo z; internal bool muzyka; public float cel, czas = 1, wysokosc = 1; public Vector3? skad; public float zasieg = 3; internal float g; }
         readonly List<Tlo> tla = new();

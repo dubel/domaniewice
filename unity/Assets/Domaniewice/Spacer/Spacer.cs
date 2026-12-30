@@ -6,8 +6,8 @@ namespace Domaniewice
 {
     /// <summary>
     /// Chodzenie z pierwszej osoby i sterowanie (parametry z web/walk.js, klawisze jak na stronie).
-    /// WASD i mysz, Shift bieg, C kucanie, E użyj, L żarówka w izbie, G latarka, T pora dnia, P pogoda, M dźwięk, Esc menu.
-    /// Pad: gałki, LT albo L3 bieg, B kucanie, A użyj, X żarówka, Y pora, RB pogoda, LB dźwięk, krzyżak w dół latarka, Menu.
+    /// WASD i mysz, Shift bieg, C kucanie, E użyj, L żarówka w izbie, G latarka, T pora dnia, P pogoda, M dźwięk, Tab mapa (Mapa.cs), Esc menu.
+    /// Pad: gałki, LT albo L3 bieg, B kucanie, A użyj, X żarówka, Y pora, RB pogoda, LB dźwięk, krzyżak w dół latarka, View mapa, Menu.
     /// </summary>
     [RequireComponent(typeof(CharacterController))]
     public class Spacer : MonoBehaviour
@@ -29,6 +29,8 @@ namespace Domaniewice
         [System.NonSerialized] public bool fabula, maLatarke, stoi;
         [System.NonSerialized] public float tempo = 1;
         public event System.Action pauza;
+        /// <summary>Doszedł do końca świata i dalej nie idzie</summary>
+        public event System.Action granica;
         /// <summary>Faza chodu: π na krok</summary>
         public float faza { get; private set; }
         public Chod chod { get; private set; }
@@ -162,6 +164,7 @@ namespace Domaniewice
             if (dt > 0)
             {
                 var v = Quaternion.Euler(0, obrot, 0) * Vector3.ClampMagnitude(new Vector3(ruch.x, 0, ruch.y), 1) * (tempo * (bieg ? BIEG : PREDKOSC * (1 - 0.5f * nisko)));
+                if (Swiat.Jest && Swiat.WGranicach(Swiat.Plasko(przed)) && !Swiat.WGranicach(Swiat.Plasko(przed + v * dt))) { v = Vector3.zero; granica?.Invoke(); }
                 spadek = cialo.isGrounded ? -2 : spadek - 9.8f * dt;
                 cialo.Move((v + Vector3.up * spadek) * dt);
             }

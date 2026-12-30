@@ -206,7 +206,11 @@ Shader "Domaniewice/Powierzchnia"
         #endif
                 float3 p = i.p, kamera = naThree(_WorldSpaceCameraPos), v = normalize(kamera - p), nG = normalize(i.n);
             #if defined(_DWUSTRONNY)
+              #if defined(_WIATR_TRAWA)
+                if (!przod) nG.xz = -nG.xz; // źdźbła mają normalne uniesione ku niebu z obu stron
+              #else
                 if (!przod) nG = -nG;
+              #endif
             #endif
                 float4 k = _Kolor; float3 p0 = punktPozy(p);
             #if defined(_NORMALNA) || defined(_RELIEF)

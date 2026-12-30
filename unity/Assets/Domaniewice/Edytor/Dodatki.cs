@@ -36,11 +36,19 @@ namespace Domaniewice
             zasoby = null;
             Wejscie we = Szukaj<Wejscie>(); Spacer sp = Szukaj<Spacer>(); Dom dom = Szukaj<Dom>(); Menu me = Szukaj<Menu>(); Dzwiek dz = Szukaj<Dzwiek>();
             dz.paczki = Paczki();
+            foreach (var n in new[] { "swiat.json", "mapa.png" }) // Swiat.cs, Mapa.cs; bez prywatnej okolicy ich nie ma
+                if (File.Exists($"{BUILD}/okolica/{n}")) Import.Kopiuj($"{BUILD}/okolica/{n}", $"{Import.DANE}/Resources/{n}"); else AssetDatabase.DeleteAsset($"{Import.DANE}/Resources/{n}");
+            AssetDatabase.Refresh();
             var mg = new GameObject("Dodatek MenuGlowne").AddComponent<MenuGlowne>();
             (mg.styl, mg.dzwiek) = (me.styl, dz);
             var ui = mg.GetComponent<UIDocument>();
             (ui.panelSettings, ui.sortingOrder) = (me.GetComponent<UIDocument>().panelSettings, 10);
+            var ma = new GameObject("Dodatek Mapa").AddComponent<Mapa>();
+            ma.styl = me.styl;
+            ui = ma.GetComponent<UIDocument>();
+            (ui.panelSettings, ui.sortingOrder) = (me.GetComponent<UIDocument>().panelSettings, 7); // nad fabułą, pod zasłoną
             var tr = new GameObject("Dodatek Tryby").AddComponent<Tryby>();
+            (tr.mapa, ma.tryby) = (ma, tr);
             (tr.dom, tr.spacer, tr.menu, tr.glowne, we.tryby) = (dom, sp, me, mg, tr);
             tr.gameObject.SetActive(false); // włącza Wejscie, gdy to nie tryb narzędzi
             Fabula_(dom, sp, me, Auto_(), tr);
