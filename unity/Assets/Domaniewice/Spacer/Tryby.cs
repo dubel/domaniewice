@@ -11,6 +11,7 @@ namespace Domaniewice
         public Spacer spacer;
         public Menu menu;
         public MenuGlowne glowne;
+        public Fabula fabula;
         public Tryb tryb { get; private set; } = Tryb.Spacer;
         /// <summary>Rozgrywka stoi za zasłoną albo w pauzie</summary>
         public bool przelacza { get; private set; }
@@ -35,9 +36,31 @@ namespace Domaniewice
             if (przelacza) return;
             if (co == "spacer") StartCoroutine(Spaceruj());
             else if (co == "tytul") StartCoroutine(Tytul());
+            else if (co == "fabula") StartCoroutine(Opowiadaj());
+            else if (co == "wroc") Pauza(false);
         };
 
-        void Start() => menu.doTytulu += () => { if (!przelacza) StartCoroutine(Tytul()); };
+        void Start()
+        {
+            menu.doTytulu += () => { if (!przelacza) StartCoroutine(Tytul()); };
+            spacer.pauza += () => { if (tryb == Tryb.Fabula && !przelacza) Pauza(true); };
+            fabula.koniec += () => { if (!przelacza) StartCoroutine(Tytul()); };
+        }
+
+        /// <summary>Pauza fabuły: czas i dźwięk stoją, na wierzchu menu</summary>
+        public void Pauza(bool wl)
+        {
+            fabula.Pauza(wl);
+            spacer.enabled = !wl;
+            glowne.Pokaz(wl ? MenuGlowne.Strona.Pauza : MenuGlowne.Strona.Brak);
+            Mysz(wl);
+        }
+        Dzwiek.Tlo muzyka;
+        void Muzyka(bool wl)
+        {
+            if (muzyka != null) (muzyka.cel, muzyka.czas) = (0, 1.2f);
+            muzyka = wl ? dom.dzwiek.Rozpocznij("muz_menu", 0.6f, 3, true) : null;
+        }
 
         static void Mysz(bool wolna) { Cursor.lockState = wolna ? CursorLockMode.None : CursorLockMode.Locked; Cursor.visible = wolna; }
 
@@ -53,6 +76,8 @@ namespace Domaniewice
         public IEnumerator Tytul()
         {
             yield return Zaslon();
+            fabula.Pauza(false); fabula.Sprzataj();
+            if (tryb != Tryb.Tytul || muzyka == null) Muzyka(true);
             tryb = Tryb.Tytul;
             spacer.enabled = false;
             menu.Otwarte = false; menu.Podpowiedz(null);
@@ -67,6 +92,7 @@ namespace Domaniewice
         public IEnumerator Spaceruj()
         {
             yield return Zaslon();
+            fabula.Sprzataj(); Muzyka(false);
             tryb = Tryb.Spacer;
             glowne.Pokaz(MenuGlowne.Strona.Brak); glowne.Tlo(0);
             dom.Ustaw("dzień", "pochmurno", new string[0], new string[0], false, 0);
@@ -75,6 +101,20 @@ namespace Domaniewice
             Mysz(false);
             yield return Odslon();
             menu.Komunikat("Esc: menu, pora dnia i pogoda");
+        }
+
+        public IEnumerator Opowiadaj()
+        {
+            yield return Zaslon();
+            Muzyka(false);
+            tryb = Tryb.Fabula;
+            glowne.Pokaz(MenuGlowne.Strona.Brak); glowne.Tlo(0);
+            menu.Otwarte = false;
+            spacer.enabled = true;
+            fabula.Zacznij();
+            Mysz(false);
+            yield return Odslon();
+            fabula.Otworz();
         }
 
         void Kadr()

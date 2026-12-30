@@ -46,10 +46,16 @@ namespace Domaniewice
             AssetDatabase.ImportAsset(cel);
             var im = (TextureImporter)AssetImporter.GetAtPath(cel);
             var (typ, zawijanie) = (normalna ? TextureImporterType.NormalMap : TextureImporterType.Default, powtarzaj ? TextureWrapMode.Repeat : TextureWrapMode.Clamp);
-            if (im.textureType != typ || im.sRGBTexture != (barwa && !normalna) || im.maxTextureSize != maks || im.wrapMode != zawijanie || im.anisoLevel != 8)
+            if (im.textureType != typ || im.sRGBTexture != (barwa && !normalna) || im.maxTextureSize != maks || im.wrapMode != zawijanie || im.anisoLevel != 8 || normalna && im.GetPlatformTextureSettings("Standalone").format != TextureImporterFormat.BC5)
             {
                 (im.textureType, im.sRGBTexture, im.maxTextureSize, im.wrapMode, im.anisoLevel) = (typ, barwa && !normalna, maks, zawijanie, 8);
                 im.textureCompression = TextureImporterCompression.CompressedHQ;
+                if (normalna) // domyślny DXT5nm trzyma x w alfie, a shadery czytają rg
+                {
+                    var p = im.GetPlatformTextureSettings("Standalone");
+                    (p.overridden, p.maxTextureSize, p.format, p.compressionQuality) = (true, maks, TextureImporterFormat.BC5, 50);
+                    im.SetPlatformTextureSettings(p);
+                }
                 im.SaveAndReimport();
             }
             return AssetDatabase.LoadAssetAtPath<Texture2D>(cel);

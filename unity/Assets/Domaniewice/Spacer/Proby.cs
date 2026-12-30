@@ -16,7 +16,7 @@ namespace Domaniewice
     /// Akcje i trasa liczą czas same, wejście idzie przez wirtualną klawiaturę, mysz i pad, dźwięk mierzy miks na wyjściu.
     /// Położenia jak w tamtych testach, w osiach three.js.
     /// </summary>
-    public class Proby : MonoBehaviour
+    public partial class Proby : MonoBehaviour
     {
         readonly List<string> wyniki = new();
         int zle;
@@ -41,7 +41,7 @@ namespace Domaniewice
             string czesc = Flagi.Tekst("czesc", "akcje");
             Application.logMessageReceived += (t, _, typ) => { if (typ is LogType.Exception or LogType.Error) Proba("wyjątek", false, t); };
             while (!swiatlo.gotowe) yield return null;
-            var r = czesc switch { "wejscie" => Wejscie_(), "dzwiek" => Dzwiek_(), "efekty" => Efekty_(), "glosy" => Glosy(), "menu" => Menu_(), _ => Akcje() };
+            var r = czesc switch { "wejscie" => Wejscie_(), "dzwiek" => Dzwiek_(), "efekty" => Efekty_(), "glosy" => Glosy(), "menu" => Menu_(), "fabula" => Fabula_(), "noc" => Noc_(), "konce" => Konce(), "wycieki" => Wycieki(), "kadry" => KadryFabuly(), _ => Akcje() };
             while (true)
             {
                 bool dalej;

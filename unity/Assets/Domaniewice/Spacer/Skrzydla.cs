@@ -12,8 +12,8 @@ namespace Domaniewice
     public class Skrzydla : MonoBehaviour
     {
         /// <summary>Warstwy kolizji: skrzydła drzwi i okien; drzwiczki mebli i drobiazgi (tylko cel, nie zatrzymują); mebel zamknięty na stałe (tylko zatrzymuje); ciało gracza, którego żaden promień nie widzi</summary>
-        public const int RUCHOME = 8, DRZWICZKI = 9, BRYLY = 10, GRACZ = 2;
-        public const int CHODZENIE = ~(1 << DRZWICZKI | 1 << GRACZ), PRZESZKODY = ~(1 << RUCHOME | 1 << DRZWICZKI | 1 << BRYLY | 1 << GRACZ);
+        public const int RUCHOME = 8, DRZWICZKI = 9, BRYLY = 10, POSTACIE = 11, GRACZ = 2;
+        public const int CHODZENIE = ~(1 << DRZWICZKI | 1 << GRACZ), PRZESZKODY = ~(1 << RUCHOME | 1 << DRZWICZKI | 1 << BRYLY | 1 << POSTACIE | 1 << GRACZ);
 
         [Serializable] public class Skrzydlo
         {
@@ -26,6 +26,9 @@ namespace Domaniewice
             public Bounds pudlo; // w pozie zamkniętej, wtedy skrzydło leży wzdłuż osi
             [NonSerialized] public float t, podmuch = 1, sila;
             [NonSerialized] public int cel;
+            /// <summary>Drganie od łomotu (ułamek kąta) i skrzydło wyrwane z zawiasów: tym rusza fabuła</summary>
+            [NonSerialized] public float drga;
+            [NonSerialized] public bool wyrwane;
             [NonSerialized] public Bounds otwor; // co zamyka; para okna to jeden otwór
 
             public bool Drzwi => typ == "drzwi";
@@ -87,11 +90,11 @@ namespace Domaniewice
             bool ruch = false;
             foreach (var s in lista)
             {
-                if (s.t == s.cel && s.podmuch == 1 && !wymus) continue;
+                if (s.wyrwane || s.t == s.cel && s.podmuch == 1 && s.drga == 0 && !wymus) continue;
                 s.t = Mathf.MoveTowards(s.t, s.cel, dt / Czas(s.typ));
                 s.podmuch = Mathf.Min(1, s.podmuch + dt / CZAS_PODMUCHU);
                 float wychylenie = 0.09f * s.sila * Mathf.Pow(Mathf.Sin(Mathf.PI * s.podmuch), 2); // wiatr przymyka skrzydło i puszcza
-                var m = s.Poza(s.t * s.t * s.t * (s.t * (s.t * 6 - 15) + 10) - wychylenie);
+                var m = s.Poza(s.t * s.t * s.t * (s.t * (s.t * 6 - 15) + 10) - wychylenie + s.drga);
                 s.grupa.SetLocalPositionAndRotation(m.GetPosition(), m.rotation);
                 foreach (var x in s.materialy) x.SetFloat(POZA, s.t);
                 ruch = true;

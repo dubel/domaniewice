@@ -43,7 +43,7 @@ namespace Domaniewice
             var tr = new GameObject("Dodatek Tryby").AddComponent<Tryby>();
             (tr.dom, tr.spacer, tr.menu, tr.glowne, we.tryby) = (dom, sp, me, mg, tr);
             tr.gameObject.SetActive(false); // włącza Wejscie, gdy to nie tryb narzędzi
-            Auto_();
+            Fabula_(dom, sp, me, Auto_(), tr);
             foreach (var x in new UnityEngine.Object[] { dz, we }) EditorUtility.SetDirty(x);
         }
 

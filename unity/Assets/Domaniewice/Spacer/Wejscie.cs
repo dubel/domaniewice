@@ -37,7 +37,7 @@ namespace Domaniewice
         public static bool Wewnatrz(Vector3 u) { float z = -u.z; return z < 0 && z > -7.45f && u.x > 0 && u.x < (z > -2.75f ? 7.3f : 4.6f); }
 
         /// <summary>Ile izby i ile nocnego widzenia (prawie bez barw) ma obraz w tym miejscu; przy żarówce, ogniu i telewizorze oko widzi barwy</summary>
-        public static (float wnetrze, float noc) Miejsce(Vector3 u, Efekty e) => (Wewnatrz(u) ? 1 : 0, e.swiatlo.pora == "noc" && !e.Jasna(Izba(u)) ? 1 : 0);
+        public static (float wnetrze, float noc) Miejsce(Vector3 u, Efekty e) => (Wewnatrz(u) ? 1 : 0, e.swiatlo.pora == "noc" && !e.Jasna(Izba(u)) ? 1 - 0.7f * (e.swiatlo.zmierzch?.zar ?? 0) : 0);
         public static string Izba(Vector3 u) => !Wewnatrz(u) || u.x > 4.6f ? null : u.z < 3 ? "kuchnia" : "pokoj";
 
         void Awake()

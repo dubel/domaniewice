@@ -142,6 +142,15 @@ float3 swiatloPiekla(float3 p, float3 n, uint izba)
     return _PiekloKolor * w * (max(dot(n, l) * 0.85 + 0.15, 0.0) * widac + tlo);
 }
 
+// Krzyż w dłoni i błyski (Fabula): małe światło bez cienia
+float3 _PunktKolor; float4 _PunktMiejsce; // układ three; w = 1 / zasięg²
+float3 swiatloPunktu(float3 p, float3 n)
+{
+    [branch] if (_PunktKolor.r <= 0.0) return 0.0;
+    float3 d = _PunktMiejsce.xyz - p; float r2 = dot(d, d), okno = saturate(1.0 - r2 * r2 * _PunktMiejsce.w * _PunktMiejsce.w);
+    return _PunktKolor * (okno * okno * max(dot(n, d / sqrt(r2 + 1e-6)) * 0.9 + 0.1, 0.0) / (r2 + 0.02));
+}
+
 struct Material_
 {
     float3 barwa; float metal; float szorstkosc;
@@ -172,7 +181,7 @@ float3 odbicieLatarki(float3 p, float3 n, uint izba)
 void oswietl(Material_ m, float3 p, float3 n, float3 v, float3 irr, out float3 rozproszone, out float3 polysk)
 {
     uint nr = ktoraIzba(p, v);
-    float3 po = dro(irr) + swiatloLodowki(p, n) + swiatloOgnia(p, n) + swiatloNafty(p, n) + swiatloTelewizora(p, n) + odbicieLatarki(p, n, nr) + swiatloPiekla(p, n, nr), latarka = 0.0, dl = 0.0;
+    float3 po = dro(irr) + swiatloLodowki(p, n) + swiatloOgnia(p, n) + swiatloNafty(p, n) + swiatloTelewizora(p, n) + odbicieLatarki(p, n, nr) + swiatloPiekla(p, n, nr) + swiatloPunktu(p, n), latarka = 0.0, dl = 0.0;
     [branch] if (_LatarkaKolor.r > 0.0)
     {
         dl = naThree(_LatarkaMiejsce) - p; float r2 = dot(dl, dl); dl /= sqrt(r2 + 1e-6);

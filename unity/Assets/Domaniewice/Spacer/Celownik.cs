@@ -10,8 +10,8 @@ namespace Domaniewice
     /// </summary>
     public class Celownik
     {
-        /// <summary>Sprzęt z własną obsługą: telewizor, lampa naftowa</summary>
-        public class Rzecz { public Bounds pudlo; public Func<string> opis; public Action uzyj; }
+        /// <summary>Sprzęt z własną obsługą: telewizor, lampa naftowa, rzeczy fabuły. Pusty opis: teraz nie ma czego użyć; trzymaj: ile sekund trzeba przytrzymać</summary>
+        public class Rzecz { public Bounds pudlo; public Func<string> opis; public Action uzyj; public float trzymaj; }
         public class Cel { public Skrzydla.Skrzydlo skrzydlo; public Rzecz rzecz; public string izba, opis; public float dl; internal Vector3 punkt; internal float ocena, luz; }
 
         public const float ZASIEG = 2.3f;
@@ -25,13 +25,14 @@ namespace Domaniewice
 
         readonly Skrzydla skrzydla;
         readonly Swiatlo swiatlo;
-        readonly Rzecz[] rzeczy;
+        /// <summary>Fabuła dokłada tu swoje</summary>
+        public readonly List<Rzecz> rzeczy;
         readonly Dictionary<Transform, Skrzydla.Skrzydlo> wedlugGrupy = new();
         readonly List<Cel> cele = new();
 
         public Celownik(Skrzydla skrzydla, Swiatlo swiatlo, params Rzecz[] rzeczy)
         {
-            (this.skrzydla, this.swiatlo, this.rzeczy) = (skrzydla, swiatlo, rzeczy);
+            (this.skrzydla, this.swiatlo, this.rzeczy) = (skrzydla, swiatlo, new List<Rzecz>(rzeczy));
             foreach (var s in skrzydla.lista) wedlugGrupy[s.grupa] = s;
         }
 
@@ -48,11 +49,12 @@ namespace Domaniewice
             foreach (var r in rzeczy)
             {
                 var q = DoPudla(o, k, r.pudlo, Matrix4x4.identity);
-                if (q.dl < ZASIEG) cele.Add(new Cel { rzecz = r, dl = q.dl, punkt = q.punkt, ocena = q.kat > 0 ? q.kat + 0.02f * q.dl : -0.4f, luz = 0.25f });
+                if (q.dl < ZASIEG && r.opis() != null) cele.Add(new Cel { rzecz = r, dl = q.dl, punkt = q.punkt, ocena = q.kat > 0 ? q.kat + 0.02f * q.dl : -0.4f, luz = 0.25f });
             }
             // Skrzydło w bieżącej pozie i otwór, który zamyka: po otwarciu drzwi patrzy się w otwór
             foreach (var s in skrzydla.lista)
             {
+                if (s.wyrwane) continue;
                 Dodaj(s, DoPudla(o, k, s.pudlo, s.grupa.localToWorldMatrix * (s.Drzwi ? s.Poza(1).inverse : Matrix4x4.identity)));
                 Dodaj(s, DoPudla(o, k, s.otwor, Matrix4x4.identity));
             }

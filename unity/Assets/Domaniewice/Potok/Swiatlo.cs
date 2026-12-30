@@ -41,11 +41,28 @@ namespace Domaniewice
         [Serializable] public class Bake { public float[] sunDirection, sunColor, skyZenith, skyHorizon; public float sunIrradiance; public Sondy probes; public Otoczenie environment; }
         [Serializable] class Izby { public float[] kuchnia, pokoj, sien; }
 
-        class Wariant { public Bake bake; public Texture2D e, d; public TextAsset irr, odbicia, sondy; }
+        class Wariant
+        {
+            public Bake bake; public Texture2D e, d; public TextAsset irr, odbicia, sondy;
+            GraphicsBuffer bIrr, bOdbicia; float[] dane;
+            public GraphicsBuffer Irr => bIrr ??= Bufor(irr);
+            public GraphicsBuffer Odbicia => bOdbicia ??= Bufor(odbicia);
+            public float[] Sondy => dane ??= sondy.GetData<float>().ToArray();
+            public void Zwolnij()
+            {
+                bIrr?.Release(); bOdbicia?.Release();
+                foreach (var a in new UnityEngine.Object[] { e, d, irr, odbicia, sondy }) if (a) Resources.UnloadAsset(a);
+            }
+        }
+
+        /// <summary>Światło fabuły: pochmurne niebo o dowolnej barwie, ile w nim nocy (0..1) i gęstość mgły. Null: pora i pogoda z tablic</summary>
+        public class Zmierzch { public Vector3 barwa = Vector3.one; public float noc, mgla, zar; } // zar: ile blasku z rozdarcia; przy nim oko widzi barwy
+        public Zmierzch zmierzch;
+        readonly Dictionary<string, Wariant> trzymane = new(); // przy płynnym zmierzchu składniki zostają w pamięci
 
         const int BOK = 256, POZIOMY = 6, MAKS = 3;
         Material mat;
-        RenderTexture lightmapa, kierunek, odbicia;
+        RenderTexture lightmapa, kierunek, odbicia, tablica;
         GraphicsBuffer irradiancja;
         readonly Texture3D[] sondy = new Texture3D[6];
 
@@ -64,8 +81,11 @@ namespace Domaniewice
         {
             irradiancja?.Release();
             irradiancja = null;
-            foreach (var t in new[] { lightmapa, kierunek, odbicia }) if (t) t.Release();
+            foreach (var t in new[] { lightmapa, kierunek, odbicia, tablica }) if (t) t.Release();
+            Puszczaj();
         }
+
+        void Puszczaj() { foreach (var x in trzymane.Values) x.Zwolnij(); trzymane.Clear(); }
 
         static IEnumerator Wczytaj(string n, Wariant w)
         {
@@ -80,14 +100,21 @@ namespace Domaniewice
 
         IEnumerator Ustaw()
         {
-            string pora = this.pora, pogoda = this.pogoda; // pola mogą się zmienić, zanim dane się wczytają
+            var plynnie = zmierzch;
+            string pora = this.pora, pogoda = plynnie != null ? "pochmurno" : this.pogoda; // pola mogą się zmienić, zanim dane się wczytają
             var lampy = this.lampy.ToArray();
             bool pierwsze = irradiancja == null;
             bool slonecznie = pogoda == "słońce" && SLONCE.ContainsKey(pora);
-            var skladniki = new List<(string n, Vector3 g)> { slonecznie ? (SLONCE[pora], Vector3.one) : ("chmury", BARWA[pora] * OSLABIENIE[pogoda]) };
+            var skladniki = new List<(string n, Vector3 g)> { slonecznie ? (SLONCE[pora], Vector3.one) : ("chmury", plynnie?.barwa ?? BARWA[pora] * OSLABIENIE[pogoda]) };
             skladniki.AddRange(lampy.Select(l => (l, LAMPA)));
-            var w = skladniki.Select(_ => new Wariant()).ToArray();
-            for (int i = 0; i < w.Length; i++) yield return Wczytaj(skladniki[i].n, w[i]);
+            if (plynnie == null) Puszczaj();
+            var w = new Wariant[skladniki.Count];
+            for (int i = 0; i < w.Length; i++)
+            {
+                if (trzymane.TryGetValue(skladniki[i].n, out w[i])) continue;
+                yield return Wczytaj(skladniki[i].n, w[i] = new Wariant());
+                if (plynnie != null) trzymane[skladniki[i].n] = w[i];
+            }
             var g = new Vector4[MAKS];
             for (int i = 0; i < w.Length; i++) g[i] = new Vector4(skladniki[i].g.x, skladniki[i].g.y, skladniki[i].g.z, 1);
             Przygotuj(w[0]);
@@ -98,23 +125,18 @@ namespace Domaniewice
             Graphics.Blit(null, lightmapa, mat, 0);
             Graphics.Blit(null, kierunek, mat, 1);
 
-            var bufory = w.Select(x => Bufor(x.irr)).ToArray();
-            Zrodla(0, bufory);
+            if (plynnie != null) yield return null; // zmiany są tak małe, że mogą się rozłożyć na kilka klatek
+            Zrodla(0, w.Select(x => x.Irr).ToArray());
             sumowanie.SetBuffer(0, "_Cel", irradiancja);
             sumowanie.SetInt("_Ile", irradiancja.count);
             int grup = (irradiancja.count + 255) / 256;
             sumowanie.Dispatch(0, Mathf.Min(grup, 1024), (grup + 1023) / 1024, 1);
-            foreach (var b in bufory) b.Release();
+            if (plynnie != null) yield return null;
 
-            bufory = w.Select(x => Bufor(x.odbicia)).ToArray();
-            Zrodla(1, bufory);
-            sumowanie.SetInt("_NaMape", bufory[0].count / 4);
+            Zrodla(1, w.Select(x => x.Odbicia).ToArray());
+            sumowanie.SetInt("_NaMape", w[0].Odbicia.count / 4);
+            sumowanie.SetVectorArray("_G", g);
             // Compute nie pisze wprost do tablicy map sześciennych: suma idzie do zwykłej tablicy i jest kopiowana
-            var opis = odbicia.descriptor;
-            opis.dimension = TextureDimension.Tex2DArray;
-            opis.enableRandomWrite = true;
-            var tablica = new RenderTexture(opis);
-            tablica.Create();
             for (int l = 0, od = 0; l < POZIOMY; l++)
             {
                 int n = BOK >> l;
@@ -125,12 +147,10 @@ namespace Domaniewice
                 for (int i = 0; i < 24; i++) Graphics.CopyTexture(tablica, i, l, odbicia, i, l);
                 od += 6 * n * n;
             }
-            tablica.Release();
-            foreach (var b in bufory) b.Release();
-
-            var dane = w.Select(x => x.sondy.GetData<float>()).ToArray();
+            var dane = w.Select(x => x.Sondy).ToArray();
             for (int s = 0; s < 6; s++)
             {
+                if (plynnie != null) yield return null;
                 var px = sondy[s].GetPixelData<ushort>(0);
                 for (int i = 0; i < px.Length / 4; i++)
                 {
@@ -156,7 +176,8 @@ namespace Domaniewice
             Shader.SetGlobalVector("_Horyzont", horyzont * (gwiazdy ? 0.6f : 1));
             Shader.SetGlobalVector("_SlonceKierunek", zeSloncem ? V(niebo.sunDirection).normalized : Vector3.up);
             Shader.SetGlobalVector("_Slonce", slonce);
-            Shader.SetGlobalFloat("_NiebNoc", noc ? 1 : 0);
+            float mrok = plynnie?.noc ?? (noc ? 1 : 0);
+            Shader.SetGlobalFloat("_NiebNoc", mrok);
             Shader.SetGlobalFloat("_Chmury", pogoda == "słońce" ? 0 : 1);
             Shader.SetGlobalFloat("_Gwiazdy", gwiazdy ? 0.05f : 0);
             Shader.SetGlobalFloat("_Burza", pogoda == "burza" ? 1 : 0);
@@ -171,9 +192,15 @@ namespace Domaniewice
             Obraz.limit = noc ? 64 : 64 * Mathf.Pow(Mathf.Max(1, 1.68f / (Lum(zenit) + Lum(horyzont))), 0.8f); // 64 daje w pochmurny dzień jasność izb z kadrów
             Obraz.mgla = horyzont;
             Obraz.mgla.w = pogoda switch { "mgła" => 0.055f, "deszcz" => 0.007f, "burza" => 0.006f, "słońce" when pora == "złota godzina" => 0.0012f, _ => 0 };
+            if (plynnie != null)
+            {
+                Obraz.adapt = Obraz.adaptJasne = Mathf.Lerp(0.95f, 0.72f, mrok);
+                Obraz.limit = Mathf.Lerp(Obraz.limit, 64, mrok);
+                Obraz.mgla.w = plynnie.mgla;
+            }
             // Na GPU zostaje suma; składniki wracają z dysku przy następnej zmianie
-            foreach (var x in w) foreach (var a in new UnityEngine.Object[] { x.e, x.d, x.irr, x.odbicia, x.sondy }) Resources.UnloadAsset(a);
-            if (pierwsze) Obraz.ciecie = true; else Obraz.odNowa = true; // oko przyzwyczaja się do nowego światła stopniowo
+            if (plynnie == null) foreach (var x in w) x.Zwolnij();
+            if (pierwsze) Obraz.ciecie = true; else if (plynnie == null) Obraz.odNowa = true; // oko przyzwyczaja się do nowego światła stopniowo
             poZmianie?.Invoke();
         }
 
@@ -202,6 +229,10 @@ namespace Domaniewice
                 dimension = TextureDimension.CubeArray, volumeDepth = 24, useMipMap = true, autoGenerateMips = false,
             }) { name = "Odbicia", filterMode = FilterMode.Trilinear };
             odbicia.Create();
+            var opis = odbicia.descriptor;
+            (opis.dimension, opis.enableRandomWrite) = (TextureDimension.Tex2DArray, true);
+            tablica = new RenderTexture(opis);
+            tablica.Create();
             irradiancja = new GraphicsBuffer(GraphicsBuffer.Target.Structured, (int)(w.irr.dataSize / 4), 4);
             int[] r = w.bake.probes.dims;
             for (int i = 0; i < 6; i++) sondy[i] = new Texture3D(r[0], r[1], r[2], GraphicsFormat.R16G16B16A16_SFloat, TextureCreationFlags.None) { filterMode = FilterMode.Bilinear, wrapMode = TextureWrapMode.Clamp };

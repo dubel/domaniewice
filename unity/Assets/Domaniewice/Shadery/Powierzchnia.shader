@@ -35,6 +35,7 @@ Shader "Domaniewice/Powierzchnia"
     #include "Odmiany.hlsl"
     #include "Kineskop.hlsl"
     #include "Wiatr.hlsl"
+    #include "Rozdarcie.hlsl"
     #pragma shader_feature_local_fragment _KINESKOP
     #pragma shader_feature_local _WIERZCHOLKI _SONDY _
     #pragma shader_feature_local _MAPA
@@ -97,6 +98,9 @@ Shader "Domaniewice/Powierzchnia"
     #if defined(ROSLINA)
         precise float3 o = wychylenie(naThree(poz), w.sprezyna, w.drzenie, _WiatrSprezyny, _WiatrFaza, _WiatrPodmuch);
         poz += naThree(o);
+    #endif
+    #if defined(_WIATR_TRAWA)
+        if (_RozdarcieWymiar.z > 0.0) poz.y -= 1.5 * smoothstep(0.30, 0.02, rozdarcie(poz.xz * float2(1.0, -1.0))); // trawa zapada się w pęknięcie
     #endif
     #if defined(_FIRANKA)
         // Port web/firanki.js: z wybiera okno, y mówi, jak daleko od karnisza

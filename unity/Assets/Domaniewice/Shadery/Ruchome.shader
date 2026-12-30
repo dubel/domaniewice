@@ -17,6 +17,7 @@ Shader "Domaniewice/Ruchome"
         _Zar ("Ile postaci już spłonęło (0..1)", Float) = 0
         _Trafienie ("Błysk trafienia", Float) = 0
         _Kruchosc ("Rozmiar płatów spalania [1/m]", Float) = 9
+        _WDloni ("W dłoni: głębia tuż przed kamerą, więc nie wchodzi w ściany", Float) = 0
         [HideInInspector] _Cull ("", Float) = 2
         [HideInInspector] _Zapis ("", Float) = 1
         [HideInInspector] _Zr ("", Float) = 1
@@ -31,7 +32,7 @@ Shader "Domaniewice/Ruchome"
     cbuffer UnityPerMaterial
     {
         float4 _Kolor, _Swiecenie;
-        float _Metal, _Szorstkosc, _SilaNormalnej, _Lakier, _Brud, _Zar, _Trafienie, _Kruchosc;
+        float _Metal, _Szorstkosc, _SilaNormalnej, _Lakier, _Brud, _Zar, _Trafienie, _Kruchosc, _WDloni;
     };
     #pragma shader_feature_local _SKORA
     struct Wierzcholek
@@ -63,6 +64,7 @@ Shader "Domaniewice/Ruchome"
             #pragma shader_feature_local_fragment _NORMALNA
             #pragma shader_feature_local_fragment _ORM
             #pragma shader_feature_local_fragment _SZKLO
+            #pragma shader_feature_local_fragment _WYCINANA
             struct Piksel { float4 sv : SV_Position; float3 p : TEXCOORD0; float3 n : TEXCOORD1; float3 uvAo : TEXCOORD2; float3 lok : TEXCOORD3; float4 teraz : TEXCOORD4; float4 bylo : TEXCOORD5; };
 
             Piksel w(Wierzcholek v)
@@ -70,6 +72,7 @@ Shader "Domaniewice/Ruchome"
                 Piksel o;
                 float3 s = mul(unity_ObjectToWorld, float4(v.poz, 1.0)).xyz;
                 o.sv = mul(unity_MatrixVP, float4(s, 1.0));
+                if (_WDloni > 0.0) o.sv.z = 0.5 * (o.sv.z + o.sv.w); // głębia odwrócona: bliżej niż wszystko poza dwoma centymetrami przed okiem
                 o.p = naThree(s); o.lok = v.poz; o.uvAo = float3(v.uv, v.barwa.a);
                 o.n = naThree(mul((float3x3)unity_ObjectToWorld, v.n));
                 float3 byl = v.poz;
@@ -89,7 +92,7 @@ Shader "Domaniewice/Ruchome"
             {
                 ruch = float4(min(i.teraz.w, i.bylo.w) > 0.05 ? 0.5 * (i.bylo.xy / i.bylo.w - i.teraz.xy / i.teraz.w) : 0.0, 0.0, 1.0);
         #endif
-                float3 p = i.p, v = normalize(naThree(_WorldSpaceCameraPos) - p), nG = normalize(i.n);
+                float3 p = i.p, v = normalize(naThree(_WorldSpaceCameraPos) - p), nG = i.n / max(length(i.n), 1e-4);
                 if (dot(nG, v) < 0.0 && !przod) nG = -nG;
                 float zar = 0.0;
                 [branch] if (_Zar > 0.0) { float q = plat(i.lok) - _Zar * 1.1; clip(q); zar = smoothstep(0.10, 0.0, q) + 0.25 * smoothstep(0.35, 0.0, q); }
@@ -98,14 +101,17 @@ Shader "Domaniewice/Ruchome"
             #if defined(_MAPA)
                 k *= _Mapa.SampleBias(sampler_Mapa, uv, _MipBias);
             #endif
+            #if defined(_WYCINANA)
+                clip(k.a - 0.4);
+            #endif
             #if defined(_ORM)
                 float3 orm = _MapaORM.SampleBias(sampler_Mapa, uv, _MipBias).rgb; ao *= orm.r; szorstkosc *= orm.g; metal *= orm.b;
             #endif
             #if defined(_NORMALNA)
                 float3 q0 = ddx(p), q1 = ddy(p), r = cross(q1, nG), s = cross(nG, q0); float2 s0 = ddx(uv), s1 = ddy(uv);
-                float3 T = r * s0.x + s * s1.x, B = r * s0.y + s * s1.y; float skala = rsqrt(max(max(dot(T, T), dot(B, B)), 1e-20));
+                float3 T = r * s0.x + s * s1.x, B = r * s0.y + s * s1.y; float skala = rsqrt(max(max(dot(T, T), dot(B, B)), 1e-20)) * (dot(cross(q0, q1), nG) < 0.0 ? -1.0 : 1.0);
                 float3 m; m.xy = (_MapaNormalna.SampleBias(sampler_Mapa, uv, _MipBias).rg * 2.0 - 1.0) * _SilaNormalnej; m.z = sqrt(saturate(1.0 - dot(m.xy, m.xy)));
-                n = normalize((T * m.x + B * m.y) * skala + nG * m.z);
+                n = (T * m.x + B * m.y) * skala + nG * m.z; n /= max(length(n), 1e-4);
             #endif
                 float brud = 0.0, lakier = _Lakier;
                 [branch] if (_Brud > 0.0)
@@ -119,7 +125,7 @@ Shader "Domaniewice/Ruchome"
 
                 // Odcięcie szorstkością tam, gdzie wypukłość jest mniejsza od piksela: inaczej lakier iskrzy
                 float3 dn = max(abs(ddx(nG)), abs(ddy(nG))); szorstkosc = min(1.0, sqrt(szorstkosc * szorstkosc + min(0.18, dot(dn, dn) * 0.5)));
-                Material_ mat; mat.barwa = k.rgb; mat.metal = metal; mat.szorstkosc = max(szorstkosc, 0.045); mat.ziarno = ziarnoPiksela(i.sv.xy, _Klatka); mat.cienLatarki = 1.0;
+                Material_ mat; mat.barwa = k.rgb; mat.metal = metal; mat.szorstkosc = max(szorstkosc, 0.045); mat.ziarno = ziarnoPiksela(i.sv.xy, _Klatka); mat.cienLatarki = _WDloni > 0.0 ? 0.10 : 1.0;
                 float3 irr = swiatloSond(p + nG * 0.12, n) * ao * przyciemnienieSieni(p), rozproszone, polysk;
                 oswietl(mat, p, n, v, irr, rozproszone, polysk);
                 polysk *= lerp(1.0, saturate(ao * 1.6), 0.8);
@@ -130,12 +136,14 @@ Shader "Domaniewice/Ruchome"
                     float fr = 0.04 + 0.96 * pow(1.0 - saturate(dot(nG, v)), 5.0);
                     rozproszone *= 1.0 - lakier * fr; polysk = polysk * (1.0 - lakier * fr) + lakier * odbicie * saturate(ao * 1.6);
                 }
-                polysk += _Swiecenie.rgb + zar * float3(5.0, 1.1, 0.12) * _Jaskrawosc + _Trafienie * float3(1.0, 0.75, 0.4) * _Jaskrawosc * pow(1.0 - saturate(dot(n, v)), 2.0);
+                float3 swieci = _Swiecenie.rgb;
+                [branch] if (_WDloni > 0.0) swieci *= 0.25 + 1.5 * smoothstep(0.35, 0.75, szum3(i.lok * float3(170.0, 26.0, 170.0)) * 0.6 + szum3(i.lok * 60.0) * 0.4) + 0.5 * pow(1.0 - saturate(dot(n, v)), 2.0); // rozżarzone słoje drewna
+                polysk += swieci + zar * float3(5.0, 1.1, 0.12) * _Jaskrawosc + _Trafienie * float3(1.0, 0.75, 0.4) * _Jaskrawosc * pow(1.0 - saturate(dot(n, v)), 2.0);
             #if defined(_SZKLO)
                 float alfa = saturate(k.a + 0.5 * brud);
                 return float4(rozproszone * alfa + polysk, alfa);
             #else
-                return float4(rozproszone + polysk, 1.0);
+                return float4(clamp(rozproszone + polysk, 0.0, 2000.0), 1.0); // jeden piksel bez wartości zaraża poświatę i ekspozycję
             #endif
             }
             ENDHLSL

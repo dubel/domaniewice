@@ -18,6 +18,12 @@ namespace Domaniewice
         public Camera kamera;
         public MeshRenderer zaroweczka, oprawka; // w lodówce
         public Celownik celownik { get; private set; }
+        /// <summary>Bez prądu włączniki tylko pstrykają, a telewizor milczy</summary>
+        [NonSerialized] public bool prad = true;
+        /// <summary>Fabuła może sama obsłużyć skrzydło (zabite deskami, wpuszczenie); true: dom już nic nie robi</summary>
+        [NonSerialized] public Func<Skrzydla.Skrzydlo, bool> przechwyc;
+        /// <summary>Użycie rzeczy, którą trzeba przytrzymać</summary>
+        [NonSerialized] public Action<Celownik.Rzecz> praca;
         /// <summary>Krótki napis dla gracza</summary>
         public event Action<string> komunikat;
 
@@ -34,7 +40,7 @@ namespace Domaniewice
         void Awake()
         {
             celownik = new Celownik(skrzydla, swiatlo,
-                new Celownik.Rzecz { pudlo = efekty.tv.pudlo, opis = () => efekty.tv.Opis, uzyj = efekty.tv.Przelacz },
+                new Celownik.Rzecz { pudlo = efekty.tv.pudlo, opis = () => efekty.tv.Opis, uzyj = () => { if (prad) efekty.tv.Przelacz(); else dzwiek.Graj("pstryk", 0.4f, 0.9f); } },
                 new Celownik.Rzecz { pudlo = efekty.nafta.pudlo, opis = () => efekty.nafta.Opis, uzyj = efekty.PrzelaczNafte });
             dwor = skrzydla.Wez("drzwi_dwor");
             lodowka = skrzydla.Wez("lodowka");
@@ -125,8 +131,8 @@ namespace Domaniewice
         {
             var c = Cel();
             if (c?.izba != null) PrzelaczLampe(c.izba);
-            else if (c?.rzecz != null) c.rzecz.uzyj();
-            else if (c != null) Przelacz(c.skrzydlo);
+            else if (c?.rzecz != null) { if (c.rzecz.trzymaj > 0 && praca != null) praca(c.rzecz); else c.rzecz.uzyj(); }
+            else if (c != null && przechwyc?.Invoke(c.skrzydlo) != true) Przelacz(c.skrzydlo);
         }
 
         public void Przelacz(Skrzydla.Skrzydlo s)
@@ -137,6 +143,7 @@ namespace Domaniewice
 
         public void PrzelaczLampe(string izba)
         {
+            if (!prad) { dzwiek.Graj("pstryk", 0.5f, 0.93f); return; }
             bool wl = !swiatlo.lampy.Remove(izba);
             if (wl) swiatlo.lampy.Add(izba);
             dzwiek.Graj("pstryk", 0.5f, wl ? 1 : 0.93f); // gaszenie odrobinę niżej

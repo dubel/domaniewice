@@ -25,6 +25,10 @@ namespace Domaniewice
 
         [System.NonSerialized] public float obrot, pochyl, oko = OKO;
         [System.NonSerialized] public bool kucanie;
+        /// <summary>Fabuła: pory i pogody nie da się przełączać, Esc woła pauzę, latarkę trzeba najpierw znaleźć</summary>
+        [System.NonSerialized] public bool fabula, maLatarke, stoi;
+        [System.NonSerialized] public float tempo = 1;
+        public event System.Action pauza;
         /// <summary>Faza chodu: π na krok</summary>
         public float faza { get; private set; }
         public Chod chod { get; private set; }
@@ -88,12 +92,15 @@ namespace Domaniewice
                     if (k.cKey.wasPressedThisFrame) kucanie = !kucanie;
                     if (k.eKey.wasPressedThisFrame) dom.Uzyj();
                     if (k.lKey.wasPressedThisFrame) dom.PrzelaczLampe();
-                    if (k.tKey.wasPressedThisFrame) dom.NastepnaPora();
-                    if (k.pKey.wasPressedThisFrame) dom.NastepnaPogoda();
                     if (k.mKey.wasPressedThisFrame) dom.PrzelaczDzwiek();
-                    if (k.fKey.wasPressedThisFrame) dom.PrzelaczFilm();
-                    if (k.kKey.wasPressedThisFrame) dom.PrzelaczAparat();
-                    if (k.gKey.wasPressedThisFrame) dom.efekty.PrzelaczLatarke();
+                    if (k.gKey.wasPressedThisFrame && (!fabula || maLatarke)) dom.efekty.PrzelaczLatarke();
+                    if (!fabula)
+                    {
+                        if (k.tKey.wasPressedThisFrame) dom.NastepnaPora();
+                        if (k.pKey.wasPressedThisFrame) dom.NastepnaPogoda();
+                        if (k.fKey.wasPressedThisFrame) dom.PrzelaczFilm();
+                        if (k.kKey.wasPressedThisFrame) dom.PrzelaczAparat();
+                    }
                 }
             }
             if (m != null && chodzi)
@@ -117,14 +124,18 @@ namespace Domaniewice
                     if (p.buttonEast.wasPressedThisFrame) kucanie = !kucanie;
                     if (p.buttonSouth.wasPressedThisFrame) dom.Uzyj();
                     if (p.buttonWest.wasPressedThisFrame) dom.PrzelaczLampe();
-                    if (p.buttonNorth.wasPressedThisFrame) dom.NastepnaPora();
-                    if (p.rightShoulder.wasPressedThisFrame) dom.NastepnaPogoda();
-                    if (p.leftShoulder.wasPressedThisFrame) dom.PrzelaczDzwiek();
-                    if (p.dpad.up.wasPressedThisFrame) dom.PrzelaczFilm();
-                    if (p.dpad.down.wasPressedThisFrame) dom.efekty.PrzelaczLatarke();
+                    if (p.dpad.down.wasPressedThisFrame && (!fabula || maLatarke)) dom.efekty.PrzelaczLatarke();
+                    if (!fabula) // w fabule barki i spusty należą do łopaty i krzyża
+                    {
+                        if (p.buttonNorth.wasPressedThisFrame) dom.NastepnaPora();
+                        if (p.rightShoulder.wasPressedThisFrame) dom.NastepnaPogoda();
+                        if (p.leftShoulder.wasPressedThisFrame) dom.PrzelaczDzwiek();
+                        if (p.dpad.up.wasPressedThisFrame) dom.PrzelaczFilm();
+                    }
                 }
             }
-            if (przelaczMenu) menu.Otwarte = !menu.Otwarte;
+            if (przelaczMenu) { if (fabula) pauza?.Invoke(); else menu.Otwarte = !menu.Otwarte; }
+            if (stoi) ruch = Vector2.zero;
             if (!Obraz.aparat) kamera.fieldOfView = Opcje.Pole;
             Krok(ruch, bieg, Mathf.Min(Time.deltaTime, 0.1f));
             if (Time.time - celOd > 0.09f)
@@ -150,7 +161,7 @@ namespace Domaniewice
             var przed = transform.position;
             if (dt > 0)
             {
-                var v = Quaternion.Euler(0, obrot, 0) * Vector3.ClampMagnitude(new Vector3(ruch.x, 0, ruch.y), 1) * (bieg ? BIEG : PREDKOSC * (1 - 0.5f * nisko));
+                var v = Quaternion.Euler(0, obrot, 0) * Vector3.ClampMagnitude(new Vector3(ruch.x, 0, ruch.y), 1) * (tempo * (bieg ? BIEG : PREDKOSC * (1 - 0.5f * nisko)));
                 spadek = cialo.isGrounded ? -2 : spadek - 9.8f * dt;
                 cialo.Move((v + Vector3.up * spadek) * dt);
             }
@@ -168,7 +179,7 @@ namespace Domaniewice
             var glowa = Quaternion.Euler(0, obrot, 0);
             kolysze = glowa * Vector3.right * (0.0085f * a * Mathf.Sin(faza)) + Vector3.up * (-0.013f * a * (0.5f + 0.5f * Mathf.Cos(2 * faza)) + 0.0022f * stoi * Mathf.Sin(1.5f * czas));
             float przechyl = 0.0016f * a * Mathf.Sin(faza) + 0.0009f * stoi * Mathf.Sin(0.43f * czas + 1), kiwniecie = 0.0011f * stoi * (Mathf.Sin(1.5f * czas + 0.6f) + 0.6f * Mathf.Sin(0.67f * czas));
-            kamera.transform.SetPositionAndRotation(new Vector3(poz.x, wysokosc + oko, poz.z) + kolysze, Quaternion.Euler(pochyl - kiwniecie * Mathf.Rad2Deg, obrot, przechyl * Mathf.Rad2Deg));
+            kamera.transform.SetPositionAndRotation(new Vector3(poz.x, wysokosc + oko, poz.z) + kolysze, Quaternion.Euler(pochyl - kiwniecie * Mathf.Rad2Deg, obrot, przechyl * Mathf.Rad2Deg) * Wstrzas.Obrot(dt));
 
             var (wnetrze, noc) = Wejscie.Miejsce(poz, dom.efekty);
             Obraz.wnetrze = Mathf.Lerp(Obraz.wnetrze, wnetrze, 1 - Mathf.Exp(-dt * 3));

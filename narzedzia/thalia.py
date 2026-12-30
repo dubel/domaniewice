@@ -15,6 +15,7 @@ from mathutils import Matrix, Vector
 
 sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
 import siatka  # noqa: E402
+from siatka import dodaj, material, nowe, pudelko, walec, waz  # noqa: E402
 
 REPO = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
 CEL = os.path.join(REPO, "build/thalia")
@@ -42,10 +43,6 @@ for i in bpy.data.images:
         i.save()
 
 
-def material(nazwa):
-    return bpy.data.materials.get(nazwa) or bpy.data.materials.new(nazwa)
-
-
 def usun(o):
     ob.remove(o)
     bpy.data.objects.remove(o)
@@ -57,61 +54,6 @@ for o in list(ob):
         continue
     if "Lanterna" in (o.data.materials[0].name if o.data.materials else "") and o.data.vertices[0].co.y < 0:
         o.data.materials[0] = material("klosz")  # klosze przednie są bezbarwne, tekstura należy do tylnych
-
-nowe = []
-
-
-def dodaj(me, mat, czesc="kadlub", gladko=True):
-    o = bpy.data.objects.new(czesc, me)
-    bpy.context.scene.collection.objects.link(o)
-    me.materials.clear()
-    me.materials.append(material(mat))
-    if gladko:
-        me.shade_smooth()
-        me.set_sharp_from_angle(angle=math.radians(35))
-    o["czesc"] = czesc
-    nowe.append(o)
-    return o
-
-
-def pudelko(srodek, wym, mat, faza=0.006, czesc="kadlub", obrot=0.0):
-    b = bmesh.new()
-    bmesh.ops.create_cube(b, size=1, matrix=Matrix.Translation(srodek) @ Matrix.Rotation(obrot, 4, "Z") @ Matrix.Diagonal((*wym, 1)))
-    if faza:
-        bmesh.ops.bevel(b, geom=b.edges[:], offset=min(faza, min(wym) * 0.4), segments=2, profile=0.6, affect="EDGES")
-    me = bpy.data.meshes.new("p")
-    b.to_mesh(me)
-    b.free()
-    return dodaj(me, mat, czesc)
-
-
-def walec(a, b_, r, mat, r2=None, n=20, czesc="kadlub"):
-    a, b_ = Vector(a), Vector(b_)
-    d = b_ - a
-    b = bmesh.new()
-    bmesh.ops.create_cone(b, cap_ends=True, segments=n, radius1=r, radius2=r if r2 is None else r2, depth=d.length,
-                          matrix=Matrix.Translation((a + b_) / 2) @ d.to_track_quat("Z", "Y").to_matrix().to_4x4())
-    bmesh.ops.bevel(b, geom=[e for e in b.edges if e.calc_face_angle(0) > 1], offset=min(r * 0.18, 0.004), segments=2, affect="EDGES")
-    me = bpy.data.meshes.new("w")
-    b.to_mesh(me)
-    b.free()
-    return dodaj(me, mat, czesc)
-
-
-def waz(punkty, r, mat, czesc="kadlub"):
-    c = bpy.data.curves.new("waz", "CURVE")
-    c.dimensions, c.bevel_depth, c.bevel_resolution, c.resolution_u = "3D", r, 3, 8
-    s = c.splines.new("NURBS")
-    s.points.add(len(punkty) - 1)
-    for q, x in zip(s.points, punkty):
-        q.co = (*x, 1)
-    s.use_endpoint_u, s.order_u = True, 3
-    o = bpy.data.objects.new("waz", c)
-    bpy.context.scene.collection.objects.link(o)
-    me = bpy.data.meshes.new_from_object(o.evaluated_get(bpy.context.evaluated_depsgraph_get()))
-    bpy.data.objects.remove(o)
-    return dodaj(me, mat, czesc)
-
 
 # ---------- maska: blacha dostaje grubość i żebra od spodu
 maska = next(o for o in ob if o.name.startswith("Mesh6_Carro_Pintura"))
