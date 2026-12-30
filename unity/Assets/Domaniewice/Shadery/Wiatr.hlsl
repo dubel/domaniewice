@@ -31,8 +31,8 @@ float3 wychylenie(float3 p, uint2 s, float4 d, StructuredBuffer<Sprezyna> sprezy
     return float3(o.x, -0.5 * h * lezy * abs(lezy), o.y);
 #else
     Sprezyna q = sprezyny[s.x];
-    float u = q.nasada.w, drga = u / (1.0 + 0.2 * u);
-    return q.nasada.xyz + q.koniec.xyz * (s.y / 65535.0) + drga * (0.011 * d.x * drzenie(d.y, f.xy) + 0.012 * d.z * drzenie(d.w, f.zw));
+    float u = q.nasada.w, drga = u * u / (1.0 + 0.35 * u * u); // w ciszy między podmuchami liście prawie stoją
+    return q.nasada.xyz + q.koniec.xyz * (s.y / 65535.0) + drga * (0.008 * d.x * drzenie(d.y, f.xy) + 0.007 * d.z * drzenie(d.w, f.zw));
 #endif
 }
 #endif

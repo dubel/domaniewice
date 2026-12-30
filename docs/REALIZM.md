@@ -53,10 +53,11 @@ Gotowce Unity (HDRP, Surface Cache GI, STP, ray tracing) nic tu nie dają: świa
 
 ### Wiatr
 
-- **Sprężyny zamiast fali.** Pierwsza wersja wychylała rośliny sinusem zależnym od miejsca i wyglądały jak pod wodą: cała korona falowała wolno i zgodnie. Teraz pnie, konary, grubsze gałęzie i płaty pnączy (6068 sztuk) są tłumionymi sprężynami (`Wiatr.cs`). Podmuch odgina je szybko, a potem wracają i dogasają, każda we własnym tempie (0,3–3,4 Hz, im dłuższa, tym wolniej).
+- **Sprężyny zamiast fali.** Pierwsza wersja wychylała rośliny sinusem zależnym od miejsca i wyglądały jak pod wodą: cała korona falowała wolno i zgodnie. Teraz pnie, konary, grubsze gałęzie i płaty pnączy (6068 sztuk) są tłumionymi sprężynami (`Wiatr.cs`). Podmuch odgina je szybko, a potem wracają i dogasają, każda we własnym tempie (gałęzie do 2,5 Hz, im dłuższa, tym wolniej).
+- **Druga poprawka: spokojniej.** Sprężyny usunęły falowanie, ale ruch był nerwowy. Śledzenie punktów na filmie pokazało dlaczego: drżenie powyżej 4 Hz dawało 1–4% drogi, a około połowy prędkości na ekranie. Drżenie zwolniło z 2–6 do 1–3 Hz i zanika w ciszy między podmuchami, sprężyny są mocniej tłumione (0,15–0,3), a zawirowania płyną z wiatrem, zamiast szarpać każdą gałąź osobno. Prędkość ruchu w koronach spadła 2,3 raza.
 - **Podmuchy** to szum niesiony przez podwórko z prędkością wiatru, z ciszami między nimi. Tak samo kładzie się trawa. Siła: mgła 0,3, zwykły dzień 1, deszcz 1,4, burza 2,4. Szum wiatru w głośnikach idzie za podmuchem na podwórku.
-- **Drobne gałązki i karty z liśćmi** drżą w 2–6 Hz, każda z własną fazą i kierunkiem. Mocniejszy wiatr daje szerszy ruch, a nie szybszy.
-- **Hierarchię gałęzi odtwarza import** (`WagiWiatru.cs`) z siatek: gałąź to osobna rurka i zaczyna się na osi tej, z której wyrasta. Bake zostaje bez zmian. Pnącza ruszają się tym mocniej, im dalej wiszą od ściany.
+- **Drobne gałązki i karty z liśćmi** drżą w 1–3 Hz, każda z własną fazą i kierunkiem. Mocniejszy wiatr daje szerszy ruch, a nie szybszy.
+- **Hierarchię gałęzi odtwarza import** (`WagiWiatru.cs`) z siatek: gałąź to osobna rurka i zaczyna się na osi tej, z której wyrasta. Bake zostaje bez zmian. Pnącza ruszają się tym mocniej, im dalej wiszą od ściany, ale to zaschłe pędy, więc są sztywne: w zwykły dzień uginają się o milimetry.
 - **TAA dostaje wektory ruchu roślin.** Bez nich ruchome pędy się rozpadały.
 - **Koszt w 2880×1920:** karta 0,4–0,9 ms, procesor 0,3–0,8 ms.
 - **Ograniczenia:** wypalone cienie gałęzi stoją w miejscu. Liście na jednej karcie ruszają się razem. Pole za pasem zboża i daleki las stoją.

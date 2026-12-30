@@ -11,7 +11,7 @@ namespace Domaniewice
     /// <summary>
     /// Co wiatr robi z każdym wierzchołkiem rośliny (Wiatr.hlsl). Siatki nie mówią, co z czego wyrasta, ale da się to odtworzyć: każda gałąź to osobna rurka z uv wzdłuż długości i zaczyna się na osi gałęzi, z której wyrasta.
     /// Pień, konary i grubsze gałęzie są sprężynami w Spacer/Wiatr.cs; wierzchołek zna numer swojej i to, jak daleko od nasady leży. Drobne gałązki i karty z liśćmi jadą na sprężynie rodzica i drżą po swojemu, każda z własną fazą.
-    /// Pnącza: jedna sprężyna na kawałek ściany, wychylenie rośnie z odległością od ściany, więc to, co przylega, stoi. Źdźbła: waga = wysokość nad własną podstawą w metrach.
+    /// Pnącza: jedna sprężyna na kawałek ściany, wychylenie rośnie z odległością od ściany, więc to, co przylega, stoi. Pędy są zaschłe, więc sztywne: uginają się o milimetry. Źdźbła: waga = wysokość nad własną podstawą w metrach.
     /// </summary>
     class WagiWiatru
     {
@@ -160,8 +160,8 @@ namespace Domaniewice
                     {
                         rodzic = g.rodzic == null ? -1 : g.sprezyna, naRodzicu = wagaRodzica, miejsce = Vector3.Lerp(g.nasada, g.koniec, 0.6f), os = (g.koniec - g.nasada).normalized,
                         // Im dłuższa, tym wolniejsza i tym szerzej się wychyla
-                        hz = chwiejnosc * (stopien == 0 ? 1.9f / Mathf.Pow(L, 0.55f) : stopien == 1 ? 2.3f / Mathf.Pow(L, 0.7f) : Mathf.Min(3.4f, 3.2f / Mathf.Pow(L, 0.7f))),
-                        tlumienie = stopien == 0 ? 0.08f : stopien == 1 ? 0.12f : 0.18f,
+                        hz = chwiejnosc * (stopien == 0 ? 1.9f / Mathf.Pow(L, 0.55f) : stopien == 1 ? 2.3f / Mathf.Pow(L, 0.7f) : Mathf.Min(2.2f, 2.4f / Mathf.Pow(L, 0.7f))),
+                        tlumienie = stopien == 0 ? 0.15f : stopien == 1 ? 0.22f : 0.3f, // z liśćmi: hamuje je powietrze
                         ugiecie = stopien == 0 ? 0.001f * L : stopien == 1 ? 0.003f * Mathf.Pow(L, 1.3f) : 0.007f * L,
                     });
                     g.sprezyna = sprezyny.Count - 1;
@@ -214,7 +214,7 @@ namespace Domaniewice
                 if (!kawalki.TryGetValue(q, out numer[i]))
                 {
                     float los = Los(q);
-                    sprezyny.Add(new Wiatr.Sprezyna { rodzic = -1, miejsce = gora[i], os = Vector3.down, hz = 1.3f + 0.9f * los, tlumienie = 0.2f, ugiecie = 0.010f + 0.006f * los });
+                    sprezyny.Add(new Wiatr.Sprezyna { rodzic = -1, miejsce = gora[i], os = Vector3.down, hz = 3 + los, tlumienie = 0.35f, ugiecie = 0.002f + 0.0015f * los });
                     kawalki[q] = numer[i] = sprezyny.Count - 1;
                 }
             }
@@ -224,7 +224,7 @@ namespace Domaniewice
                 foreach (int v in pedy[i])
                 {
                     float luz = Mathf.InverseLerp(OD_SCIANY, DO_SCIANY, sciany.Odleglosc(c.poz[v], DO_SCIANY)) * Mathf.Clamp01(Vector3.Distance(c.poz[v], gora[k]) / 0.6f);
-                    d[v] = new Dane { sprezyna = (ushort)numer[k], waga = Szesnascie(luz), galazka = Osiem(0.35f * luz), fazaGalazki = Osiem(Los(gora[k])) };
+                    d[v] = new Dane { sprezyna = (ushort)numer[k], waga = Szesnascie(luz), galazka = Osiem(0.08f * luz), fazaGalazki = Osiem(Los(gora[k])) };
                 }
             });
         }

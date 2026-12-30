@@ -28,6 +28,7 @@ Plik do wznowienia pracy po utracie kontekstu. Potok: docs/POTOK.md, założenia
 - [x] Unity, etap 4: skala dobierana do równych 60 kl./s (2880×1920 na laptopie: 0,875), build na Windows sprawdzony przez Protona, 153 próby na obu; LOD odrzucony po pomiarach, pomiar na RTX 4060 pominięty. Migracja skończona.
 - [x] Unity: wiatr w drzewach, pnączach i trawie, z wektorami ruchu dla TAA; 155 prób na Linuksie i na buildzie dla Windows. Dalsze pomysły w docs/REALIZM.md.
 - [x] Unity: wiatr ze sprężyn zamiast fali, relief kory, desek, cegieł i ziemi, latarka z cieniami i odbitym światłem (G); 162 próby. Opis w docs/REALIZM.md.
+- [x] Unity: spokojniejszy wiatr w koronach, sztywne zaschłe pnącza.
 - [ ] Mgła na stronie zasłania sąsiednią izbę widzianą przez drzwi; w Unity poprawione (`Obraz.shader`, przejście Mgla), w `web/post.js` jeszcze nie.
 - [ ] Dalej: punkt 7 w docs/RAPORT.md (zdjęcia z bliska), kałuże i krople na szybach.
 
@@ -38,6 +39,7 @@ Plik do wznowienia pracy po utracie kontekstu. Potok: docs/POTOK.md, założenia
 - Pełna jakość: `npm run bake` (w tle, ok. 53 min; same sondy: `SONDY=1 narzedzia/warianty.sh`, 5 s na wariant), potem `npm run paczka`. Spacer domyślnie czyta `build/bake/paczka`.
 
 ## Wnioski
+- Ruch roślin oceniać po prędkości, nie po wychyleniu: drżenie kilka razy na sekundę o centymetr widać mocniej niż wolne wychylenie o kilka centymetrów.
 - Dobór skali musi patrzeć też na średni czas klatki, nie tylko na spóźnione: kompozytor oddawał równe 18,5 ms i skala stała, choć było 54 kl./s.
 - Po godzinie testów laptop zbija zegar karty i ta sama scena liczy się półtora raza dłużej. Płynność mierzyć po ostygnięciu, a wersje porównywać na przemian.
 - Czas GPU dwóch wersji porównywać bez limitu klatek i razem z zegarem GPU: przy 60 kl./s zegar spada z 2,5 do 1,8 GHz i milisekundy rosną.

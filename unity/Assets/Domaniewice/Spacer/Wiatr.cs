@@ -22,7 +22,7 @@ namespace Domaniewice
 
         static readonly int SPREZYNY = Shader.PropertyToID("_WiatrSprezyny"), BYLY = Shader.PropertyToID("_WiatrSprezynyByly"), FAZA = Shader.PropertyToID("_WiatrFaza"), FAZA_BYLA = Shader.PropertyToID("_WiatrFazaByla"),
             PODMUCH = Shader.PropertyToID("_WiatrPodmuch"), PODMUCH_BYL = Shader.PropertyToID("_WiatrPodmuchByl"), POLE = Shader.PropertyToID("_WiatrPole");
-        static readonly Vector4 TEMPO = 2 * Mathf.PI * new Vector4(2.1f, 2.9f, 4.3f, 6.1f); // Hz: gałązki, liście
+        static readonly Vector4 TEMPO = 2 * Mathf.PI * new Vector4(0.9f, 1.4f, 1.9f, 2.9f); // Hz: gałązki, liście. Szybciej wygląda nerwowo, bo prędkość rośnie razem z częstotliwością
         static readonly Vector2 KIERUNEK = new(0.926f, 0.379f), BOK = new(-0.379f, 0.926f);
         const int N = 128; const float OKRES = 64; // m
 
@@ -38,7 +38,7 @@ namespace Domaniewice
         readonly float[] pole = new float[N * N];
         readonly Texture2D obrazPola;
         GraphicsBuffer teraz, byly;
-        float pogoda = -1, czas;
+        float pogoda = -1;
         Vector4 faza, podmuch;
 
         public Wiatr(Sprezyna[] sprezyny)
@@ -98,15 +98,15 @@ namespace Domaniewice
             naPodworku = sila * Porywy(new Vector3(-7, 0, 0));
             int kroki = Mathf.Clamp(Mathf.CeilToInt(dt / 0.017f), 1, 6);
             float h = Mathf.Min(dt / kroki, 0.02f);
-            czas = Mathf.Repeat(czas + dt, 1000);
             for (int i = 0; i < lista.Length; i++)
             {
                 ref readonly var s = ref lista[i];
                 float u = sila * Porywy(s.miejsce), parcie = sila > 0 ? u * u / sila : 0;
                 parcie /= 1 + 0.12f * parcie; // liście ustawiają się z wiatrem i opór rośnie wolniej
-                // Zawirowania szarpią na boki i w górę: szum w czasie, dla każdej gałęzi inny
-                float bok = Probka(pole, N, czas * 0.40f, i * 0.0773f + czas * 0.017f, false) - 0.5f, gora = Probka(pole, N, czas * 0.47f, i * 0.0531f + czas * 0.023f, false) - 0.5f;
-                var f = new Vector3(KIERUNEK.x * parcie, 0, KIERUNEK.y * parcie) + 3 * u * new Vector3(BOK.x * bok + KIERUNEK.x * gora, gora, BOK.y * bok + KIERUNEK.y * gora);
+                // Zawirowania płyną z wiatrem jak podmuchy, tylko dwa razy drobniejsze: sąsiednie gałęzie idą razem, a różni je własne tempo. Osobny szum dla każdej wyglądał jak szarpanie
+                float wzdluz = 2 * ((s.miejsce.x * KIERUNEK.x + s.miejsce.z * KIERUNEK.y) / OKRES - podmuch.x), wPoprzek = 2 * ((s.miejsce.x * BOK.x + s.miejsce.z * BOK.y + s.miejsce.y) / OKRES - podmuch.y);
+                float bok = Probka(pole, N, wzdluz, wPoprzek + 0.37f, false) - 0.5f, gora = Probka(pole, N, wzdluz, wPoprzek + 0.71f, false) - 0.5f;
+                var f = new Vector3(KIERUNEK.x * parcie, 0, KIERUNEK.y * parcie) + 1.6f * u * new Vector3(BOK.x * bok + KIERUNEK.x * gora, gora, BOK.y * bok + KIERUNEK.y * gora);
                 f = s.ugiecie * (f - s.os * Vector3.Dot(f, s.os)); // gałąź ugina się w poprzek, nie wydłuża
                 float w = 2 * Mathf.PI * s.hz;
                 Vector3 x = stan[i].koniec, v = predkosc[i];
