@@ -1,0 +1,264 @@
+{
+ "kwestie": [
+  {
+   "id": "start1",
+   "tekst": "Nie. Nie teraz. No, dalej."
+  },
+  {
+   "id": "start2",
+   "tekst": "Zgasł. Akurat tutaj."
+  },
+  {
+   "id": "start3",
+   "tekst": "Tyle lat tu nie byłem. Myślałem, że już go rozebrali."
+  },
+  {
+   "id": "maska1",
+   "tekst": "Nie ma iskry. Cewka spalona, świece zalane."
+  },
+  {
+   "id": "maska2",
+   "tekst": "Potrzebuję cewki, świec i klucza. Zanim się ściemni."
+  },
+  {
+   "id": "latarka",
+   "tekst": "Latarka. Przyda się."
+  },
+  {
+   "id": "klucz",
+   "tekst": "Klucz do świec. Jakby na mnie czekał."
+  },
+  {
+   "id": "swiece",
+   "tekst": "Świece. Nowe, w pudełku. W kredensie?"
+  },
+  {
+   "id": "lopata",
+   "tekst": "Łopata. Solidna."
+  },
+  {
+   "id": "deski",
+   "tekst": "Deski, młotek, gwoździe. Można by zabić okna. Tylko po co."
+  },
+  {
+   "id": "krzyz",
+   "tekst": "Krzyż. Ciepły. Jakby ktoś dopiero co trzymał go w ręku."
+  },
+  {
+   "id": "cewka",
+   "tekst": "Cewka. W kasie, pod szybą. Dokładnie taka, jakiej szukam."
+  },
+  {
+   "id": "cewka2",
+   "tekst": "Skąd ja wiedziałem, gdzie patrzeć?"
+  },
+  {
+   "id": "stacja1",
+   "tekst": "Pusto. Zegar na peronie stoi."
+  },
+  {
+   "id": "stacja2",
+   "tekst": "Powinienem wracać. Robi się ciemno."
+  },
+  {
+   "id": "zapis1",
+   "tekst": "Komuś też zgasło tu auto. O szesnastej dziesięć. Jak mnie."
+  },
+  {
+   "id": "zapis2",
+   "tekst": "Nie otwierać po północy. Kto to pisał?"
+  },
+  {
+   "id": "zapis3",
+   "tekst": "Krzyż grzeje się od ognia. Zimny nic nie da."
+  },
+  {
+   "id": "zapis4",
+   "tekst": "To pismo. Znam to pismo."
+  },
+  {
+   "id": "zapis5",
+   "tekst": "To moje pismo. Ja to napisałem."
+  },
+  {
+   "id": "dziwne1",
+   "tekst": "Dziwne."
+  },
+  {
+   "id": "dziwne2",
+   "tekst": "Niepokojące."
+  },
+  {
+   "id": "dziwne3",
+   "tekst": "Przysiągłbym, że to zamykałem."
+  },
+  {
+   "id": "dziwne4",
+   "tekst": "Nie włączałem go."
+  },
+  {
+   "id": "dziwne5",
+   "tekst": "Przeciąg. To tylko przeciąg."
+  },
+  {
+   "id": "dziwne6",
+   "tekst": "Ktoś chodzi po strychu."
+  },
+  {
+   "id": "dziwne7",
+   "tekst": "Halo? Jest tu kto?"
+  },
+  {
+   "id": "dziwne8",
+   "tekst": "Prąd wysiada."
+  },
+  {
+   "id": "dziwne9",
+   "tekst": "Ktoś stoi za płotem."
+  },
+  {
+   "id": "dziwne10",
+   "tekst": "Nie ma go. Przecież tam stał."
+  },
+  {
+   "id": "dziwne11",
+   "tekst": "Dobra. Dosyć tego."
+  },
+  {
+   "id": "dziwne12",
+   "tekst": "Psy ucichły. Wszystko ucichło."
+  },
+  {
+   "id": "ciemno",
+   "tekst": "Trzeba zapalić światło. Napalić w piecu."
+  },
+  {
+   "id": "polnoc0",
+   "tekst": "Za pięć dwunasta. Lepiej wejść do środka."
+  },
+  {
+   "id": "auto1",
+   "tekst": "Jest. Teraz przekręcić."
+  },
+  {
+   "id": "auto2",
+   "tekst": "Chodzi! Chodzi, kochana."
+  },
+  {
+   "id": "petla1",
+   "tekst": "W prawo, na asfalt. Potem prosto."
+  },
+  {
+   "id": "petla2",
+   "tekst": "Nie. To niemożliwe. To jest to samo podwórko."
+  },
+  {
+   "id": "petla3",
+   "tekst": "Ta droga nie prowadzi nigdzie. Nie w nocy."
+  },
+  {
+   "id": "brak",
+   "tekst": "Jeszcze nie mam wszystkiego."
+  },
+  {
+   "id": "polnoc1",
+   "tekst": "Ziemia. Ziemia się rusza."
+  },
+  {
+   "id": "polnoc2",
+   "tekst": "Boże. Co to jest."
+  },
+  {
+   "id": "polnoc3",
+   "tekst": "Idą tu. Zamknąć drzwi. Zamknąć wszystko."
+  },
+  {
+   "id": "drzwi1",
+   "tekst": "Wyłamią te drzwi!"
+  },
+  {
+   "id": "drzwi2",
+   "tekst": "Drzwi puściły!"
+  },
+  {
+   "id": "okno1",
+   "tekst": "Okno! Wchodzą oknem!"
+  },
+  {
+   "id": "okno2",
+   "tekst": "Deski trzymają. Na razie."
+  },
+  {
+   "id": "krzyz1",
+   "tekst": "Boją się go. Boją się światła."
+  },
+  {
+   "id": "krzyz2",
+   "tekst": "Stygnie. Do ognia, szybko."
+  },
+  {
+   "id": "trafiony1",
+   "tekst": "Zostaw mnie!"
+  },
+  {
+   "id": "trafiony2",
+   "tekst": "Już. Już niedobrze."
+  },
+  {
+   "id": "twarz1",
+   "tekst": "Ta kurtka. Ten zegarek. Szesnasta dziesięć."
+  },
+  {
+   "id": "twarz2",
+   "tekst": "Ta twarz. To jestem ja."
+  },
+  {
+   "id": "twarz3",
+   "tekst": "Oni wszyscy. To ja."
+  },
+  {
+   "id": "wpusc1",
+   "tekst": "Oni nie chcą się włamać. Oni chcą wrócić do domu."
+  },
+  {
+   "id": "wpusc2",
+   "tekst": "No chodźcie. Wejdźcie. Już dobrze."
+  },
+  {
+   "id": "swit1",
+   "tekst": "Świta. Odchodzą."
+  },
+  {
+   "id": "swit2",
+   "tekst": "Teraz. Do auta. Póki jest droga."
+  },
+  {
+   "id": "swit3",
+   "tekst": "Nie zdążyłem. Trzeba spróbować jeszcze raz."
+  },
+  {
+   "id": "koniec_odjazd1",
+   "tekst": "W lusterku nie ma domu. Jest łąka."
+  },
+  {
+   "id": "koniec_odjazd2",
+   "tekst": "Rozebrali go dawno temu. Przecież wiedziałem."
+  },
+  {
+   "id": "koniec_zostan1",
+   "tekst": "Zostawię kartkę. Następnym razem pójdzie szybciej."
+  },
+  {
+   "id": "koniec_zostan2",
+   "tekst": "Auto stanęło o szesnastej dziesięć."
+  },
+  {
+   "id": "koniec_wpusc1",
+   "tekst": "Nikt nie łomotał do cudzych drzwi."
+  },
+  {
+   "id": "koniec_wpusc2",
+   "tekst": "Wszyscy już są. Można gasić światło."
+  }
+ ]
+}

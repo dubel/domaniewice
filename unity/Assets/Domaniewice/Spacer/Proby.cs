@@ -41,7 +41,7 @@ namespace Domaniewice
             string czesc = Flagi.Tekst("czesc", "akcje");
             Application.logMessageReceived += (t, _, typ) => { if (typ is LogType.Exception or LogType.Error) Proba("wyjątek", false, t); };
             while (!swiatlo.gotowe) yield return null;
-            var r = czesc switch { "wejscie" => Wejscie_(), "dzwiek" => Dzwiek_(), "efekty" => Efekty_(), "glosy" => Glosy(), _ => Akcje() };
+            var r = czesc switch { "wejscie" => Wejscie_(), "dzwiek" => Dzwiek_(), "efekty" => Efekty_(), "glosy" => Glosy(), "menu" => Menu_(), _ => Akcje() };
             while (true)
             {
                 bool dalej;
@@ -288,6 +288,41 @@ namespace Domaniewice
         }
 
         IEnumerator Swiatlo_() { yield return null; while (!swiatlo.gotowe) yield return null; }
+
+        // ---------- ekran tytułowy
+
+        IEnumerator Menu_()
+        {
+            foreach (var d in InputSystem.devices.ToArray()) InputSystem.DisableDevice(d);
+            InputSystem.settings.backgroundBehavior = InputSettings.BackgroundBehavior.IgnoreFocus;
+            (klawiatura, mysz, pad) = (InputSystem.AddDevice<Keyboard>(), InputSystem.AddDevice<Mouse>(), InputSystem.AddDevice<Gamepad>());
+            var tr = GetComponent<Wejscie>().tryby; var mg = tr.glowne;
+            void Wybierz(string t) { using var e = NavigationSubmitEvent.GetPooled(); var b = mg.Przyciski.First(x => x.text.StartsWith(t)); e.target = b; b.SendEvent(e); }
+            IEnumerator Czekaj() { float od = Time.unscaledTime; do yield return null; while ((tr.przelacza || Time.unscaledTime - od < 1.2f) && Time.unscaledTime - od < 15); yield return new WaitForSeconds(1); }
+            Screen.SetResolution(Display.main.systemWidth, Display.main.systemHeight, FullScreenMode.FullScreenWindow); // układ napisów ogląda się w proporcjach ekranu
+            yield return tr.Tytul();
+            yield return new WaitForSeconds(3);
+            Proba("tytuł: cztery pozycje", string.Join(",", mg.Przyciski.Select(b => b.text)) == "TRYB FABULARNY,SPACER,OPCJE,WYJŚCIE", string.Join(",", mg.Przyciski.Select(b => b.text)));
+            Proba("tytuł: spacer nie działa, kursor wolny", !spacer.enabled && UnityEngine.Cursor.lockState == CursorLockMode.None);
+            var k0 = oko.position; yield return Zrzut("tytul1"); yield return new WaitForSeconds(1);
+            Proba("tytuł: kamera jedzie", Vector3.Distance(k0, oko.position) > 0.02f, Vector3.Distance(k0, oko.position));
+            for (int i = 2; i <= 5; i++) { tr.Dalej(); yield return new WaitForSeconds(1.5f); yield return Zrzut("tytul" + i); }
+            Wybierz("OPCJE"); yield return Klatki(3);
+            float m = Opcje.Mysz; bool fps = Opcje.Fps;
+            Wybierz("CZUŁOŚĆ"); Proba("opcje: czułość myszy rośnie i wraca", Mathf.Abs(Opcje.Mysz - m - 0.1f) < 1e-3f, Opcje.Mysz); Opcje.Mysz = m;
+            Wybierz("LICZNIK"); Proba("opcje: licznik klatek", Opcje.Fps != fps); yield return new WaitForSeconds(0.7f);
+            yield return Zrzut("opcje"); Opcje.Fps = fps;
+            Wybierz("POWRÓT"); yield return Klatki(3);
+            Proba("opcje: powrót do tytułu", mg.strona == MenuGlowne.Strona.Tytul);
+            Wybierz("SPACER"); yield return Czekaj();
+            Proba("spacer z menu: dzień, chodzi, kursor złapany", tr.tryb == Tryby.Tryb.Spacer && spacer.enabled && swiatlo.pora == "dzień" && swiatlo.lampy.Count == 0 && !dom.efekty.tv.wl && mg.strona == MenuGlowne.Strona.Brak && UnityEngine.Cursor.lockState == CursorLockMode.Locked);
+            yield return Zrzut("spacer");
+            yield return Klawisz(Key.Escape);
+            Proba("Esc w spacerze otwiera panel", menu.Otwarte);
+            { using var e = NavigationSubmitEvent.GetPooled(); var b = menu.Przyciski.First(x => x.text == "Menu główne"); e.target = b; b.SendEvent(e); }
+            yield return Czekaj();
+            Proba("panel: powrót do ekranu tytułowego", tr.tryb == Tryby.Tryb.Tytul && !menu.Otwarte && !spacer.enabled);
+        }
 
         IEnumerator Wejscie_()
         {

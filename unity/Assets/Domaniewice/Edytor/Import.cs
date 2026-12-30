@@ -67,7 +67,7 @@ namespace Domaniewice
         }
 
         static bool Swieze(string z, string cel) => File.Exists(cel) && File.GetLastWriteTimeUtc(cel) >= File.GetLastWriteTimeUtc(z);
-        static void Kopiuj(string z, string cel) { if (Swieze(z, cel)) return; Directory.CreateDirectory(Path.GetDirectoryName(cel)); File.Copy(z, cel, true); File.SetLastWriteTimeUtc(cel, DateTime.UtcNow); }
+        internal static void Kopiuj(string z, string cel) { if (Swieze(z, cel)) return; Directory.CreateDirectory(Path.GetDirectoryName(cel)); File.Copy(z, cel, true); File.SetLastWriteTimeUtc(cel, DateTime.UtcNow); }
         static void Zapisz(UnityEngine.Object o, string plik) { AssetDatabase.DeleteAsset(plik); AssetDatabase.CreateAsset(o, plik); }
 
         /// <summary>PNG z bakera do tekstury z wierszem 0 u góry obrazu, tak jak liczy uv1 w glTF; rgbm rozpakowane do RGB9E5</summary>
@@ -482,6 +482,7 @@ namespace Domaniewice
             me.GetComponent<UIDocument>().panelSettings = ps;
             (sp.kamera, sp.swiatlo, sp.dom, sp.menu) = (kam, sw, zy, me);
             (we.swiatlo, we.kamera, we.spacer, we.dom, we.dzwiek, we.menu) = (sw, kam, sp, zy, dz, me);
+            Dodatki.Dodaj();
             EditorSceneManager.SaveScene(scena, SCENA);
             var start = DateTime.Now;
             StaticOcclusionCulling.smallestOccluder = 1f;

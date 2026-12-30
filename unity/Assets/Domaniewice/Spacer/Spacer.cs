@@ -100,7 +100,7 @@ namespace Domaniewice
             {
                 var d = m.delta.ReadValue();
                 if (d != Vector2.zero) pad = false;
-                obrot += d.x * MYSZ; pochyl -= d.y * MYSZ;
+                obrot += d.x * MYSZ * Opcje.Mysz; pochyl -= d.y * MYSZ * Opcje.Mysz;
             }
             if (p != null)
             {
@@ -111,7 +111,7 @@ namespace Domaniewice
                 if (chodzi)
                 {
                     ruch += l;
-                    r *= Mathf.Min(Time.deltaTime, 0.1f) * Mathf.Rad2Deg;
+                    r *= Mathf.Min(Time.deltaTime, 0.1f) * Mathf.Rad2Deg * Opcje.Mysz;
                     obrot += r.x * 2.5f; pochyl -= r.y * 1.7f;
                     bieg |= p.leftStickButton.isPressed || p.leftTrigger.isPressed;
                     if (p.buttonEast.wasPressedThisFrame) kucanie = !kucanie;
@@ -125,6 +125,7 @@ namespace Domaniewice
                 }
             }
             if (przelaczMenu) menu.Otwarte = !menu.Otwarte;
+            if (!Obraz.aparat) kamera.fieldOfView = Opcje.Pole;
             Krok(ruch, bieg, Mathf.Min(Time.deltaTime, 0.1f));
             if (Time.time - celOd > 0.09f)
             {

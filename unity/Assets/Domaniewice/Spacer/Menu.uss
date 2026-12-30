@@ -21,3 +21,33 @@
 .rzad > Button:focus { border-color: rgb(233, 228, 214); }
 .rzad > Button.wl, .rzad > Button.glowny { background-color: rgb(233, 228, 214); color: rgb(17, 17, 17); }
 .rzad > Button.wl:focus, .rzad > Button.glowny:focus { border-color: rgb(210, 140, 60); }
+
+/* Ekran tytułowy, opcje, pauza (MenuGlowne.cs) */
+.mg-przyciemnienie { position: absolute; left: 0; right: 0; top: 0; bottom: 0; background-color: rgba(0, 0, 0, 0.18); }
+.mg-przyciemnienie.mg-mocno { background-color: rgba(4, 0, 0, 0.72); }
+.mg-tytul {
+    position: absolute; top: 15%; left: 0; right: 0; -unity-text-align: middle-center;
+    -unity-font: url("NotoSans-Bold.ttf"); -unity-font-definition: url("NotoSans-Bold.ttf");
+    font-size: 136px; letter-spacing: 18px; color: rgb(255, 120, 108);
+    -unity-text-outline-width: 1.5px; -unity-text-outline-color: rgb(214, 12, 18);
+    text-shadow: 0 0 26px rgba(235, 6, 12, 0.95);
+}
+.mg-tytul.mg-maly { top: 7%; font-size: 84px; letter-spacing: 14px; }
+.mg-podtytul { position: absolute; top: 33%; left: 0; right: 0; -unity-text-align: middle-center; font-size: 30px; letter-spacing: 6px; color: rgba(235, 225, 215, 0.82); text-shadow: 0 2px 6px rgba(0, 0, 0, 0.9); }
+.mg-lista { position: absolute; flex-shrink: 0; top: 56%; left: 0; right: 0; align-items: center; }
+.mg-lista.mg-opcje { top: 21%; }
+.mg-pozycja {
+    -unity-font: url("NotoSans-Bold.ttf"); -unity-font-definition: url("NotoSans-Bold.ttf");
+    font-size: 46px; padding: 4px 30px; margin: 5px 0; height: auto; flex-shrink: 0; background-color: rgba(0, 0, 0, 0); border-width: 0;
+    color: rgba(222, 222, 228, 0.78); text-shadow: 0 2px 8px rgba(0, 0, 0, 0.95); overflow: visible;
+    transition: scale 0.12s ease-out, color 0.12s;
+}
+.mg-opcje .mg-pozycja { font-size: 36px; margin: 1px 0; }
+.mg-pozycja:hover { background-color: rgba(0, 0, 0, 0); }
+.mg-pozycja:focus { color: rgb(255, 40, 40); text-shadow: 0 0 20px rgba(235, 6, 12, 0.95); scale: 1.06 1.06; }
+.mg-rzad { flex-direction: row; align-items: center; flex-shrink: 0; }
+.mg-ostrze { width: 64px; height: 40px; visibility: hidden; }
+.mg-wybrany > .mg-ostrze { visibility: visible; }
+.mg-stopka { position: absolute; bottom: 3%; left: 0; right: 0; -unity-text-align: middle-center; font-size: 19px; color: rgba(225, 220, 212, 0.6); }
+.mg-zaslona { position: absolute; left: 0; right: 0; top: 0; bottom: 0; background-color: black; opacity: 0; }
+.mg-licznik { position: absolute; top: 10px; right: 16px; font-size: 20px; color: rgb(190, 235, 170); text-shadow: 0 1px 3px black; }

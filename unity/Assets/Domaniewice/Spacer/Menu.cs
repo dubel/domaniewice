@@ -13,7 +13,7 @@ namespace Domaniewice
         const string AUTORZY = "https://github.com/dubel/domaniewice/blob/master/docs/CREDITS.md";
         public StyleSheet styl;
         public Dom dom;
-        public event Action przelaczone;
+        public event Action przelaczone, doTytulu;
 
         readonly List<(Button b, Func<bool> wl)> przelaczniki = new();
         VisualElement panel;
@@ -68,7 +68,7 @@ namespace Domaniewice
                 "Pad: gałki, LT bieg, B kucanie, A użyj, X żarówka, Y pora dnia, RB pogoda, LB dźwięk, krzyżak w górę obraz filmowy, w dół latarka, Menu");
             pomoc.AddToClassList("pomoc");
             panel.Add(pomoc);
-            var dol = Rzad("", new (string, Action, Func<bool>)[] { ("Wejdź", () => Otwarte = false, null), ("Autorzy i licencje", () => Application.OpenURL(AUTORZY), null), ("Zakończ", Application.Quit, null) });
+            var dol = Rzad("", new (string, Action, Func<bool>)[] { ("Wejdź", () => Otwarte = false, null), ("Menu główne", () => doTytulu?.Invoke(), null), ("Autorzy i licencje", () => Application.OpenURL(AUTORZY), null), ("Zakończ", Application.Quit, null) });
             wejdz = dol.Q<Button>();
             wejdz.AddToClassList("glowny");
         }

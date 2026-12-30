@@ -10,7 +10,7 @@ using UnityEngine.Experimental.Rendering;
 namespace Domaniewice
 {
     /// <summary>
-    /// Wejście do sceny. Bez opcji: spacer (-start x,y,z stóp w układzie Blendera). Tryby narzędzi (narzedzia/unity.sh), poza ekranem w stałym rozmiarze -rozmiar WxH:
+    /// Wejście do sceny. Bez opcji: ekran tytułowy (Tryby.cs), z -tryb spacer albo opcjami stanu od razu spacer (-start x,y,z stóp w układzie Blendera). Tryby narzędzi (narzedzia/unity.sh), poza ekranem w stałym rozmiarze -rozmiar WxH:
     ///   -kamery plik.json -zrzuty katalog     PNG z każdej kamery (format jak w narzedzia/shot.mjs)
     ///   -kamery plik.json -pomiar wynik.json  czas GPU i CPU każdej kamery: mediana i p95
     ///   -proby katalog [-cicho]               próby zachowania (Proby.cs), kod wyjścia 1, gdy któraś zawiedzie
@@ -31,6 +31,7 @@ namespace Domaniewice
         public Dom dom;
         public Dzwiek dzwiek;
         public Menu menu;
+        public Tryby tryby;
 
         // Dom i przybudówka w układzie three
         public static bool Wewnatrz(Vector3 u) { float z = -u.z; return z < 0 && z > -7.45f && u.x > 0 && u.x < (z > -2.75f ? 7.3f : 4.6f); }
@@ -41,6 +42,8 @@ namespace Domaniewice
 
         void Awake()
         {
+            tytul = !new[] { "kamery", "proby", "start", "pora", "pogoda", "lampy" }.Any(Flagi.Jest) && Flagi.Tekst("tryb") != "spacer";
+            if (tytul) (swiatlo.pora, swiatlo.pogoda, swiatlo.lampy) = Tryby.TYTUL; // od razu światło ekranu tytułowego
             swiatlo.pora = Flagi.Tekst("pora", swiatlo.pora);
             swiatlo.pogoda = Flagi.Tekst("pogoda", swiatlo.pogoda);
             if (Flagi.Jest("lampy")) swiatlo.lampy = Flagi.Tekst("lampy").Split(',').ToList();
@@ -57,21 +60,14 @@ namespace Domaniewice
                 }
         }
 
-        bool narzedzia;
+        bool narzedzia, tytul;
 
         IEnumerator Stan(Kamera x)
         {
             var e = dom.efekty;
-            swiatlo.pora = x.pora;
-            swiatlo.pogoda = string.IsNullOrEmpty(x.pogoda) ? "pochmurno" : x.pogoda;
-            swiatlo.lampy = (x.lampy ?? new string[0]).ToList();
-            foreach (var s in dom.skrzydla.lista) if (s.cel == 1 != (s.start ^ (x.ruch?.Contains(s.nazwa) ?? false)) && (string.IsNullOrEmpty(s.para) || s.nazwa.EndsWith("_l"))) dom.skrzydla.Przelacz(s, true);
-            dom.Stan();
-            if (e.nafta.wl != x.nafta) e.nafta.Przelacz(true);
-            if ((e.tv.wl ? e.tv.program + 1 : 0) != x.tv) e.tv.Ustaw(x.tv > 0 ? x.tv - 1 : null, true);
+            dom.Ustaw(x.pora, string.IsNullOrEmpty(x.pogoda) ? "pochmurno" : x.pogoda, x.lampy ?? new string[0], x.ruch ?? new string[0], x.nafta, x.tv);
             e.aparat.Przelacz(x.aparat);
             e.latarka.wl = x.latarka;
-            swiatlo.Zmien();
             float od = Time.realtimeSinceStartup;
             do yield return null; while (!swiatlo.gotowe || x.tv > 0 && e.tv.Odbiornik(x.tv - 1).frame < 10 || Time.realtimeSinceStartup - od < 1.5f); // ogień i lampa rozpalają się przez chwilę
         }
@@ -106,14 +102,17 @@ namespace Domaniewice
                 Physics.SyncTransforms();
                 dom.enabled = dzwiek.enabled = true;
                 spacer.gameObject.SetActive(true);
-                menu.Komunikat("wczytywanie…");
+                tryby.gameObject.SetActive(true);
+                if (!tytul) menu.Komunikat("wczytywanie…");
                 if (Flagi.Jest("proby")) gameObject.AddComponent<Proby>();
                 else
                 {
                     // Player pamięta ostatni tryb okna, a narzędzia zostawiają mu małe okno
                     if (Flagi.Liczba("screen-fullscreen", 1) > 0) Screen.SetResolution(Display.main.systemWidth, Display.main.systemHeight, FullScreenMode.FullScreenWindow);
                     if (Obraz.skala == 0) gameObject.AddComponent<Plynnosc>();
-                    menu.Otwarte = true;
+                    if (Flagi.Tekst("tryb") == "spacer") tryby.StartCoroutine(tryby.Spaceruj());
+                    else if (tytul) tryby.StartCoroutine(tryby.Tytul());
+                    else menu.Otwarte = true;
                 }
                 yield break;
             }

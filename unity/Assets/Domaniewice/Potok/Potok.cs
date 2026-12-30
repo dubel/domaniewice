@@ -255,7 +255,7 @@ namespace Domaniewice
             cmd.SetGlobalTexture(Id.adaptacja, s.adaptacja[0]);
 
             cmd.SetGlobalFloat(Id.limit, Obraz.limit);
-            cmd.SetGlobalFloat(Id.kompensacja, Mathf.Pow(2, Obraz.ev));
+            cmd.SetGlobalFloat(Id.kompensacja, Mathf.Pow(2, Obraz.ev + Obraz.jasnosc));
             cmd.SetGlobalFloat(Id.adapt0, Obraz.adapt);
             cmd.SetGlobalFloat(Id.adaptJasne, Obraz.adaptJasne);
             cmd.SetGlobalFloat(Id.odniesienie, Obraz.odniesienie);

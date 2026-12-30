@@ -66,6 +66,7 @@ namespace Domaniewice
                 dobor = new Dobor { stopien = Mathf.Clamp(Mathf.RoundToInt(Obraz.Skala(okno.x, okno.y) * Dobor.STOPNI), Dobor.MIN, Dobor.STOPNI) };
                 pomin = Mathf.Max(pomin, 0.5f);
             }
+            if (Opcje.Skala > 0) { Obraz.skala = Opcje.Skala / 100f; pomin = 0.5f; return; }
             FrameTimingManager.CaptureFrameTimings();
             if ((pomin -= Time.unscaledDeltaTime) > 0 || !Application.isFocused) return;
             float gpu = FrameTimingManager.GetLatestTimings(1, t) > 0 ? (float)t[0].gpuFrameTime : 0;

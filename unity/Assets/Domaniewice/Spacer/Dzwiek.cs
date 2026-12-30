@@ -15,6 +15,9 @@ namespace Domaniewice
         [Serializable] public class Probka { public string nazwa, plik; public float od, ile; }
         public AudioClip petla, deszcz, kroki, zdarzenia, ogien;
         public Probka[] probki;
+        /// <summary>Osobne nagrania: fabuła, menu, głos (narzedzia/fabula_dzwieki.py, fabula_glos.py)</summary>
+        [Serializable] public class Paczka { public string nazwa; public AudioClip[] klipy; }
+        public Paczka[] paczki;
         public Dom dom;
         public Spacer spacer;
         public Swiatlo swiatlo;
@@ -26,7 +29,7 @@ namespace Domaniewice
         // Podjazd z wylewki (maska z narzedzia/grunt.py), reszta gruntu to trawa i ziemia
         static readonly Vector2[] PODJAZD = { new(-3.1f, -0.55f), new(-1.2f, -0.8f), new(3, -0.72f), new(6.5f, -0.62f), new(8.8f, -0.4f), new(9.3f, 4.6f), new(13.5f, 3.8f), new(17, 1), new(15.5f, -3), new(13, -2.95f), new(-3, -3), new(-5.6f, -3.3f), new(-14, -4.4f), new(-14, -2.7f), new(-5, -1.5f) };
 
-        class Zrodlo
+        internal class Zrodlo
         {
             public AudioSource a; public AudioLowPassFilter f;
             public float glosnosc, pasmo; public double cisza, koniec; // od kiedy wyciszać i kiedy wolne [s zegara dźwięku]
@@ -36,7 +39,9 @@ namespace Domaniewice
         Zrodlo ptaki, ulewa, wiatrNiski, wiatrWysoki, palenisko;
         AudioSource telewizor; Glosnik glosnik;
         Dictionary<string, Probka[]> spis;
+        Dictionary<string, AudioClip[]> paczka;
         Probka ostatnia;
+        AudioClip ostatniKlip;
         float tlumikF = 16000, tlumikG = 1;
         double czasSkrzypu, czasPowiewu, czasPsa, czasKota, czasPociagu;
         int krokow;
@@ -56,6 +61,7 @@ namespace Domaniewice
         {
             wlaczony = PlayerPrefs.GetInt("dzwiek", 1) == 1;
             cicho = Flagi.Jest("cicho");
+            paczka = paczki.ToDictionary(p => p.nazwa, p => p.klipy);
             spis = probki.GroupBy(p => p.nazwa).ToDictionary(g => g.Key, g => g.ToArray());
         }
 
@@ -136,6 +142,77 @@ namespace Domaniewice
             z.a.PlayScheduled(t);
             z.a.SetScheduledEndTime(z.koniec);
             dziennik.Add(nazwa);
+        }
+
+        AudioClip Klip(string nazwa)
+        {
+            var l = paczka[nazwa];
+            int i = Random.Range(0, l.Length);
+            if (l.Length > 1 && l[i] == ostatniKlip) i = (i + 1) % l.Length;
+            return ostatniKlip = l[i];
+        }
+        public bool Ma(string nazwa) => paczka.ContainsKey(nazwa);
+
+        /// <summary>Jedno nagranie z paczki; skad = miejsce w świecie (cichnie z odległością, zza ścian głucho), bez niego dźwięk w głowie. Zwraca czas trwania [s]</summary>
+        public float Odtworz(string nazwa, Vector3? skad = null, float glosnosc = 1, float wysokosc = 1, float zasieg = 3, float za = 0)
+        {
+            if (!isActiveAndEnabled || !paczka.ContainsKey(nazwa)) return 0;
+            var k = Klip(nazwa);
+            double t = Teraz + za;
+            var z = jednorazowe.Find(x => x.koniec < Teraz);
+            if (z == null) jednorazowe.Add(z = Nowe("Dzwiek"));
+            z.a.Stop();
+            (z.a.clip, z.a.timeSamples, z.a.pitch) = (k, 0, wysokosc);
+            float pan = 0, pasmo = 0;
+            if (skad is Vector3 p) (glosnosc, pasmo, pan) = Zdala(p, glosnosc, zasieg);
+            z.a.panStereo = pan;
+            (z.glosnosc, z.pasmo, z.dwor, z.cisza, z.koniec) = (glosnosc, pasmo, false, double.MaxValue, t + k.length / wysokosc);
+            Nastaw(z, glosnosc);
+            z.a.PlayScheduled(t);
+            z.a.SetScheduledEndTime(z.koniec);
+            dziennik.Add(nazwa);
+            return k.length / wysokosc;
+        }
+
+        /// <summary>Głośność, pasmo i strona dźwięku z miejsca w świecie; ściana między nim a słuchaczem zabiera górę</summary>
+        (float glosnosc, float pasmo, float pan) Zdala(Vector3 p, float glosnosc, float zasieg)
+        {
+            var o = spacer.kamera.transform.position;
+            float dal = Vector3.Distance(o, p);
+            bool sciana = Wejscie.Izba(o) != Wejscie.Izba(p) || Wejscie.Wewnatrz(o) != Wejscie.Wewnatrz(p);
+            float otw = sciana ? dom.Otwarcie(o) : 1;
+            return (glosnosc / (1 + Mathf.Pow(dal / zasieg, 1.6f)) * Mathf.Lerp(0.55f, 1, otw), Mathf.Min(20000, Mathf.Lerp(1100, 20000, otw) / (1 + dal / 40)), dom.Pan(p));
+        }
+
+        /// <summary>Stałe tło z paczki (muzyka, dudnienie, silnik); głośność dochodzi do celu w zadanym czasie, przy zerze milknie i się zwalnia</summary>
+        public class Tlo { internal Zrodlo z; internal bool muzyka; public float cel, czas = 1, wysokosc = 1; public Vector3? skad; public float zasieg = 3; internal float g; }
+        readonly List<Tlo> tla = new();
+        public Tlo Rozpocznij(string nazwa, float glosnosc, float czas = 1, bool muzyka = false, Vector3? skad = null)
+        {
+            if (!isActiveAndEnabled || !paczka.ContainsKey(nazwa)) return new Tlo();
+            var t = new Tlo { z = Petla(Klip(nazwa)), muzyka = muzyka, cel = glosnosc, czas = czas, skad = skad };
+            t.z.dwor = false;
+            if (muzyka) t.z.a.time = 0;
+            tla.Add(t);
+            return t;
+        }
+        /// <summary>Wycisza i zwalnia wszystkie tła (koniec trybu)</summary>
+        public void Ucisz(float czas = 0.5f) { foreach (var t in tla) (t.cel, t.czas) = (0, czas); }
+        public int IleTel => tla.Count;
+        public int IleZrodel => jednorazowe.Count;
+
+        void Tla(float dt)
+        {
+            for (int i = tla.Count - 1; i >= 0; i--)
+            {
+                var t = tla[i];
+                t.g = Mathf.MoveTowards(t.g, t.cel, dt * Mathf.Max(0.05f, Mathf.Max(t.cel, t.g)) / Mathf.Max(0.02f, t.czas));
+                if (t.g == 0 && t.cel == 0) { Destroy(t.z.a.gameObject); tla.RemoveAt(i); continue; }
+                float g = t.g * (t.muzyka ? Opcje.Muzyka : 1); t.z.pasmo = 0;
+                if (t.skad is Vector3 p) (g, t.z.pasmo, t.z.a.panStereo) = Zdala(p, g, t.zasieg);
+                t.z.a.pitch = t.wysokosc;
+                Nastaw(t.z, g);
+            }
         }
 
         void Nastaw(Zrodlo z, float glosnosc)
@@ -266,6 +343,7 @@ namespace Domaniewice
             foreach (var z in jednorazowe) if (z.koniec > t && (z.dwor || z.cisza < t)) Nastaw(z, z.glosnosc * (z.cisza < t ? Mathf.Exp((float)(z.cisza - t) / 0.09f) : 1));
             glosnoscCel = wlaczony ? 0.8f / ZAPAS : 0;
 
+            Tla(dt);
             Kroki(t);
             if (t > czasPowiewu) // wiatr porusza otwartym oknem: skrzypnięcie i lekki ruch skrzydła
             {

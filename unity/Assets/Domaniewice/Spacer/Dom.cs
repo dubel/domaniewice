@@ -105,6 +105,17 @@ namespace Domaniewice
             return Mathf.Min(1, Wejscie.Izba(p) switch { "kuchnia" => O("okno_W3_l", 0.6f) + O("drzwi_kuchnia", 0.25f), "pokoj" => O("okno_W1_l", 0.6f) + O("okno_W2_l", 0.6f), _ => O("drzwi_dwor", 0.6f) });
         }
 
+        /// <summary>Cały stan domu naraz i bez ruchu: skrzydła jak na nagraniu poza wymienionymi, tv: 0 wyłączony albo numer programu</summary>
+        public void Ustaw(string pora, string pogoda, string[] lampy, string[] ruch, bool nafta, int tv)
+        {
+            (swiatlo.pora, swiatlo.pogoda, swiatlo.lampy, pogodaPrzed) = (pora, pogoda, lampy.ToList(), null);
+            foreach (var s in skrzydla.lista) if (s.cel == 1 != (s.start ^ ruch.Contains(s.nazwa)) && (string.IsNullOrEmpty(s.para) || s.nazwa.EndsWith("_l"))) skrzydla.Przelacz(s, true);
+            Stan();
+            if (efekty.nafta.wl != nafta) efekty.nafta.Przelacz(true);
+            if ((efekty.tv.wl ? efekty.tv.program + 1 : 0) != tv) efekty.tv.Ustaw(tv > 0 ? tv - 1 : null, true);
+            swiatlo.Zmien();
+        }
+
         // ---------- czynności
 
         public Celownik.Cel Cel() => celownik.Sprawdz(kamera.transform.position, kamera.transform.forward);
