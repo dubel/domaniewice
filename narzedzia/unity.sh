@@ -27,7 +27,7 @@ wsad() {
   grep -E "error CS|\[dom\]|Shader error|Exception|error:" "$LOG" | grep -v "^UnityEngine" | sort -u | head -40 || true
   grep -q "Exiting batchmode successfully" "$LOG" || { echo "unity: błąd, dziennik $LOG"; tail -25 "$LOG"; exit 1; }
 }
-gra() { narzedzia/lim.sh "${PLAYER[@]}" -screen-fullscreen 0 -screen-width 640 -screen-height 360 -logFile "$PROJ/Logs/player.log" "$@" >/dev/null 2>&1 || echo "player: kod $?"; grep -E "Exception|Shader error" -A4 "$PROJ/Logs/player.log" | head -20 || true; }
+gra() { CZAS=${CZAS:-180} narzedzia/lim.sh "${PLAYER[@]}" -screen-fullscreen 0 -screen-width 640 -screen-height 360 -logFile "$PROJ/Logs/player.log" "$@" >/dev/null 2>&1 || echo "player: kod $?"; grep -E "Exception|Shader error" -A4 "$PROJ/Logs/player.log" | head -20 || true; }
 co=${1:-}; shift || true
 case "$co" in
   dane) CZAS=600 narzedzia/lim.sh node narzedzia/unity_dane.mjs ;;

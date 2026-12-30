@@ -108,6 +108,7 @@ namespace Domaniewice
         /// <summary>Cały stan domu naraz i bez ruchu: skrzydła jak na nagraniu poza wymienionymi, tv: 0 wyłączony albo numer programu</summary>
         public void Ustaw(string pora, string pogoda, string[] lampy, string[] ruch, bool nafta, int tv)
         {
+            if (!Swiatlo.PORY.Contains(pora) || !Swiatlo.POGODY.Contains(pogoda)) throw new ArgumentException($"Nie ma takiej pory albo pogody: {pora}, {pogoda}");
             (swiatlo.pora, swiatlo.pogoda, swiatlo.lampy, pogodaPrzed) = (pora, pogoda, lampy.ToList(), null);
             foreach (var s in skrzydla.lista) if (s.cel == 1 != (s.start ^ ruch.Contains(s.nazwa)) && (string.IsNullOrEmpty(s.para) || s.nazwa.EndsWith("_l"))) skrzydla.Przelacz(s, true);
             Stan();

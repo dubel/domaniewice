@@ -45,6 +45,12 @@ Pobrane ze Sketchfab na licencji [CC BY 4.0](https://creativecommons.org/license
 | [Old box wagon](https://sketchfab.com/3d-models/old-box-wagon-c1bd09be5fea4b8888887de808ed155b) | [janjann556](https://sketchfab.com/janjann556) | mniej trójkątów i mniejsza tekstura, skala; dwa wagony na bocznicy |
 | [Railway Light Signals](https://sketchfab.com/3d-models/railway-light-signals-19ec11684eae47eb96474634750b4398) | [KolorowyAnanas](https://sketchfab.com/KolorowyAnanas) | jeden z dwóch semaforów, mniej trójkątów, kolory materiałów w jednej teksturze |
 
+Auto w wersji Unity jest na innej licencji niż reszta modeli i samego pliku nie ma w repo (`narzedzia/thalia.py` przerabia lokalną kopię):
+
+| Model | Autor | Licencja | Zmiany |
+| --- | --- | --- | --- |
+| [2006 Renault Symbol / Clio Sedan / Thalia](https://sketchfab.com/3d-models/2006-renault-symbol-clio-sedan-thalia-019225ce59964771902ada64fdf0d89b) | [Ddiaz Design](https://sketchfab.com/ddiaz-design) | [CC-BY-NC-SA 4.0](https://creativecommons.org/licenses/by-nc-sa/4.0/) | otwierana maska, dorobiona komora silnika, tablice, własne materiały, skala |
+
 Z [Poly Haven](https://polyhaven.com) na licencji CC0; pobiera je `narzedzia/pobierz_modele.py`.
 
 | Model | Co zmieniono |

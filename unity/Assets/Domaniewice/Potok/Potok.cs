@@ -12,7 +12,7 @@ namespace Domaniewice
         static class Id
         {
             static int N(string n) => Shader.PropertyToID(n);
-            public static readonly int zrodlo = N("_Zrodlo"), adaptacja = N("_Adaptacja"), rozmiar = N("_Rozmiar"), rozmiarK = N("_RozmiarK"), klucz = N("_Klucz"), naEkran = N("_NaEkran"),
+            public static readonly int zrodlo = N("_Zrodlo"), adaptacja = N("_Adaptacja"), jaskrawosc = N("_Jaskrawosc"), rozmiar = N("_Rozmiar"), rozmiarK = N("_RozmiarK"), klucz = N("_Klucz"), naEkran = N("_NaEkran"),
                 glebia = N("_Glebia"), odwrotna = N("_Odwrotna"), mgla = N("_Mgla"), oko = N("_Oko"), historia = N("_Historia"), powrot = N("_Powrot"), srednia = N("_Srednia"), sigma = N("_Sigma"), wagi = N("_Wagi"), chmury = N("_SzumChmur"), drganie = N("_Drganie"), odNowa = N("_OdNowa"),
                 tempo = N("_Tempo"), limit = N("_Limit"), kompensacja = N("_Kompensacja"), adapt0 = N("_Adapt0"), adaptJasne = N("_AdaptJasne"), odniesienie = N("_Odniesienie"),
                 wnetrze = N("_Wnetrze"), noc = N("_Noc"), blysk = N("_BlyskE"), kierunek = N("_Kierunek"), srodek = N("_Srodek"), par = N("_Par"), pary = N("_Pary"),
@@ -177,7 +177,9 @@ namespace Domaniewice
             cmd.SetGlobalFloat(Id.mipBias, Mathf.Log((float)s.kw / w, 2));
             cmd.SetGlobalVector(Id.kamera, kam.transform.position);
 
-            RendererList Lista(ShaderTagId tag, RenderQueueRange zakres, SortingCriteria kolejnosc) => ctx.CreateRendererList(new RendererListDesc(tag, widoczne, kam) { renderQueueRange = zakres, sortingCriteria = kolejnosc });
+            kam.depthTextureMode = DepthTextureMode.MotionVectors; // Unity pamięta poprzednie położenia ruchomych obiektów (Shadery/Ruchome)
+            cmd.SetGlobalFloat(Id.jaskrawosc, Obraz.jaskrawosc);
+            RendererList Lista(ShaderTagId tag, RenderQueueRange zakres, SortingCriteria kolejnosc, PerObjectData dane = PerObjectData.None) => ctx.CreateRendererList(new RendererListDesc(tag, widoczne, kam) { renderQueueRange = zakres, sortingCriteria = kolejnosc, rendererConfiguration = dane });
 
             if (!szumChmur.IsCreated())
             {
@@ -202,7 +204,7 @@ namespace Domaniewice
             cmd.SetGlobalMatrix(Id.poprzedniVP, s.poprzedni);
             (dwa[0], dwa[1]) = (s.kolor, s.ruch);
             cmd.SetRenderTarget(dwa, s.glebia);
-            cmd.DrawRendererList(Lista(KOLOR, new RenderQueueRange(BRYLY + WIATR, KARTY - 1), SortingCriteria.CommonOpaque));
+            cmd.DrawRendererList(Lista(KOLOR, new RenderQueueRange(BRYLY + WIATR, KARTY - 1), SortingCriteria.CommonOpaque, PerObjectData.MotionVectors));
             cmd.DrawRendererList(Lista(GLEBIA, new RenderQueueRange(KARTY + WIATR, KONIEC), SortingCriteria.CommonOpaque));
             cmd.DrawRendererList(Lista(KOLOR, new RenderQueueRange(KARTY + WIATR, KONIEC), SortingCriteria.CommonOpaque));
             cmd.SetRenderTarget(s.kolor, s.glebia);

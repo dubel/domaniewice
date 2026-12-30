@@ -111,6 +111,37 @@ float3 swiatloTelewizora(float3 p, float3 n)
     return _TvKolor * (0.09 * max(dot(-l, _TvKierunek), 0.0) * max(dot(n, l), 0.0) / (r2 + 0.045) + 0.008 + 0.25 * smoothstep(0.30, 0.20, sqrt(r2)) * max(dot(n, l) + 0.3, 0.0));
 }
 
+// Blask rozdarcia na podwórku (Fabula/Rozdarcie.cs): na dworze z cieniem domu, do izb wpada oknami od zachodu i kładzie na ścianach ich kształt
+float3 _PiekloKolor; float4 _PiekloMiejsce; // układ three; w = kwadrat promienia źródła
+float3 swiatloPiekla(float3 p, float3 n, uint izba)
+{
+    [branch] if (_PiekloKolor.r <= 0.0) return 0.0;
+    float3 d = _PiekloMiejsce.xyz - p; float r2 = dot(d, d); float3 l = d / sqrt(r2 + 1e-6);
+    float widac = 1.0, tlo = 0.0;
+    if (izba < 3)
+    {
+        float2 q = lerp(_PiekloMiejsce.zy, p.zy, saturate(_PiekloMiejsce.x / min(_PiekloMiejsce.x - p.x, -0.01)));
+        float okno = 0.0;
+        const float2 OKNA[3] = { float2(-6.43, -5.58), float2(-4.32, -3.44), float2(-2.21, -1.28) };
+        for (int i = 0; i < 3; ++i) // szprosy: krzyż w środku okna
+        {
+            float s = 0.5 * (OKNA[i].x + OKNA[i].y); float2 b = min(q - float2(OKNA[i].x, 0.84), float2(OKNA[i].y, 1.98) - q);
+            float rama = min(abs(q.x - s) - 0.035, abs(q.y - 1.56) - 0.03);
+            okno = max(okno, smoothstep(-0.01, 0.05, min(min(b.x, b.y), rama)));
+        }
+        widac = izba == 2 ? 0.0 : okno; tlo = izba == 2 ? 0.004 : 0.03;
+    }
+    else if (p.x > -0.05 && p.z < 0.1 && p.z > -7.5 || p.x > 0.0) // za domem cień
+    {
+        float2 o = float2(p.x, p.z), s = _PiekloMiejsce.xz - o;
+        float2 t0 = (float2(0.0, -7.4) - o) / s, t1 = (float2(7.4, 0.0) - o) / s, a = min(t0, t1), b = max(t0, t1);
+        float od = max(a.x, a.y), doo = min(b.x, b.y);
+        widac = 1.0 - smoothstep(0.0, 0.06, doo - max(od, 0.0)); tlo = 0.02;
+    }
+    float w = 1.0 / (r2 + _PiekloMiejsce.w);
+    return _PiekloKolor * w * (max(dot(n, l) * 0.85 + 0.15, 0.0) * widac + tlo);
+}
+
 struct Material_
 {
     float3 barwa; float metal; float szorstkosc;
@@ -141,7 +172,7 @@ float3 odbicieLatarki(float3 p, float3 n, uint izba)
 void oswietl(Material_ m, float3 p, float3 n, float3 v, float3 irr, out float3 rozproszone, out float3 polysk)
 {
     uint nr = ktoraIzba(p, v);
-    float3 po = dro(irr) + swiatloLodowki(p, n) + swiatloOgnia(p, n) + swiatloNafty(p, n) + swiatloTelewizora(p, n) + odbicieLatarki(p, n, nr), latarka = 0.0, dl = 0.0;
+    float3 po = dro(irr) + swiatloLodowki(p, n) + swiatloOgnia(p, n) + swiatloNafty(p, n) + swiatloTelewizora(p, n) + odbicieLatarki(p, n, nr) + swiatloPiekla(p, n, nr), latarka = 0.0, dl = 0.0;
     [branch] if (_LatarkaKolor.r > 0.0)
     {
         dl = naThree(_LatarkaMiejsce) - p; float r2 = dot(dl, dl); dl /= sqrt(r2 + 1e-6);

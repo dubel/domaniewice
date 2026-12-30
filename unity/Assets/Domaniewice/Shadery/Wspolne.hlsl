@@ -10,9 +10,15 @@ cbuffer UnityPerDraw
     float4x4 unity_WorldToObject;
     float4 unity_LODFade;
     float4 unity_WorldTransformParams;
+#if defined(RUCHOMY_OBIEKT)
+    float4x4 unity_MatrixPreviousM;
+    float4x4 unity_MatrixPreviousMI;
+    float4 unity_MotionVectorsParams; // x: siatka ma poprzednie położenia, y: 0 = obiekt stoi
+#endif
 };
 float4x4 unity_MatrixVP;
 float3 _WorldSpaceCameraPos;
+float _Jaskrawosc; // ile razy ciemniej niż w dzień: tyle przygasają rzeczy świecące same, bo oko przywykło do mroku
 float _MipBias; // log2(skala renderu): TAA składa z mniejszej klatki pełną rozdzielczość
 
 float3 naThree(float3 v) { return float3(v.xy, -v.z); }

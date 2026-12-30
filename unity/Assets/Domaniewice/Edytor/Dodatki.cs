@@ -33,6 +33,7 @@ namespace Domaniewice
         public static void Dodaj()
         {
             Directory.CreateDirectory(KAT);
+            zasoby = null;
             Wejscie we = Szukaj<Wejscie>(); Spacer sp = Szukaj<Spacer>(); Dom dom = Szukaj<Dom>(); Menu me = Szukaj<Menu>(); Dzwiek dz = Szukaj<Dzwiek>();
             dz.paczki = Paczki();
             var mg = new GameObject("Dodatek MenuGlowne").AddComponent<MenuGlowne>();
@@ -42,6 +43,7 @@ namespace Domaniewice
             var tr = new GameObject("Dodatek Tryby").AddComponent<Tryby>();
             (tr.dom, tr.spacer, tr.menu, tr.glowne, we.tryby) = (dom, sp, me, mg, tr);
             tr.gameObject.SetActive(false); // włącza Wejscie, gdy to nie tryb narzędzi
+            Auto_();
             foreach (var x in new UnityEngine.Object[] { dz, we }) EditorUtility.SetDirty(x);
         }
 

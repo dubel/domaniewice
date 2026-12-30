@@ -25,6 +25,8 @@ namespace Domaniewice
         /// <summary>Jasność z opcji gracza [EV]</summary>
         public static float jasnosc;
         /// <summary>Obraz jak z nagrań z 2013 roku; stan automatyki aparatu liczy Kamera2013</summary>
+        /// <summary>Jasność rzeczy, które świecą same (żar, ogień rozdarcia), wobec światła w scenie</summary>
+        public static float jaskrawosc = 1;
         public static bool aparat;
         public static Vector3 aparatObraz = new(0, 1, 1); // rozmycie w pikselach przy 1080 wierszach, wzmocnienie R i B
         public static float aparatRuch;
