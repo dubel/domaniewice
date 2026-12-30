@@ -36,7 +36,7 @@ namespace Domaniewice
         string chod;
         bool trafil, duch;
         int siatka = -1;
-        readonly Dictionary<Przejscie, float> upodobanie = new();
+        public readonly Dictionary<Przejscie, float> upodobanie = new();
 
         public Zombie(Szturm sz, GameObject wzor, Transform rodzic)
         {

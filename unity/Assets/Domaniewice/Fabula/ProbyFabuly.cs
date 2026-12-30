@@ -445,7 +445,7 @@ namespace Domaniewice
             Proba("przy ogniu żar wraca", f.bohater.zar > 0.2f, $"{f.bohater.zar:F2}, {Droga.Plasko(oko.position - dom.efekty.ogien.Miejsce).magnitude:F2} m, ogień {og}");
             // Okno
             Stan(new(3.0f, 0.1f, 4.6f), new(0.2f, 1.4f, 3.9f)); var w2 = f.szturm.przejscia.Find(p => p.nazwa == "okno_W2"); w2.Wylam(-w2.Na);
-            z = Nowy(new(-1.6f, 0, 3.9f)); bool oknem = false;
+            z = Nowy(new(-1.6f, 0, 3.9f)); foreach (var x in f.szturm.przejscia) z.upodobanie[x] = 0; bool oknem = false; // losowe mogłoby wysłać go do drzwi
             yield return Az(() => { oknem |= z.stan == Zombie.Stan.Okno; f.bohater.hp = 100; return z.stan != Zombie.Stan.Okno && Droga.Strefa(z.Miejsce) == "pokoj"; }, 15);
             Proba("wyłamanym oknem wchodzi do pokoju", oknem && Droga.Strefa(z.Miejsce) == "pokoj" && z.Miejsce.y is > -0.1f and < 0.4f, z.Miejsce); z.Zniknij();
 
